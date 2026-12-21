@@ -404,3 +404,39 @@ yenilenmesi" · "Hesap güvenliği" (iki adımlı giriş).
 - **Devirler.** Kura testlerinde yıl seçiminin bir kez düşmesi (yukarıda; yinelerse sürücünün `Sec` işlevi incelenir — sanal
   makine turu aynı sürücüyü kullanır) · araçtaki `komut-bilinmiyor` nedeni rehber tablosunda yok (iş akışından üretilemez) ·
   §12.2'deki eski "Y8'de silinir" notu ve §21.21'deki "izinli eylem listesi" anlatımı (P2 kapsam dışı bulgusu).
+- **Kaynak depo değişti (Y8-8b, 2026-12-21 / 22).** Kaynak, geçmişsiz olarak herkese açık `kariazep/ilk-adim` deposuna
+  taşındı; eski özel depo arşivlendi. Bu kartın kalan adımları yeni depoda sürdü. Kullanıcı yeni bir `DAGITIM_JETONU` üretip
+  yeni depoya yazdı (eskisinin değeri bulunamadı). Bu karttaki 🔒 adım 4'ün depo adı o günün kaydıdır.
+- **Ön koşul ölçümü (lider, 2026-12-22).** Dağıtım deposu herkese açık ve boş değil · `DAGITIM_JETONU` yeni depoda kayıtlı ·
+  paket sürümü `0.9.0` · sürüm notu var (97 karakter) · dağıtım deposunda sürüm yok · etiket ne yerelde ne uzakta · `yayim`
+  iş akışı etkin · `dev` ucu `aec337c1`, çalışma ağacı temiz · kodun `ci` kaydı yeşil (`5753bd29`; sonrası yalnız belge) ·
+  yayım kural ve bekçi testleri 2 dosya 111/111.
+- **Etiket ve yayım koşusu (kullanıcı: "Evet, etiketi at").** `deneme-0.9.0` → `aec337c1` (hafif etiket); yalnız etiket
+  gönderildi. Koşu 50912177794 YEŞİL: `derleme` 3 dk 9 sn, `taslak` 38 sn (toplam yaklaşık 4 dakika; herkese açık depoda
+  ücret yok).
+- **YL-1 geçti.** Günlükte: `YAYIM_DENETIM_OK surum=0.9.0 tur=deneme` · `VCREDIST surum=14.52.37025` (≥ 14.51; Review
+  Focus 4 kapandı) · `PAKET_OK dosya=1579 mb=142.6 disBagimlilik=0` · `YAYIM_OZET dosya=IlkAdim-Kurulum-0.9.0.exe
+  sha256=7daabc54f30d37f89dc17c331602482324e300935270676376783ef19193f21f boyut=159914097` · `YAYIM_OK surum=0.9.0
+  taslak=true varlik=3`. Yeni jeton çalışıyor.
+- **YL-2 geçti.** Dağıtım deposunda `v0.9.0`: taslak, adı `İLK ADIM 0.9.0`, üç varlık — kurucu 159 914 097 bayt (günlükteki
+  boyutla aynı), blockmap 165 407 bayt, `latest.yml` 347 bayt. Dağıtım deposunda etiket oluşmadı (taslak).
+- **YL-4 geçti.** Oturum açmadan: `releases/latest` 404, `releases/download/v0.9.0/latest.yml` 404, sürüm listesi boş —
+  taslak programdan ve dışarıdan görünmüyor.
+- **YL-5 geçti.** Koşunun günlüğünde (865 satır) jeton kalıbı 0 satır.
+- **YL-7 geçti.** Yeni depoda `ci` koşusu 50890336090 yeşil (`5753bd29`); eylemler commit özetiyle çözüldü.
+- **YL-3 geçti (kullanıcı: "Evet, ikisini de yap").** Kurucu ve `latest.yml` taslaktan boş bir geçici klasöre indirildi
+  (159 914 097 bayt; dosya çalıştırılmadı). SHA-256 günlükteki `YAYIM_OZET` değeriyle aynı; SHA-512 (base64) taslaktaki
+  `latest.yml`nin iki `sha512` alanıyla aynı; `latest.yml` sürümü `0.9.0`, boyut alanı kurucunun boyutuyla aynı.
+- **YL-6 geçti.** Aynı koşu yeniden başlatıldı (2. deneme): `Ön denetim` `YAYIM_HATA surum-var` ile kırmızı; sonraki adımlar
+  ve `taslak` işi koşmadı. Taslağın kaydı yeniden koşudan önce ve sonra birebir aynı (sürüm kimliği, üç varlığın kimlikleri,
+  boyutları ve güncellenme zamanları); dağıtım deposunda hâlâ tek sürüm var. Başarısız günlükte jeton kalıbı 0 satır.
+  Not: koşu 50912177794 artık GitHub'da kırmızı görünür — istenen sonuç budur; yeşil kayıt 1. denemedir.
+- **YL-8 geçti (kullanıcı: "Evet, başlat"; 2026-12-22 01:29 – 01:31).** Tur öncesi: makine `Off`, tek kontrol noktası
+  `temiz`, boş bellek 14,7 GB. Yerel derlemenin aynı adlı üç dosyası `.bin\paket-yerel-yedek` klasörüne taşındı; CI'nın
+  kurucusu `.bin\paket` klasörüne kondu (SHA-256 turdan önce ve sonra `YAYIM_OZET` ile aynı; bu bilgisayarda
+  çalıştırılmadı). `vm-kabul.ps1 -Senaryo K-1` bağımsız süreçte koştu: `KABUL senaryo=K-1 sonuc=gecti sureSn=86` — kurulum
+  çıkış kodu 0, yönetici izni istemi yok, kurulum yolu `%LOCALAPPDATA%\Programs\IlkAdim\IlkAdim.exe`, kurulum süresi
+  21,3 sn; hata günlüğü boş. Tur sonrası: `VM_DURUM … durum=Off kontrolNoktalari=temiz`, artık süreç yok, bu bilgisayarda
+  `C:\ProgramData\IlkAdim` yok. Yerel derleme yerine kondu, yedek klasörü kaldırıldı.
+- **Hattın sekiz ölçümü de geçti (YL-1 … YL-8).** Kalan: lider adımı 7 (kapanış belgeleri; ayrı belge commit'i, ayrı
+  onay). Taslak `v0.9.0` dağıtım deposunda durur; yayımlanmaz (deneme sürümüdür), silinmesi ayrı karardır.
