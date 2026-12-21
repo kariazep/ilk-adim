@@ -10,7 +10,7 @@ Rehberde geçen birkaç sözcük:
   `.github/workflows/yayim.yml` dosyasında tanımlıdır; GitHub'da adı `yayim`dır. Hattın denetimlerini yapan araç
   `apps/desktop/arac/yayim.ts`dir.
 - **Koşu:** hattın bir kez baştan sona çalışması.
-- **Kaynak depo:** programın kodunun durduğu GitHub deposu (`kariazep/Anaokulu-Kay-t-ve-Kura-Y-netim-Sistemi`).
+- **Kaynak depo:** programın kodunun durduğu GitHub deposu (`kariazep/ilk-adim`). Bu depo herkese açıktır; oraya gönderilen her şeyi herkes görür.
 - **Dağıtım deposu:** yalnız kurulum dosyalarının durduğu, herkese açık GitHub deposu (`kariazep/ilk-adim-kurulum`). Okul
   bilgisayarındaki program yeni sürümü buradan bulur. Bu depoya kod ve okul verisi girmez.
 - **Taslak sürüm:** dağıtım deposunda açılmış ama henüz yayımlanmamış sürüm. Taslak okullardaki programlara görünmez; yalnız

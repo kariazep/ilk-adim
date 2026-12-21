@@ -54,7 +54,9 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   listesi Y7 kapanışında yeniden yazıldı (2026-12-16) · CI masaüstü testlerini Y8-7'de aldı, Docker ve Supabase komut satırı
   aracı aynı koşuda bırakıldı (2026-12-21, K-Y8-3): veritabanı testleri yalnız programın kendi PostgreSQL'inde koşar, iş
   akışının kuralları `apps/desktop/tests/ci-bekcisi.test.ts` ile kilitlidir · pencere testleri CI'dan Y8-7b'de çıktı (2026-12-21,
-  K-Y8-31; lider yerelde koşar) ve depoda satır sonu kökteki `.gitattributes` ile LF'ye sabitlendi · yayım hattı Y8-8'de · tam yeniden yazım Y10'da (K-YW-49).
+  K-Y8-31; lider yerelde koşar) ve depoda satır sonu kökteki `.gitattributes` ile LF'ye sabitlendi · yayım hattı Y8-8'de · kaynak Y8-8b'de geçmişsiz
+  olarak herkese açık depoya taşındı (2026-12-21, K-Y8-34 … K-Y8-41; kurallar aşağıdaki "Açık depo" bölümünde, bekçi
+  `apps/web/tests/acik-depo-bekcisi.test.ts`) · tam yeniden yazım Y10'da (K-YW-49).
 - **Masaüstü (`apps/desktop`; Y6 kapanışı 2026-12-11, Y7 kapanışı 2026-12-16; ayrıntı `apps/desktop/README.md`, teknik-mimari §21):**
   Electron YALNIZ `node arac/electron-kos.ts` ile açılır (ortamdaki `ELECTRON_RUN_AS_NODE` değişkenini siler)
   ve her koşuda `ILKADIM_VERI` verilir: mutlak, yalnız ASCII harfli, boş ya da o koşuya ait geçici klasör.
@@ -82,6 +84,25 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
 - İşlev gövdeleri migration metninden DEĞİL katalogdan alınır: programın kendi PostgreSQL'inden (lider aracı
   `.claude/araclar/katalog-dok.mjs` — depo kökünden, boş bir `ILKADIM_VERI` klasörüyle; `pg_get_functiondef` dökümünü
   yazar; Y8-7, 2026-12-21) ya da Y0 dökümü `docs/superpowers/specs/2026-11-12-y0-katalog-dokumu/`.
+
+## Açık depo (KALICI — Y8-8b, 2026-12-21; kullanıcı onaylı)
+
+- Kaynak depo herkese açıktır: `origin` = `kariazep/ilk-adim` (lisans PolyForm Noncommercial 1.0.0, K-Y8-34; MIT,
+  Apache-2.0 ve CC BY-NC yeniden önerilmez). `origin`e gönderilen her commit, commit mesajı, dal, etiket ve iş akışı
+  günlüğü herkese görünür ve geri alınamaz.
+- Depoya gizli değer, kişisel e-posta, gerçek okul verisi ve gerçek kişi bilgisi girmez: dosyaya da, commit mesajına da,
+  karta ve rapora da. Zorlayıcı kapı `apps/web/tests/acik-depo-bekcisi.test.ts`dir; kartları ve belgeleri de tarar (karta
+  e-posta ya da jeton örneği yazılmaz).
+- Commit'ler GitHub'ın gizli e-posta adresiyle atılır (bu klasörün git ayarı). Lider her gönderimden önce
+  `git log --format=%ae origin/dev..dev` çıktısını okur; kişisel adres görürse göndermez. GitHub da kişisel adresli
+  commit'in gönderimini reddeder (kullanıcının hesap ayarı); bu koruma kapatılarak ya da dolanılarak gönderim yapılmaz.
+- Eski geçmiş yeni depoya gönderilmez. Eski özel depo geçmişiyle birlikte arşivdir (yerelde `ozel-arsiv`; salt okunur).
+  `main` teslime dek açılmaz (K-YW-52): yeni depoda `main`e gönderim yayım hattını asıl sürüm olarak başlatır.
+- Dışarıdan gelen çekme isteği (pull request) `dev`e açılır; birleştirme yalnız kullanıcının açık onayıyla, lider
+  değişikliği okuyup kapıları koştuktan sonra yapılır. Bütün dış katkıcıların iş akışı koşusu onay ister (depo ayarı,
+  K-Y8-40). `ci` çekme isteğinde de koşar ve gizli değer okumaz; jetonu gören `yayim` akışına çekme isteği tetikleyicisi,
+  hiçbir akışa `pull_request_target` eklenmez.
+- Lisans ya da hukuki metin değişikliği kullanıcı onayı ister (K-YW-53).
 
 ## Tek okul (özet — §4 bağlayıcı)
 
@@ -232,20 +253,23 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
 
 ## Hesap/altyapı durumu (Y7 kapanışında yeniden yazıldı, 2026-12-16)
 
-- **GitHub:** `kariazep/Anaokulu-Kay-t-ve-Kura-Y-netim-Sistemi`; `main` = varsayılan dal, `dev` = tek çalışma dalı.
-  Dal koruması GitHub Free + private repoda kullanılamaz (API 403) — koruma süreç kuralıyla sağlanır.
-- **Actions:** aylık kota her ayın 1'inde yenilenir. Tek iş akışı `saas-ci.yml`dir (adı `ci`; Y8-7, 2026-12-21): `dev`'e
-  push'ta iki iş koşar — `web` (Ubuntu: lint, tür denetimi, testler, derleme) ve `masaustu` (Windows: tür denetimi, lint,
-  birim testleri, gömülü pgTAP, duman; süre sınırı 120 dakika). Pencere testleri (`npm run e2e`) CI'da KOŞMAZ (K-Y8-31, Y8-7b,
-  2026-12-21): lider her koşu sonunda yerelde koşar. Windows dakikası Ubuntu'dan pahalıdır; tek koşunun hedefi en çok
-  1,20 $'dır (K-Y8-17). `saas-deploy.yml` silindi.
+- **GitHub (Y8-8b, 2026-12-21):** kaynak depo herkese açık `kariazep/ilk-adim`dir (yerelde `origin`); `dev` = varsayılan ve
+  tek dal, `main` teslime dek açılmaz. Eski özel depo `kariazep/Anaokulu-Kay-t-ve-Kura-Y-netim-Sistemi` 2026-12-22'de
+  arşivlendi (yerelde `ozel-arsiv`; geçmiş orada, salt okunur). Dal koruması kurulmadı — koruma süreç kuralıyla sağlanır
+  (herkese açık depoda ücretsiz planda kullanılabilir; ayrı karar).
+- **Actions:** herkese açık depoda standart koşucular ücretsiz ve dakika sınırsızdır (Y8-8b; aylık kota ve tek koşu için
+  1,20 $ hedefi özel depo dönemine aitti, K-Y8-17 tarihçedir). `ci` iş akışı `saas-ci.yml`dir (Y8-7, 2026-12-21): `dev`'e
+  push'ta ve çekme isteğinde iki iş koşar — `web` (Ubuntu: lint, tür denetimi, testler, derleme) ve `masaustu` (Windows: tür
+  denetimi, lint, birim testleri, gömülü pgTAP, duman; süre sınırı 120 dakika). Pencere testleri (`npm run e2e`) CI'da KOŞMAZ
+  (K-Y8-31, Y8-7b, 2026-12-21): lider her koşu sonunda yerelde koşar. İkinci iş akışı `yayim.yml`dir (Y8-8): yalnız `main`e
+  push'ta ve `deneme-*` etiketinde koşar, kurucuyu derler ve dağıtım deposunda taslak sürüm açar. `saas-deploy.yml` silindi.
 - **Yayında site ve bulut veritabanı YOK (Y0, 2026-11-11, K-YW-14; kullanıcı bildirimi):** iki Netlify sitesi ve
   Firebase projesi silindi; Supabase'in iki projesi (dev, prod) duraklatıldı, silinmedi; Turnstile, Google ve Gemini
   anahtarları iptal edildi; Sentry hesabı 2026-11-17'de kapatıldı (K-YW-50). Kalan hesap kapatmaları Y10'dadır 🔒.
 - **Alan adı ve Resend (e-posta gönderimi) bekleyen iş DEĞİLDİR:** program e-posta göndermez (teknik-mimari §8.4
   tarihçedir).
-- **Bekleyen 🔒 kullanıcı adımları:** ev ve okul bilgisayarında BitLocker'ın açılması (K-YW-48, K-YW-51) · Y8'de dağıtım
-  deposunun açılması (iki adımlı girişle).
+- **Bekleyen 🔒 kullanıcı adımları:** ev ve okul bilgisayarında BitLocker'ın açılması (K-YW-48, K-YW-51). Dağıtım deposu
+  `kariazep/ilk-adim-kurulum` Y8-8'de açıldı (bekleyen iş değildir).
 
 ## Çalışma Kuralları
 
@@ -362,7 +386,7 @@ yüzünden yeniden yazım azalır, netleştirme soruları hatadan sonra değil u
   `docs/*.md`, `docs/runbooks/`, `docs/superpowers/README.md`, `legal/`,
   `.github/` — aynı kurala tabidir; tarihli rapor / plan / spec / kontrol listesi / görev
   kartı / arşiv belgeleri (`docs/audit`, `docs/superpowers/{plans,specs,checklists}`,
-  `docs/plans`, `docs/arsiv`, `docs/gorev-kartlari`) ve §19 satırları o günün kaydıdır —
+  `docs/plans`, `docs/gorev-kartlari`) ve §19 satırları o günün kaydıdır —
   numara kalır, işaret gerekmez, ölçülmez. Bekçi belgeleri ayrı sayar (`ESIK_BELGE = 0`,
   `toBe(0)`; araç `--belgeler --ozet` aynı sayımı verir). `.github/` altındaki `*.yml` /
   `*.yaml` dosyaları da belge modunda taranır (G108-E3, 2026-10-14; YAML'da her satır yorum

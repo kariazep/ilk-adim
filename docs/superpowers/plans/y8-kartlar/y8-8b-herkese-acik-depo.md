@@ -291,5 +291,27 @@ değiştirilmez.
 - **🔒 adım 5 (2026-12-22).** Kullanıcı eski depoyu arşivledi. Lider okudu: arşivli, özel; salt okunur — oraya artık
   gönderim yapılamaz. Beş 🔒 adımın hepsi kapandı. Kalan: lider adımı 8'in devamı (Y8-8'in `deneme-0.9.0` etiketi, ayrı
   onay) ve lider adımı 9 (kural commit'i, ayrı onay).
+- **Lider adımı 9 — kural değişikliği (plan onayı: kullanıcı "Onaylıyorum", 2026-12-22).** Kanıt: eski depo adı canlı
+  belgelerde iki yerde (`CLAUDE.md`, `docs/runbooks/yayimlama.md`); `CLAUDE.md` Actions satırı kotayı anlatıyordu; satır atıf
+  kuralının listesinde `docs/arsiv` duruyordu; "Bekleyen 🔒" satırı açılmış dağıtım deposunu bekliyordu; teknik-mimari
+  §19'da Y8-8b satırı yoktu; bu belgeleri okuyan test yok. Lider yazdı: `CLAUDE.md` (yeni "Açık depo" bölümü; GitHub ve
+  Actions satırları; geçiş takvimine bir cümle; iki küçük düzeltme), teknik-mimari §19 (bir satır). Tek işçi paketi P1
+  (Opus 5.6, efor `medium`): `docs/runbooks/yayimlama.md`de "Kaynak depo" tanımı; kabul R-1 … R-5.
+- **Kararlar.** K-Y8-40 (a): bütün dış katkıcıların iş akışı koşusu onay ister — lider depo ayarını çevirdi ve geri okudu.
+  K-Y8-41 (a): eski geçmişi taşıyan yerel `main` dalı silindi (önce `ozel-arsiv/main` içinde olduğu doğrulandı). Sonraki
+  karar numarası K-Y8-42.
+- **Düzeltme — "Review Focus 5" yanlıştı.** `ci` iş akışında çekme isteği tetikleyicisi VARDIR (`dev` ve `main` hedefli);
+  lider bunu aktarımdan sonra, kural planını hazırlarken ölçtü ve kullanıcıya bildirdi. `ci` gizli değer okumaz; jetonu gören
+  `yayim` akışında bu tetikleyici yoktur. Kalan risk (yabancı kodun onaysız koşması) K-Y8-40 ile kapatıldı.
+- **P1 kabulü (lider ölçtü, 2026-12-22).** Sahiplik: değişen dört dosya plandakilerle birebir (işçi: rehber; lider:
+  `CLAUDE.md`, teknik-mimari, bu kart). Rehberde tek satır değişti: "Kaynak depo" tanımı yeni adı taşıyor ve deponun
+  herkese açık olduğunu söylüyor. R-1 eski ad rehberde yok · R-2 tam 1 satır · R-3 1 ekleme 1 silme · R-4 `"isaretsiz":0` ·
+  R-5 iki bekçi 129/129. Geri gönderim yok. İşçi oturumunun modeli ve eforu açılışta doğrulandı.
+- **Kapılar (lider, 2026-12-22; işçi boştayken).** Web: `tsc` 0, lint 0, vitest 412 dosya 7 524/7 524, build 0. Masaüstü:
+  typecheck 0, lint 0, vitest 107 dosya 2 103/2 103. Satır atıf üç kip 0. Artık süreç yok. Veritabanı testleri, pencere
+  testleri ve duman koşulmadı; `graphify update` koşulmadı (yalnız belge değişti, kod değişmedi).
+- **Devirler (kapsam dışı bulgular).** `CLAUDE.md` "Süreç" bölümü `main` birleştirmesinden sonra artık olmayan Netlify
+  yayımını anlatıyor · teknik-mimari'de "onay isteyen GitHub ortamı özel depoda ücretsiz planda yok" cümlesi bayatladı
+  (herkese açık depoda ortam onayı ve dal koruması ücretsizdir; ikisi de ayrı karar).
 - **Kart notu.** Eski depo adı canlı belgelerden yalnız `CLAUDE.md` (lider) ve `docs/runbooks/yayimlama.md`de geçiyor; rehber
   P1'in dosya listesinde değil ve taşıma bitene dek eski ad doğrudur: lider adımı 9'da ayrı onayla güncellenir.
