@@ -54,7 +54,10 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   listesi Y7 kapanışında yeniden yazıldı (2026-12-16) · CI masaüstü testlerini Y8-7'de aldı, Docker ve Supabase komut satırı
   aracı aynı koşuda bırakıldı (2026-12-21, K-Y8-3): veritabanı testleri yalnız programın kendi PostgreSQL'inde koşar, iş
   akışının kuralları `apps/desktop/tests/ci-bekcisi.test.ts` ile kilitlidir · pencere testleri CI'dan Y8-7b'de çıktı (2026-12-21,
-  K-Y8-31; lider yerelde koşar) ve depoda satır sonu kökteki `.gitattributes` ile LF'ye sabitlendi · yayım hattı Y8-8'de · kaynak Y8-8b'de geçmişsiz
+  K-Y8-31; lider yerelde koşar) ve depoda satır sonu kökteki `.gitattributes` ile LF'ye sabitlendi · yayım hattı Y8-8'de kuruldu
+  (2026-12-22, K-Y8-33: `yayim.yml` kurucuyu GitHub'ın koşucusunda derler ve dağıtım deposunda TASLAK sürüm açar; ilk deneme
+  koşusu yeşil, kurucu sanal makinede K-1'den geçti; kurallar `apps/desktop/tests/yayim-bekcisi.test.ts` ile kilitlidir, adımlar
+  `docs/runbooks/yayimlama.md` rehberindedir) · kaynak Y8-8b'de geçmişsiz
   olarak herkese açık depoya taşındı (2026-12-21, K-Y8-34 … K-Y8-41; kurallar aşağıdaki "Açık depo" bölümünde, bekçi
   `apps/web/tests/acik-depo-bekcisi.test.ts`) · tam yeniden yazım Y10'da (K-YW-49).
 - **Masaüstü (`apps/desktop`; Y6 kapanışı 2026-12-11, Y7 kapanışı 2026-12-16; ayrıntı `apps/desktop/README.md`, teknik-mimari §21):**
@@ -263,6 +266,9 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   denetimi, lint, birim testleri, gömülü pgTAP, duman; süre sınırı 120 dakika). Pencere testleri (`npm run e2e`) CI'da KOŞMAZ
   (K-Y8-31, Y8-7b, 2026-12-21): lider her koşu sonunda yerelde koşar. İkinci iş akışı `yayim.yml`dir (Y8-8): yalnız `main`e
   push'ta ve `deneme-*` etiketinde koşar, kurucuyu derler ve dağıtım deposunda taslak sürüm açar. `saas-deploy.yml` silindi.
+  Dağıtım deposundaki deneme taslağı `v0.9.0` (2026-12-22) Y8-10'a dek taslak olarak durur: o güne dek silinmez ve
+  yayımlanmaz; Y8-10'da gerçek adresten güncelleme kanıtı için kullanıcı yayımlar (aynı sürüm yeniden gönderilirse hat
+  `surum-var` ile durur ve taslağa dokunmaz; yeni deneme için sürüm numarası yükseltilir).
 - **Yayında site ve bulut veritabanı YOK (Y0, 2026-11-11, K-YW-14; kullanıcı bildirimi):** iki Netlify sitesi ve
   Firebase projesi silindi; Supabase'in iki projesi (dev, prod) duraklatıldı, silinmedi; Turnstile, Google ve Gemini
   anahtarları iptal edildi; Sentry hesabı 2026-11-17'de kapatıldı (K-YW-50). Kalan hesap kapatmaları Y10'dadır 🔒.

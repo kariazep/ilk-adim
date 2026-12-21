@@ -440,3 +440,10 @@ yenilenmesi" · "Hesap güvenliği" (iki adımlı giriş).
   `C:\ProgramData\IlkAdim` yok. Yerel derleme yerine kondu, yedek klasörü kaldırıldı.
 - **Hattın sekiz ölçümü de geçti (YL-1 … YL-8).** Kalan: lider adımı 7 (kapanış belgeleri; ayrı belge commit'i, ayrı
   onay). Taslak `v0.9.0` dağıtım deposunda durur; yayımlanmaz (deneme sürümüdür), silinmesi ayrı karardır.
+- **Koşu kaydının commit'i.** Kullanıcı: "Evet, commit at" → yerel commit `68a03290` (yalnız bu kart).
+- **Lider adımı 7 — kapanış belgeleri (kullanıcı: "Evet, hazırla"; 2026-12-22).** `CLAUDE.md`: geçiş takvimindeki "yayım hattı
+  Y8-8'de" notu kapanış tarihiyle yazıldı; Actions satırına taslağın Y8-10'a dek durduğu eklendi (Actions satırının geri kalanı
+  ve bekleyen 🔒 listesi Y8-8b commit'inde güncellenmişti). `teknik-mimari.md` §19: Y8-8 satırı. Aşama planı: karar
+  paragrafına Y8-8'in kapanışı ve K-Y8-34 … K-Y8-41 işaretçisi. Düzeltme: yukarıdaki "silinmesi ayrı karardır" sözü eksikti —
+  L-10 gereği taslak Y8-10'a dek silinmez; Y8-10'da gerçek adresten güncelleme kanıtı için kullanıcı yayımlar (aşama planı,
+  kullanıcı adımı 4). **Y8-8 KAPANDI.**

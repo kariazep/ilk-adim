@@ -166,7 +166,11 @@ Lider kararları (itiraz yoksa bağlayıcı):
 Koşu kartlarında alınan kullanıcı kararları: **K-Y8-33 (a)** (Y8-8, 2026-12-21) — ilk deneme sürümünün notu: "Deneme sürümü.
 Kurulum ve güncelleme denemeleri için hazırlandı; okullara dağıtılmaz." Y8-8 kartında dört sapma onaylandı (iki paket; hat testleri
 yeniden koşmaz ve önbellek kullanmaz; dağıtım deposundaki sürüm adı `v<sürüm>`; sanal makinede yalnız K-1, betik değişmez); kart
-`y8-kartlar/y8-8-yayim-hatti.md`. **K-Y8-31 (a)** (Y8-7b, 2026-12-21) — pencere testleri (`npm run e2e`) CI'da koşmaz
+`y8-kartlar/y8-8-yayim-hatti.md`. **Y8-8 kapandı (2026-12-22):** yeni depoda `deneme-0.9.0` etiketiyle yayım koşusu yeşil,
+dağıtım deposunda taslak `v0.9.0` (üç varlık), hattın sekiz ölçümü geçti (sanal makinede K-1 dahil); taslak Y8-10'a dek durur.
+**K-Y8-34 … K-Y8-41** (Y8-8b ek kartı, 2026-12-21 / 22) — lisans PolyForm Noncommercial 1.0.0, kaynak geçmişsiz olarak herkese açık
+`kariazep/ilk-adim` deposuna taşındı, eski depo arşivlendi, dış katkıcıların iş akışı koşusu onay ister, yerel `main` silindi; kart
+`y8-kartlar/y8-8b-herkese-acik-depo.md`; sonraki karar numarası K-Y8-42. **K-Y8-31 (a)** (Y8-7b, 2026-12-21) — pencere testleri (`npm run e2e`) CI'da koşmaz
 (koşucu ≈ 2,75 kat yavaş; tam iş ≈ 190 dk ≈ 1,9 $ kestirildi, hedef 1,20 $); lider her koşu sonunda yerelde koşar; K-Y8-30 askıda.
 **K-Y8-32 (a)** (Y8-7b) — veri kökü izin denetimi oturumdaki kullanıcıyı Windows'un SDDL'de yazdığı biçimde tanır (yerleşik Yönetici
 hesabı `LA`); kart `y8-kartlar/y8-7b-ci-ilk-kosu-duzeltmeleri.md`. **K-Y8-29 (a)** (Y8-7, 2026-12-21) — yedi koşunun dördünde düşen yedek testi
