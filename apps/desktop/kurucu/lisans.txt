@@ -1,0 +1,31 @@
+﻿İLK ADIM — Okul Yönetim Sistemi
+Kullanım Koşulları
+
+Kuruluma devam etmeden önce lütfen okuyun. "Kabul Ediyorum" düğmesine bastığınızda bu koşulları kabul etmiş olursunuz.
+
+1. Program
+İLK ADIM, tek bir anaokulunun kayıt, kura, devam, aidat ve evrak işlerini tek bilgisayarda yürütmesi için hazırlanmıştır. Program ücretsizdir ve PolyForm Noncommercial 1.0.0 lisansıyla sunulur: okullar ve ticari amaç gütmeyen herkes kullanabilir, kopyalayabilir ve değiştirebilir; satılamaz ve ticari amaçla kullanılamaz. Lisansın tam metni kurulum klasöründeki LICENSE dosyasındadır.
+
+2. Veriler bu bilgisayarda kalır
+Programa girdiğiniz bütün bilgiler (öğrenci, veli, personel ve sağlık bilgileri, evraklar) yalnız bu bilgisayarda saklanır. Program bu bilgileri internete göndermez. İnternet yalnız iki iş için kullanılır: kura çekilişinin rastgele sayısını almak ve programın yeni sürümünü denetleyip indirmek. İkisinde de okul verisi gönderilmez.
+
+3. Verilerin korunması okulun sorumluluğundadır
+Bu bilgisayardaki kişisel verilerin korunmasından ve 6698 sayılı Kişisel Verilerin Korunması Kanunu'ndan doğan yükümlülüklerden programı kullanan okul sorumludur. Bunun için:
+- Windows hesabınızı ve program parolanızı kimseyle paylaşmayın.
+- Bilgisayarın disk şifrelemesini (BitLocker) açık tutun. Kapalıyken program sağlık bilgilerini göstermez.
+- Kurtarma anahtarınızı bilgisayardan ayrı, güvenli bir yerde saklayın. Parolayı da kurtarma anahtarını da kaybederseniz verileriniz açılamaz; bunu kimse sizin yerinize açamaz.
+
+4. Yedek
+Program verilerinizi kendiliğinden yedekler; yedekler şifrelidir. Yedeklerin bir kopyasını bilgisayarın dışında bir yerde tutmak okulun sorumluluğundadır. Bilgisayar bozulur ya da çalınırsa verileriniz yalnız bu kopyadan geri gelir.
+
+5. Güncelleme
+Program yeni sürümü kendiliğinden indirir. Kurulum yalnız siz onay verdiğinizde ve yedek alındıktan sonra başlar.
+
+6. Programı kaldırma
+Programı kaldırdığınızda okul verileriniz silinmez. Verileri de silmek isteyip istemediğiniz kaldırma sırasında ayrıca sorulur; silme işlemi geri alınamaz.
+
+7. Garanti ve sorumluluk
+Program olduğu gibi sunulur; kesintisiz ya da hatasız çalışacağı garanti edilmez. Programın kullanılmasından ya da kullanılamamasından doğan veri kaybından ve diğer zararlardan, yürürlükteki hukukun izin verdiği ölçüde, programı hazırlayan sorumlu tutulamaz. Kura sonuçlarının, kayıtların ve belgelerin doğruluğunu denetlemek okulun görevidir.
+
+8. Başkalarına ait yazılımlar
+Program, kendi lisanslarıyla dağıtılan başka yazılımları içerir (Electron, PostgreSQL, PostgREST, Microsoft Visual C++ çalışma dosyaları ve diğerleri). Bunların lisans metinleri kurulum klasöründeki UCUNCU-TARAF-LISANSLARI.txt dosyasındadır.

@@ -1,0 +1,83 @@
+{
+  "tarih": "2026-11-09T12:31:29.822Z",
+  "makine": {
+    "os": "Windows 11 Pro for Workstations",
+    "surum": "10.0.26300",
+    "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "ramGb": 30.9,
+    "ansiKodSayfasi": "1254"
+  },
+  "hedef": "ana",
+  "kume": {
+    "yol": "veri/pg",
+    "port": 54401
+  },
+  "senaryolar": {
+    "immediate": {
+      "gonderilen": 800,
+      "commitEdilen": 358,
+      "sayilan": 358,
+      "tutarli": true,
+      "cokertmeMs": 122,
+      "kurtarmaMs": 2099,
+      "kesintiSatiri": true,
+      "redoSatiri": true,
+      "gunlukOzeti": [
+        "LOG: received immediate shutdown request",
+        "LOG: database system was interrupted; last known up at 2026-11-09 12:10:05 UTC",
+        "LOG: database system was not properly shut down; automatic recovery in progress",
+        "LOG: redo starts at 0/10E11978",
+        "LOG: redo done at 0/10E78200 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.01 s",
+        "LOG: database system is ready to accept connections"
+      ]
+    },
+    "kill": {
+      "gonderilen": 640,
+      "commitEdilen": 640,
+      "sayilan": 640,
+      "tutarli": true,
+      "cokertmeMs": 0.3,
+      "kurtarmaMs": 1395,
+      "kesintiSatiri": true,
+      "redoSatiri": true,
+      "gunlukOzeti": [
+        "LOG: database system was interrupted; last known up at 2026-11-09 12:31:25 UTC",
+        "LOG: database system was not properly shut down; automatic recovery in progress",
+        "LOG: redo starts at 0/10E782A0",
+        "LOG: redo done at 0/10E98ED0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s",
+        "LOG: database system is ready to accept connections"
+      ],
+      "pidKalintisi": true,
+      "yenidenBaslatildi": true
+    }
+  },
+  "butunluk": {
+    "vacuumHatasiz": true,
+    "amcheckHatasiz": true,
+    "amcheckOzeti": "çıkış 0; 1132 ilişki denetlendi (deneme_yazma yığın: true, birincil anahtar btree: true); bozulma bulgusu 0 satır"
+  },
+  "anaKume": {
+    "dokunulmadi": true,
+    "sayimOnce": "3 3 2 4 2",
+    "sayimSonra": "3 3 2 4 2"
+  },
+  "temizlik": {
+    "kumeSilindi": false,
+    "tabloKaldirildi": true,
+    "uzantiKaldirildi": true
+  },
+  "bayraklar": {
+    "immediate": true,
+    "kill": true,
+    "redo": true,
+    "pidKalinti": true,
+    "amcheck": true,
+    "vacuum": true,
+    "anaKumeDokunulmadi": true,
+    "temizlik": true,
+    "tamam": true,
+    "pgCtlErkenDondu": true,
+    "yetimKapatilan": 0
+  },
+  "sureMs": 6373
+}

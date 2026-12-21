@@ -1,0 +1,8 @@
+{
+  // G117 (2026-10-29) — vite.config.ts'nin tip denetimi (K9 bulgusu: o günkü hata gönderimi derleme eklentisinin seçenekleri). Ana
+  // tsconfig'in `types: ["vite/client"]` listesi Node tiplerini bilerek dışarıda tutar (testlerin dar
+  // Node yüzeyi tests/node-globals.d.ts'te, Y7-7); @types/node YALNIZ bu programa girer. Bekçi: tests/types-node-kapsam-bekcisi.test.ts
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022"], "noEmit": true },
+  "include": ["vite.config.ts"]
+}

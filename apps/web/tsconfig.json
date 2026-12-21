@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@shared/*": ["../../packages/shared/src/*"],
+      // packages/shared'ın kendi node_modules'ı yok; zod'u dizin-yukarı yürüyüşle
+      // monorepo kökünden bulması eski uygulamanın bağımlılıklarına yaslanmak olur
+      // (CI'da ve Hafta-18 kök temizliğinde kök kurulumu yok) — tek zod örneği
+      // apps/web'inkidir:
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src", "tests", "../../packages/shared/src"]
+}

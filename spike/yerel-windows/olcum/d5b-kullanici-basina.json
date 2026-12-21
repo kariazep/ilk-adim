@@ -1,0 +1,796 @@
+{
+    "senaryo":  "kullanici-basina",
+    "baslangic":  "2026-11-11T12:38:31.730Z",
+    "bitis":  "2026-11-11T12:43:26.235Z",
+    "sureMs":  294540,
+    "kurucu":  {
+                   "dosya":  "IlkAdim-Kurulum-KullaniciBasina-0.1.0.exe",
+                   "bayt":  155415079,
+                   "kullaniciBasina":  true,
+                   "motw":  false
+               },
+    "onkosul":  {
+                    "vmDurumu":  "Off",
+                    "kontrolNoktalari":  "temiz",
+                    "dvd":  1,
+                    "gsi":  true,
+                    "sabitDisk":  "IlkAdimDeneme_8273A681-C880-442D-BDE2-229C0F192357.avhdx",
+                    "geriAlindi":  true,
+                    "baslatMs":  9610,
+                    "oturumMs":  9029,
+                    "psDirectKimlik":  ".\\Çağlar Şimşek"
+                },
+    "misafirHazirlik":  {
+                            "kopyaMs":  8206,
+                            "kopyalananBayt":  311247767,
+                            "sunucu":  {
+                                           "baslatildi":  true,
+                                           "latestYml":  200,
+                                           "latestYmlSurum":  "0.1.1",
+                                           "range":  206,
+                                           "range206":  true,
+                                           "hata":  ""
+                                       },
+                            "gozcu":  {
+                                          "seviye":  "Limited",
+                                          "kaydedildi":  true,
+                                          "baslatildi":  true,
+                                          "calisiyor":  true,
+                                          "hata":  ""
+                                      },
+                            "ekranUyandirildi":  true,
+                            "varsayilanTerminal":  {
+                                                       "once":  {
+                                                                    "console":  null,
+                                                                    "terminal":  null
+                                                                },
+                                                       "sonra":  {
+                                                                     "console":  "{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}",
+                                                                     "terminal":  "{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}"
+                                                                 },
+                                                       "yazildi":  true
+                                                   },
+                            "oneDrive":  {
+                                             "surecVardi":  false,
+                                             "durduruldu":  0,
+                                             "runDegeriVardi":  true,
+                                             "runSilindi":  true,
+                                             "hata":  ""
+                                         },
+                            "gozcuOzet":  {
+                                              "satirSayisi":  241,
+                                              "kullanici":  "ILKADIM-DENEME\\Çağlar Şimşek",
+                                              "yuksekButunluk":  false,
+                                              "consentTurSayisi":  0,
+                                              "smartscreenTurSayisi":  241,
+                                              "hataTurSayisi":  0
+                                          }
+                        },
+    "uac":  [
+
+            ],
+    "kurulum":  {
+                    "baslatMs":  4371,
+                    "sureMs":  31089,
+                    "yol":  "gorev-limited",
+                    "hedefKlasor":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme",
+                    "bayt":  527216888,
+                    "dosyaSayisi":  1799,
+                    "kayitAnahtari":  "4a1c663c-a045-535f-8607-7b214ccdcf19",
+                    "kovan":  "CurrentUser",
+                    "surum":  {
+                                  "kayit":  "0.1.0",
+                                  "exe":  "0.1.0.0"
+                              },
+                    "kisayollar":  [
+                                       "C:\\Users\\Çağlar Şimşek\\Desktop\\IlkAdim.lnk",
+                                       "C:\\Users\\Çağlar Şimşek\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\IlkAdim.lnk"
+                                   ],
+                    "kaldiriciVar":  true,
+                    "hata":  ""
+                },
+    "ilkCalistirma":  {
+                          "bitti":  true,
+                          "sureMs":  65100,
+                          "yol":  "gorev-limited",
+                          "panel":  true,
+                          "kapanisDuzgun":  true,
+                          "paylasilanKopya":  true,
+                          "olcum":  {
+                                        "surumler":  {
+                                                         "uygulama":  "0.1.0",
+                                                         "electron":  "45.2.3",
+                                                         "chrome":  "156.0.8078.80",
+                                                         "node":  "24.22.2",
+                                                         "postgres":  "17.11",
+                                                         "postgrest":  "16.5"
+                                                     },
+                                        "yollar":  {
+                                                       "kaynakKoku":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme\\resources\\kaynak",
+                                                       "veriKoku":  "C:\\ProgramData\\IlkAdim",
+                                                       "userData":  "C:\\ProgramData\\IlkAdim\\electron"
+                                                   },
+                                        "portlar":  {
+                                                        "pg":  54480,
+                                                        "postgrest":  54481,
+                                                        "gecit":  54403
+                                                    },
+                                        "anonAnahtar":  {
+                                                            "yontem":  "bellekte-degistirme",
+                                                            "dosya":  4
+                                                        },
+                                        "ilkCalistirma":  {
+                                                              "initdbMs":  9785,
+                                                              "taklitMs":  1151,
+                                                              "migrationMs":  32660,
+                                                              "migrationSayisi":  267,
+                                                              "tohumMs":  182,
+                                                              "pgBaslatMs":  268,
+                                                              "postgrestMs":  2477,
+                                                              "gecitMs":  4,
+                                                              "gecitKaynagi":  "uygulama/gecit-ince.mjs",
+                                                              "pencereMs":  576,
+                                                              "panelMs":  626,
+                                                              "toplamMs":  50411,
+                                                              "panel":  true,
+                                                              "bellek":  {
+                                                                             "electronMB":  343.9,
+                                                                             "postgresMB":  240.9,
+                                                                             "postgrestMB":  44.9,
+                                                                             "toplamMB":  629.7
+                                                                         },
+                                                              "gizli":  {
+                                                                            "dosya":  3,
+                                                                            "acl":  true
+                                                                        },
+                                                              "kapanis":  {
+                                                                              "duzgun":  true,
+                                                                              "sureMs":  2013
+                                                                          },
+                                                              "paylasilanKopya":  true
+                                                          }
+                                    },
+                          "dis":  {
+                                      "portlarAcik":  {
+                                                          "54480":  false,
+                                                          "54481":  false,
+                                                          "54403":  false
+                                                      },
+                                      "surecSayilari":  {
+                                                            "IlkAdim":  0,
+                                                            "postgres":  0,
+                                                            "postgrest":  0
+                                                        },
+                                      "appDataIlkAdimYok":  true,
+                                      "appDataElectronYok":  true,
+                                      "veriKokuBayt":  80156069,
+                                      "komut":  "dis-olcum",
+                                      "hatalar":  [
+
+                                                  ]
+                                  },
+                          "kopya":  "E:\\Proje\\Kayıt\\spike\\yerel-windows\\veri\\vm\\d5b\\kullanici-basina\\ilk.json",
+                          "oncekiKapatildi":  null,
+                          "hata":  ""
+                      },
+    "ikinciCalistirma":  {
+                             "bitti":  true,
+                             "sureMs":  7986,
+                             "yol":  "gorev-limited",
+                             "panel":  true,
+                             "kapanisDuzgun":  true,
+                             "paylasilanKopya":  false,
+                             "olcum":  {
+                                           "surumler":  {
+                                                            "uygulama":  "0.1.0",
+                                                            "electron":  "45.2.3",
+                                                            "chrome":  "156.0.8078.80",
+                                                            "node":  "24.22.2",
+                                                            "postgres":  "17.11",
+                                                            "postgrest":  "16.5"
+                                                        },
+                                           "yollar":  {
+                                                          "kaynakKoku":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme\\resources\\kaynak",
+                                                          "veriKoku":  "C:\\ProgramData\\IlkAdim",
+                                                          "userData":  "C:\\ProgramData\\IlkAdim\\electron"
+                                                      },
+                                           "portlar":  {
+                                                           "pg":  54480,
+                                                           "postgrest":  54481,
+                                                           "gecit":  54403
+                                                       },
+                                           "anonAnahtar":  {
+                                                               "yontem":  "bellekte-degistirme",
+                                                               "dosya":  4
+                                                           },
+                                           "ikinciCalistirma":  {
+                                                                    "initdbMs":  0,
+                                                                    "taklitMs":  0,
+                                                                    "migrationMs":  0,
+                                                                    "migrationSayisi":  0,
+                                                                    "tohumMs":  0,
+                                                                    "pgBaslatMs":  484,
+                                                                    "postgrestMs":  336,
+                                                                    "gecitMs":  4,
+                                                                    "gecitKaynagi":  "uygulama/gecit-ince.mjs",
+                                                                    "pencereMs":  57,
+                                                                    "panelMs":  561,
+                                                                    "toplamMs":  1768,
+                                                                    "panel":  true,
+                                                                    "bellek":  {
+                                                                                   "electronMB":  380.6,
+                                                                                   "postgresMB":  254.1,
+                                                                                   "postgrestMB":  44.4,
+                                                                                   "toplamMB":  679.1
+                                                                               },
+                                                                    "gizli":  {
+                                                                                  "dosya":  3,
+                                                                                  "acl":  true
+                                                                              },
+                                                                    "kapanis":  {
+                                                                                    "duzgun":  true,
+                                                                                    "sureMs":  221
+                                                                                },
+                                                                    "paylasilanKopya":  false
+                                                                }
+                                       },
+                             "dis":  {
+                                         "portlarAcik":  {
+                                                             "54480":  false,
+                                                             "54481":  false,
+                                                             "54403":  false
+                                                         },
+                                         "surecSayilari":  {
+                                                               "IlkAdim":  0,
+                                                               "postgres":  0,
+                                                               "postgrest":  0
+                                                           },
+                                         "appDataIlkAdimYok":  true,
+                                         "appDataElectronYok":  true,
+                                         "veriKokuBayt":  80162004,
+                                         "komut":  "dis-olcum",
+                                         "hatalar":  [
+
+                                                     ]
+                                     },
+                             "kopya":  "E:\\Proje\\Kayıt\\spike\\yerel-windows\\veri\\vm\\d5b\\kullanici-basina\\ikinci.json",
+                             "oncekiKapatildi":  null,
+                             "hata":  ""
+                         },
+    "guncelleme":  {
+                       "baslatMs":  5029,
+                       "indirildiMs":  11142,
+                       "indirilenDosya":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\ilk-adim-deneme-updater\\pending\\IlkAdim-Kurulum-KullaniciBasina-0.1.1.exe",
+                       "indirilenBayt":  155415243,
+                       "motwVar":  false,
+                       "motw":  "",
+                       "ayrimsal":  true,
+                       "gunlukSatirlari":  [
+                                               "[2026-11-11T12:41:17.451Z] debug /4Tb8JN0UIFs/S7cOeXOHtIC duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.452Z] debug koFda1F6k8v9wUHM8LNIHxlc duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.452Z] debug BtJUSxBV8BdYfU4F4jDVNs8n duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.452Z] debug /K17mthyIMbtrFSqdaM7w6mO duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.452Z] debug 8zw6rfC5Ui8yx8X1mJIR+/KV duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.452Z] debug jroDKRtQkreGYecZnfmDvJTz duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.453Z] debug 4x53BovOC5IyhfnK+GZD4h/K duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.453Z] debug C5w/w6hTSiVhR1jDkNllHmbU duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.453Z] debug G1wS3PqBdOrc6dB8c1mz5/nZ duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.453Z] debug gI83hdF0t4oQ29VPGjqIV4GW duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.453Z] debug JoP563Mt0L4Q1L6nckoSnSby duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.454Z] debug CerrLi6T54vvapz4BHL3lN5L duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.454Z] debug ia2W0//M8U9JAWpjdtElGVzt duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.454Z] debug qztw6mxToEBpBaHJTw432s3Q duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.454Z] debug fbmNlZLt5huhecjtUstbD61p duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.455Z] debug 1UQr063CYi4JI8vSdn3Eg0Gi duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.455Z] debug MpKc/1Fr0B6y+T/J1o75L9+l duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.455Z] debug cXECMyJuNO2GAoqJWMLIctDo duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.455Z] debug oECOeYTv0xnqIyx7Y8vGFoPD duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.455Z] debug g6JdCClUT0/1EL6k56T1fJaD duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.456Z] debug I88FBlROi8fDvH4XFLPxxRe7 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.456Z] debug Ns07lwZKk8GSYbFvLoVGJ0Om duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.456Z] debug ++x4IxAWsaOeBKq32+e4dLgH duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.456Z] debug HClR5PugEDqVyqltySZRG0cd duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.456Z] debug NgVlJq6AfHhUWYvmSJCyXzb6 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug fEpPVM83K6Iqc9MxwFrplVuq duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug Yn0OmqpknpfbHTE7NB26ZBTL duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug mcwWpFyCQYzEyE8QFqrRq9vS duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug eC2VupE/nH0Jfd2Axr4DhWk8 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug kq2IOygt5YJIbCz2r5zRQzCg duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.457Z] debug pm5TFf7KhKjVCwpH0HiDQrYG duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.458Z] debug h62G+HfzEdMyPTlz8dqakohQ duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.458Z] debug 5aQxW0s3MQ7IpkXDpksvCK0n duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.458Z] debug 9SmY2F0+ljz50cEQNUXy4MW8 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.458Z] debug gHkgNL42MhXhV15qZ++4YGX9 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.458Z] debug Lt3qEDUGG1TgEpJ05+DI2Zps duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug m1zCh2HGsk5VZmdtMvBkWYmG duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug VLDxesRX9DZMa8kYyXZhOeQ7 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug QcAj7kmkfGy9QJdegArkv8Ke duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug C4enK4K8l3Y7xmV2Yf2hOnx+ duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug qkYMKSEnr6tuWLaOR1N1aKAg duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.459Z] debug ndcQVaBSPAOl5PrtKFduV7IC duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.460Z] debug GbNx+R4vSd1Qmgwb3JJX8FnT duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.460Z] debug jm+H/L0/H02M4XC/cWjTWNCP duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.460Z] debug J9JXZF3pQd0m2aBUvntpn0Dm duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.460Z] debug ds7oApmPDHp8E6wwCzme8iGM duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.460Z] debug XjQnU65gSNJjSNZDHwrp1GMr duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.461Z] debug Uo2JRoJji/2/QFs5gNzY7non duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.461Z] debug 4RgSI2iljf4hQ1PQzGFLy8FF duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.461Z] debug Cdf4HR1JtwRZkIQO48YWmZA4 duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.461Z] debug vejFntTnkKwK7LJBp2YyLv3Z duplicated in blockmap (same size), it doesn\u0027t lead to broken differential downloader, just corresponding block will be skipped)",
+                                               "[2026-11-11T12:41:17.471Z] info Full: 151,772.7 KB, To download: 776.97 KB (1%)",
+                                               "[2026-11-11T12:41:17.893Z] info Differential download: http://127.0.0.1:54490/IlkAdim-Kurulum-KullaniciBasina-0.1.1.exe",
+                                               "[2026-11-11T12:41:17.895Z] debug download range: bytes=43210-66083",
+                                               "[2026-11-11T12:41:18.317Z] debug download range: bytes=112570-129504",
+                                               "[2026-11-11T12:41:18.630Z] debug download range: bytes=96326770-96480167",
+                                               "[2026-11-11T12:41:18.660Z] debug download range: bytes=105679215-106119465",
+                                               "[2026-11-11T12:41:18.818Z] debug download range: bytes=155038933-155101602",
+                                               "[2026-11-11T12:41:18.821Z] debug download range: bytes=155315753-155415242",
+                                               "[2026-11-11T12:41:18.825Z] info New version 0.1.1 has been downloaded to C:\\Users\\Çağlar Şimşek\\AppData\\Local\\ilk-adim-deneme-updater\\pending\\IlkAdim-Kurulum-KullaniciBasina-0.1.1.exe"
+                                           ],
+                       "dialogGoruldu":  true,
+                       "dialogOnPlan":  {
+                                            "baslik":  "Güncelleme",
+                                            "surec":  "IlkAdim"
+                                        },
+                       "dialogEtkinlestirme":  {
+                                                   "gerekti":  false,
+                                                   "denemeler":  0,
+                                                   "yontem":  "zaten-onde"
+                                               },
+                       "yanitlandi":  true,
+                       "yanitMs":  2541,
+                       "uac":  {
+                                   "adim":  "guncelle",
+                                   "beklenen":  false,
+                                   "goruldu":  false,
+                                   "ilkGorulmeMs":  null,
+                                   "yanitlandi":  false,
+                                   "onaylandi":  false,
+                                   "denemeSayisi":  0,
+                                   "denemeler":  [
+
+                                                 ],
+                                   "yontem":  "yok",
+                                   "otomasyon":  true,
+                                   "guvenliMasaustuFarkli":  null,
+                                   "kareler":  [
+
+                                               ],
+                                   "ertelenmis":  null,
+                                   "ertelenmisPencere":  null,
+                                   "etkinlestirme":  null,
+                                   "yenidenBaslatma":  0,
+                                   "consentKalktiSonucu":  null
+                               },
+                       "yol":  "gorev-limited",
+                       "yenidenAcilis":  {
+                                             "goruldu":  true,
+                                             "pencereGoruldu":  true,
+                                             "ms":  1074,
+                                             "kare":  "guncelleme-yeniden-acilis"
+                                         },
+                       "kapatma":  {
+                                       "bulunan":  4,
+                                       "kapatIstegi":  0,
+                                       "nazikCikan":  0,
+                                       "zorlaSonlandirilan":  4,
+                                       "kalan":  0,
+                                       "sureMs":  30824,
+                                       "komut":  "uygulama-kapat",
+                                       "hatalar":  [
+
+                                                   ]
+                                   },
+                       "sonrasiSurum":  {
+                                            "kayit":  "0.1.1",
+                                            "exe":  "0.1.1.0"
+                                        },
+                       "sureMs":  82405,
+                       "hata":  ""
+                   },
+    "sonrasi":  {
+                    "bitti":  true,
+                    "sureMs":  10013,
+                    "yol":  "gorev-limited",
+                    "panel":  true,
+                    "kapanisDuzgun":  true,
+                    "paylasilanKopya":  false,
+                    "olcum":  {
+                                  "surumler":  {
+                                                   "uygulama":  "0.1.1",
+                                                   "electron":  "45.2.3",
+                                                   "chrome":  "156.0.8078.80",
+                                                   "node":  "24.22.2",
+                                                   "postgres":  "17.11",
+                                                   "postgrest":  "16.5"
+                                               },
+                                  "yollar":  {
+                                                 "kaynakKoku":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme\\resources\\kaynak",
+                                                 "veriKoku":  "C:\\ProgramData\\IlkAdim",
+                                                 "userData":  "C:\\ProgramData\\IlkAdim\\electron"
+                                             },
+                                  "portlar":  {
+                                                  "pg":  54480,
+                                                  "postgrest":  54481,
+                                                  "gecit":  54403
+                                              },
+                                  "anonAnahtar":  {
+                                                      "yontem":  "bellekte-degistirme",
+                                                      "dosya":  4
+                                                  },
+                                  "ikinciCalistirma":  {
+                                                           "initdbMs":  0,
+                                                           "taklitMs":  0,
+                                                           "migrationMs":  0,
+                                                           "migrationSayisi":  0,
+                                                           "tohumMs":  0,
+                                                           "pgBaslatMs":  1968,
+                                                           "postgrestMs":  335,
+                                                           "gecitMs":  4,
+                                                           "gecitKaynagi":  "uygulama/gecit-ince.mjs",
+                                                           "pencereMs":  56,
+                                                           "panelMs":  578,
+                                                           "toplamMs":  3233,
+                                                           "panel":  true,
+                                                           "bellek":  {
+                                                                          "electronMB":  374,
+                                                                          "postgresMB":  257.9,
+                                                                          "postgrestMB":  44.8,
+                                                                          "toplamMB":  676.7
+                                                                      },
+                                                           "gizli":  {
+                                                                         "dosya":  3,
+                                                                         "acl":  true
+                                                                     },
+                                                           "kapanis":  {
+                                                                           "duzgun":  true,
+                                                                           "sureMs":  241
+                                                                       },
+                                                           "paylasilanKopya":  false
+                                                       }
+                              },
+                    "dis":  {
+                                "portlarAcik":  {
+                                                    "54480":  false,
+                                                    "54481":  false,
+                                                    "54403":  false
+                                                },
+                                "surecSayilari":  {
+                                                      "IlkAdim":  0,
+                                                      "postgres":  0,
+                                                      "postgrest":  0
+                                                  },
+                                "appDataIlkAdimYok":  true,
+                                "appDataElectronYok":  true,
+                                "veriKokuBayt":  80140281,
+                                "komut":  "dis-olcum",
+                                "hatalar":  [
+
+                                            ]
+                            },
+                    "kopya":  "E:\\Proje\\Kayıt\\spike\\yerel-windows\\veri\\vm\\d5b\\kullanici-basina\\sonrasi.json",
+                    "oncekiKapatildi":  null,
+                    "hata":  ""
+                },
+    "veriKorundu":  {
+                        "isaretVar":  true,
+                        "ilkCalistirmaDegil":  true,
+                        "pgVersionZamaniAyni":  true,
+                        "pgVersionZamaniOnce":  "2026-11-11T12:40:01.185Z",
+                        "pgVersionZamaniSonra":  "2026-11-11T12:40:01.185Z",
+                        "veriBaytOnce":  80162004,
+                        "veriBayt":  80140281
+                    },
+    "kaldirma":  {
+                     "komut":  "\"C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme\\Uninstall IlkAdim.exe\" /currentuser /S",
+                     "sureMs":  10113,
+                     "yol":  "gorev-limited",
+                     "uac":  {
+                                 "adim":  "kaldir",
+                                 "beklenen":  false,
+                                 "goruldu":  false,
+                                 "ilkGorulmeMs":  null,
+                                 "yanitlandi":  false,
+                                 "onaylandi":  false,
+                                 "denemeSayisi":  0,
+                                 "denemeler":  [
+
+                                               ],
+                                 "yontem":  "yok",
+                                 "otomasyon":  true,
+                                 "guvenliMasaustuFarkli":  null,
+                                 "kareler":  [
+
+                                             ],
+                                 "ertelenmis":  null,
+                                 "ertelenmisPencere":  null,
+                                 "etkinlestirme":  null,
+                                 "yenidenBaslatma":  0,
+                                 "consentKalktiSonucu":  null
+                             },
+                     "kayitAnahtari":  "4a1c663c-a045-535f-8607-7b214ccdcf19",
+                     "kalintilar":  {
+                                        "konumlar":  {
+                                                         "kurulumKlasoru":  {
+                                                                                "yol":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme",
+                                                                                "var":  false,
+                                                                                "bayt":  0,
+                                                                                "dosya":  0
+                                                                            },
+                                                         "veriKoku":  {
+                                                                          "yol":  "C:\\ProgramData\\IlkAdim",
+                                                                          "var":  true,
+                                                                          "bayt":  80140281,
+                                                                          "dosya":  1930
+                                                                      },
+                                                         "localAppDataIlkAdim":  {
+                                                                                     "yol":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\IlkAdim",
+                                                                                     "var":  false,
+                                                                                     "bayt":  0,
+                                                                                     "dosya":  0
+                                                                                 },
+                                                         "localAppDataDeneme":  {
+                                                                                    "yol":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme",
+                                                                                    "var":  false,
+                                                                                    "bayt":  0,
+                                                                                    "dosya":  0
+                                                                                },
+                                                         "appDataIlkAdim":  {
+                                                                                "yol":  "C:\\Users\\Çağlar Şimşek\\AppData\\Roaming\\IlkAdim",
+                                                                                "var":  false,
+                                                                                "bayt":  0,
+                                                                                "dosya":  0
+                                                                            },
+                                                         "updaterKlasoru":  {
+                                                                                "yol":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\ilk-adim-deneme-updater",
+                                                                                "var":  true,
+                                                                                "bayt":  311153263,
+                                                                                "dosya":  5
+                                                                            }
+                                                     },
+                                        "kisayollar":  [
+
+                                                       ],
+                                        "kayitSayisi":  0,
+                                        "anahtarlar":  [
+                                                           {
+                                                               "kovan":  "LocalMachine",
+                                                               "gorunum":  "Registry64",
+                                                               "uninstall":  false,
+                                                               "yazilim":  false
+                                                           },
+                                                           {
+                                                               "kovan":  "LocalMachine",
+                                                               "gorunum":  "Registry32",
+                                                               "uninstall":  false,
+                                                               "yazilim":  false
+                                                           },
+                                                           {
+                                                               "kovan":  "CurrentUser",
+                                                               "gorunum":  "Registry64",
+                                                               "uninstall":  false,
+                                                               "yazilim":  false
+                                                           },
+                                                           {
+                                                               "kovan":  "CurrentUser",
+                                                               "gorunum":  "Registry32",
+                                                               "uninstall":  false,
+                                                               "yazilim":  false
+                                                           }
+                                                       ],
+                                        "gorevler":  [
+
+                                                     ],
+                                        "hizmetler":  [
+
+                                                      ],
+                                        "komut":  "kalinti-olcum",
+                                        "hatalar":  [
+
+                                                    ]
+                                    },
+                     "hata":  ""
+                 },
+    "guvenlik":  {
+                     "defender":  {
+                                      "tehditler":  [
+
+                                                    ],
+                                      "olaylar":  [
+
+                                                  ]
+                                  },
+                     "codeIntegrity":  [
+
+                                       ],
+                     "appLocker":  [
+                                       {
+                                           "kanal":  "Microsoft-Windows-AppLocker/EXE and DLL",
+                                           "olaylar":  [
+                                                           {
+                                                               "gunluk":  "Microsoft-Windows-AppLocker/EXE and DLL",
+                                                               "id":  8001,
+                                                               "kaynak":  "Microsoft-Windows-AppLocker",
+                                                               "zaman":  "2026-11-11T12:40:38.043Z",
+                                                               "ileti":  "The AppLocker policy was applied successfully to this computer.",
+                                                               "tam":  "The AppLocker policy was applied successfully to this computer."
+                                                           }
+                                                       ]
+                                       },
+                                       {
+                                           "kanal":  "Microsoft-Windows-AppLocker/MSI and Script",
+                                           "olaylar":  [
+
+                                                       ]
+                                       },
+                                       {
+                                           "kanal":  "Microsoft-Windows-AppLocker/Packaged app-Deployment",
+                                           "olaylar":  [
+
+                                                       ]
+                                       },
+                                       {
+                                           "kanal":  "Microsoft-Windows-AppLocker/Packaged app-Execution",
+                                           "olaylar":  [
+
+                                                       ]
+                                       }
+                                   ],
+                     "smartScreenOlaylari":  [
+
+                                             ],
+                     "sac":  {
+                                 "smartAppControlState":  "Eval",
+                                 "kayitDegeri":  2
+                             },
+                     "engellenenDosyalar":  [
+
+                                            ],
+                     "guvenlikDuvari":  {
+                                            "yeniKurallar":  [
+
+                                                             ],
+                                            "istemPenceresi":  null
+                                        }
+                 },
+    "misafirPencereler":  [
+                              {
+                                  "surec":  "explorer",
+                                  "baslik":  "Program Manager",
+                                  "sinif":  "Progman",
+                                  "ilkMs":  1794400742412,
+                                  "sonMs":  1794400986662,
+                                  "tur":  241,
+                                  "ilk":  "2026-11-11T12:39:02.412Z",
+                                  "son":  "2026-11-11T12:43:06.662Z"
+                              },
+                              {
+                                  "surec":  "cmd",
+                                  "baslik":  "C:\\WINDOWS\\SYSTEM32\\cmd.exe",
+                                  "sinif":  "ConsoleWindowClass",
+                                  "ilkMs":  1794400755786,
+                                  "sonMs":  1794400974495,
+                                  "tur":  109,
+                                  "ilk":  "2026-11-11T12:39:15.786Z",
+                                  "son":  "2026-11-11T12:42:54.495Z"
+                              },
+                              {
+                                  "surec":  "IlkAdim-Kurulum-KullaniciBasina-0.1.0",
+                                  "baslik":  "IlkAdim Kurulumu ",
+                                  "sinif":  "#32770",
+                                  "ilkMs":  1794400761862,
+                                  "sonMs":  1794400781430,
+                                  "tur":  20,
+                                  "ilk":  "2026-11-11T12:39:21.862Z",
+                                  "son":  "2026-11-11T12:39:41.430Z"
+                              },
+                              {
+                                  "surec":  "IlkAdim",
+                                  "baslik":  "İLK ADIM (deneme)",
+                                  "sinif":  "Chrome_WidgetWin_1",
+                                  "ilkMs":  1794400845300,
+                                  "sonMs":  1794400962335,
+                                  "tur":  54,
+                                  "ilk":  "2026-11-11T12:40:45.300Z",
+                                  "son":  "2026-11-11T12:42:42.335Z"
+                              },
+                              {
+                                  "surec":  "IlkAdim",
+                                  "baslik":  "Güncelleme",
+                                  "sinif":  "#32770",
+                                  "ilkMs":  1794400879761,
+                                  "sonMs":  1794400883822,
+                                  "tur":  5,
+                                  "ilk":  "2026-11-11T12:41:19.761Z",
+                                  "son":  "2026-11-11T12:41:23.822Z"
+                              },
+                              {
+                                  "surec":  "conhost",
+                                  "baslik":  "C:\\WINDOWS\\SYSTEM32\\cmd.exe",
+                                  "sinif":  "ConsoleWindowClass",
+                                  "ilkMs":  1794400888895,
+                                  "sonMs":  1794400912538,
+                                  "tur":  24,
+                                  "ilk":  "2026-11-11T12:41:28.895Z",
+                                  "son":  "2026-11-11T12:41:52.538Z"
+                              },
+                              {
+                                  "surec":  "IlkAdim-Kurulum-KullaniciBasina-0.1.1",
+                                  "baslik":  "IlkAdim Kurulumu ",
+                                  "sinif":  "#32770",
+                                  "ilkMs":  1794400889915,
+                                  "sonMs":  1794400904412,
+                                  "tur":  15,
+                                  "ilk":  "2026-11-11T12:41:29.915Z",
+                                  "son":  "2026-11-11T12:41:44.412Z"
+                              }
+                          ],
+    "kareler":  [
+                    {
+                        "ad":  "hazir",
+                        "dosya":  "hazir.png",
+                        "ms":  39620
+                    },
+                    {
+                        "ad":  "kurulum-sonrasi",
+                        "dosya":  "kurulum-sonrasi.png",
+                        "ms":  71962
+                    },
+                    {
+                        "ad":  "ilk-bekleme-1",
+                        "dosya":  "ilk-bekleme-1.png",
+                        "ms":  109391
+                    },
+                    {
+                        "ad":  "ilk-bekleme-2",
+                        "dosya":  "ilk-bekleme-2.png",
+                        "ms":  139042
+                    },
+                    {
+                        "ad":  "ilk-sonrasi",
+                        "dosya":  "ilk-sonrasi.png",
+                        "ms":  143314
+                    },
+                    {
+                        "ad":  "ikinci-sonrasi",
+                        "dosya":  "ikinci-sonrasi.png",
+                        "ms":  157484
+                    },
+                    {
+                        "ad":  "guncelleme-dialog",
+                        "dosya":  "guncelleme-dialog.png",
+                        "ms":  168715
+                    },
+                    {
+                        "ad":  "guncelleme-yeniden-acilis",
+                        "dosya":  "guncelleme-yeniden-acilis.png",
+                        "ms":  206082
+                    },
+                    {
+                        "ad":  "guncelleme-sonrasi",
+                        "dosya":  "guncelleme-sonrasi.png",
+                        "ms":  239980
+                    },
+                    {
+                        "ad":  "sonrasi-sonrasi",
+                        "dosya":  "sonrasi-sonrasi.png",
+                        "ms":  256132
+                    },
+                    {
+                        "ad":  "kaldirma-sonrasi",
+                        "dosya":  "kaldirma-sonrasi.png",
+                        "ms":  271629
+                    }
+                ],
+    "notlar":  [
+                   "Guncelleme sonrasi acilan uygulama nazikce kapanmadi (zorlaSonlandirilan=4, kalan=0); postgres, postgrest ve initdb surecleri durduruldu."
+               ],
+    "temizeDonuldu":  true,
+    "vmSonDurum":  "Off",
+    "kullaniciBasina":  {
+                            "kurulumYolu":  "C:\\Users\\Çağlar Şimşek\\AppData\\Local\\Programs\\ilk-adim-deneme",
+                            "kurulumYoluAscii":  false,
+                            "paylasilanKopya":  true,
+                            "hata":  ""
+                        }
+}

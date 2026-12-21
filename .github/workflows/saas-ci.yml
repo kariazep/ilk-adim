@@ -1,0 +1,148 @@
+name: ci
+on:
+  pull_request:
+    branches: [dev, main]
+    paths-ignore: ['**.md']
+  # dev'e merge push'unda da koş: PR koşusu merge-ref'i test eder, dal ucunun
+  # kendi yeşil kaydı ancak push tetikleyicisiyle oluşur (aşama kapanış kanıtı).
+  push:
+    branches: [dev]
+    paths-ignore: ['**.md']
+# `contents: read` izinleri (varsayılan geniş kapsamlı token yerine) daraltır. Y7-7 (K-Y7-10, G15): tarayıcı e2e
+# iş akışını tetikleyen son adım ve yalnız ona ait `actions: write` izni kalktı.
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+# Y8-7 (2026-12-21): iki iş, birbirini beklemez. `web` arayüzün kapılarını Ubuntu'da koşar; `masaustu` masaüstü
+# programının kapılarını Windows'ta koşar (tür denetimi, lint, birim testleri, gömülü pgTAP, duman). Veritabanı testleri
+# programın kendi PostgreSQL'inde koşar. Y8-7b (K-Y8-31, 2026-12-21): pencere testleri CI'da koşmaz — koşucu geliştirme
+# bilgisayarından yaklaşık 2,75 kat yavaş, tam iş yaklaşık 190 dakika ve 1,9 $ tutardı (hedef 1,20 $); lider onları her
+# koşu sonunda yerelde koşar. Kurallar `apps/desktop/tests/ci-bekcisi.test.ts` ile kilitlidir (Y8-7b kartı A1).
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    env:
+      DENO_VERSION: '2.9.6'
+    defaults:
+      run: { working-directory: apps/web }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # G116 K12 (2026-10-28): Node 22 → 24 (runner toolcache 24.21.0; paketli npm 11.19 — kurulum betiği politikası yalnız uyarı, npm 12 bloklar: ağaçta betikli paket 0)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # G56 Dalga 1 — Edge Function tip kapısı (docs/audit/21 §7(e), 38 §6f):
+      # G62 K6 — deno artık runner'a kurulan resmi eylemle gelir; sürüm pini
+      # job env içinde TEK yerdedir (yukarıda). Tek çağrı — G56 D1b, Opus D1
+      # notu: bash glob `*/index.ts` yalnız index.ts içeren dizinleri eşler
+      # (ör. index.ts'siz _shared/ kendiliğinden dışarıda kalır), 21 ayrı çağrı
+      # yerine tek çağrı Actions dakikası tasarrufu sağlar.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+      - name: Edge Functions deno check
+        working-directory: supabase/functions
+        run: deno check */index.ts
+      # G47 takip: CI flake'lerinin hata metni kaybolmasın diye JSON raporu;
+      # yalnız başarısızlıkta saklanır.
+      - name: npm run test
+        id: vitest
+        run: npm run test -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      - name: Vitest JSON raporu (yalnız başarısızlıkta)
+        if: ${{ failure() && steps.vitest.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report
+          path: apps/web/vitest-report.json
+          retention-days: 30
+          if-no-files-found: warn
+      - run: npm run build
+  masaustu:
+    runs-on: windows-2025
+    # En kötü durumda bedel 1,20 $ hedefini aşamaz (Y8-7b kartı L-15).
+    timeout-minutes: 120
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    # pwsh bir satırdaki programın çıkış kodunu yalnız betiğin sonunda denetler; birden çok program çağıran
+    # satırlar `&&` ile bağlanır ki ilk düşen program adımı kırmızı yapsın.
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/desktop/package-lock.json
+      # Koşucunun ortamı tek satırda yazılır (Y8-7b kartı L-14): kod sayfası (kayıt defterinden; pwsh 7'nin varsayılan
+      # kodlaması UTF-8 döner), kullanıcının yerleşik Yönetici olup olmadığı (yalnız evet / hayır, kimlik basılmaz), geçici
+      # klasör, Git satır sonu ayarı, işlemci sayısı. `git config --get` değer yokken 1 ile çıkar; adım yine yeşil biter.
+      - name: Ortam bilgisi
+        run: |
+          $kodSayfasi = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').ACP
+          $yerlesikYonetici = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value.EndsWith('-500')
+          $satirSonu = git config --get core.autocrlf
+          if ([string]::IsNullOrWhiteSpace($satirSonu)) { $satirSonu = 'bos' }
+          Write-Output "ORTAM kodSayfasi=$kodSayfasi yerlesikYonetici=$yerlesikYonetici geciciKlasor=$env:TEMP satirSonu=$satirSonu islemci=$env:NUMBER_OF_PROCESSORS"
+          exit 0
+      # Koşucu okul bilgisayarına benzetilir (kart L3): saat dilimi ve ekran boyutu.
+      - name: Saat dilimi ve ekran
+        run: |
+          tzutil /s "Turkey Standard Time"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # Duman arayüzün derlenmiş hâlini (`apps/web/dist`) okur.
+      - name: Arayüz derlemesi
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Masaüstü bağımlılıkları
+        working-directory: apps/desktop
+        run: npm ci
+      # İndirilen arşivler önbelleğe alınır (kart L5); `npm run indir` onları her koşuda yine SHA-256 ile doğrular.
+      - name: İkili önbelleği
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/desktop/.bin/indirme
+            apps/desktop/.bin/electron-onbellek
+          key: ikili-${{ runner.os }}-${{ hashFiles('apps/desktop/arac/surumler.json', 'apps/desktop/package-lock.json') }}
+      - name: İkililer
+        working-directory: apps/desktop
+        run: npm run indir && npm run nobetci-derle && npm run pgtap-kur
+      - name: Tür denetimi
+        working-directory: apps/desktop
+        run: npm run typecheck
+      - name: Lint
+        working-directory: apps/desktop
+        run: npm run lint
+      - name: Birim testleri
+        working-directory: apps/desktop
+        run: npx vitest run
+      # Beklenen sayılar test eklenince elle güncellenir (kart L4): dosya sayısını bekçi, iddia sayısını koşunun kendisi denetler.
+      # Gömülü pgTAP ve duman önceki adım düşse de koşar, iptalde koşmaz (Y8-7b kartı L-13): her kapı kendi sonucunu verir.
+      - name: Gömülü pgTAP
+        if: ${{ !cancelled() }}
+        working-directory: apps/desktop
+        env:
+          ILKADIM_VERI: ${{ runner.temp }}\pgtap
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:ILKADIM_VERI | Out-Null
+          node arac/pgtap-kos.ts --beklenen-dosya 116 --beklenen-iddia 4957
+      - name: Duman
+        if: ${{ !cancelled() }}
+        working-directory: apps/desktop
+        env:
+          ILKADIM_VERI: ${{ runner.temp }}\duman
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:ILKADIM_VERI | Out-Null
+          npm run duman

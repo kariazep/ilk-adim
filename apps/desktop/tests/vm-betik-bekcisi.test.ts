@@ -1,0 +1,1735 @@
+// Sanal makine betiklerinin bekçisi (Y6-8 kartı P2, G7, G8, G9, G10; kabul 2): `arac/vm/*.ps1` tuş ya da fare benzetimi
+// içermez; yeni betikler yalnız ASCII'dir; taşınan dört betik UTF-8 BOM ile başlar (Windows PowerShell 5.1 BOM'suz dosyayı
+// ANSI okur); iki koşucu (`vm-kabul.ps1`, Y7-6 kartı A4'teki `vm-oturum-olcum.ps1`) kontrol noktasına dönüşü yalnız
+// `finally` bloğunda yapar ve makineyi tek işlevde başlatır; hiçbir betik denemenin (`spike`) yoluna başvurmaz; ekrana yazan
+// satır parola değişkeni taşımaz. Y7-6 kartı Evre B (G14, P5): K-5 ve K-9'da temiz duruş, yardımcının ("nöbetçi") kaydı ve
+// kurtarmasız açılış geçme koşuludur ve program yeniden açılmadan önce ölçülür; süreç adı listeleri `ilkadim-nobetci`yi içerir.
+// Y7-10 kartı P3: kabul koşucusu on üç senaryo tanır; K-5 ve K-9'da açılış süresi geçme koşuludur; K-10 … K-13'ün adım ve
+// ölçüt sırası çözümleyiciyle (AST) ölçülür (G5, G6, "onaydan önce evrak diskte"); saf ölçüt işlevleri sahte girdiyle
+// koşulur; saati ve ağı değiştiren komutlar yalnız misafir betiğinde ve misafir ölçütünün arkasındadır (G4).
+// Y8-6 kartı P2 (VB-1 … VB-8): denemeden taşınan dört kurulum aracı (KURULUM) ve yanıt dosyası şablonu; kabul koşucusu on yedi
+// senaryo tanır ve kurucu adını package.json'dan üretir; K-14 … K-17'nin akışı çözümleyiciyle, geçme koşulları sahte girdiyle
+// ölçülür; kurucuyu ya da kaldırıcıyı çalıştıran, veri köküne yazan ve bağlantı kuran misafir komutları misafir ölçütünün
+// arkasındadır; sürücünün tanıdığı adım türleri adım üreticisinin listesiyle aynıdır.
+import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { SESSIZ_ISLER } from '../src/cekirdek/zamanlayici/isler.ts';
+import { sonrakiSurum } from '../arac/paket-kurallari.ts';
+import { ISLEMLER } from '../arac/vm/adim-uret.ts';
+
+const VM = path.resolve(import.meta.dirname, '..', 'arac', 'vm');
+const DENEME_VM = path.resolve(import.meta.dirname, '..', '..', '..', 'spike', 'yerel-windows', 'arac', 'vm');
+const BETIKLER = fs.readdirSync(VM).filter((ad) => ad.endsWith('.ps1')).sort();
+const YENI = ['misafir-oturum-olcum.ps1', 'misafir-surucu.ps1', 'vm-kabul.ps1', 'vm-oturum-olcum.ps1'];
+const TASINAN = ['misafir-senaryo.ps1', 'vm-durum.ps1', 'vm-geri-al.ps1', 'vm-ortak.ps1'];
+const KURULUM = ['iso-yaz.ps1', 'misafir-taban.ps1', 'vm-kur.ps1', 'vm-sil.ps1'];
+const KOSUCULAR = ['vm-kabul.ps1', 'vm-oturum-olcum.ps1'];
+
+const oku = (ad: string): string => fs.readFileSync(path.join(VM, ad), 'utf8');
+
+// PowerShell'in kendi ayrıştırıcısının bir dosyada bulduğu hata sayısı.
+const ayristirmaHatasi = (dosya: string): number =>
+  Number(
+    execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', '& { $h = $null; $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e); Write-Output $e.Count }', dosya],
+      { encoding: 'utf8' },
+    ).trim(),
+  );
+
+describe('sanal makine betikleri', () => {
+  it('beklenen on iki betik vardır', () => {
+    expect(BETIKLER).toEqual([...YENI, ...TASINAN, ...KURULUM].sort());
+  });
+
+  it.each(BETIKLER)('%s tuş ya da fare benzetimi içermez', (ad) => {
+    expect(oku(ad)).not.toMatch(/SendKeys|mouse_event|SetCursorPos|keybd_event|SendInput|SetForegroundWindow|BringWindowToTop/i);
+  });
+
+  // Y8-6 kartı VB-1 (kullanıcı onayı, tek istisna): sanal makinenin klavyesine tuş yalnız sıfırdan kuran vm-kur.ps1 gönderir
+  // (Windows kurulumunun "bir tuşa basın" ekranı); öbür on bir betik göndermez.
+  it.each(BETIKLER.filter((ad) => ad !== 'vm-kur.ps1'))('VB-1 %s sanal makinenin klavyesine tuş göndermez', (ad) => {
+    expect(oku(ad)).not.toMatch(/TypeKey|TypeScancodes|Msvm_Keyboard/i);
+  });
+
+  it('VB-1 vm-kur.ps1 sanal makinenin klavyesini yalnız Tus-Bas işlevinin gövdesinde anar', () => {
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$islevler = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($d.Name -eq 'Tus-Bas') }, $true))",
+      "$eslesmeler = @([regex]::Matches($ast.Extent.Text, 'TypeKey|TypeScancodes|Msvm_Keyboard', 'IgnoreCase'))",
+      '$disarida = 0',
+      'foreach ($m in $eslesmeler) {',
+      '  $icinde = $false',
+      '  foreach ($f in $islevler) { if (($m.Index -ge $f.Body.Extent.StartOffset) -and ($m.Index -lt $f.Body.Extent.EndOffset)) { $icinde = $true } }',
+      '  if (-not $icinde) { $disarida++ }',
+      '}',
+      "$yorum = ''",
+      "if ($islevler.Count -eq 1) { $yorum = (($islevler[0].Body.Extent.Text -split \"`n\")[1]).Trim() }",
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; islev = $islevler.Count; eslesme = ($eslesmeler.Count -gt 0); disarida = $disarida; yorum = $yorum.StartsWith(\'#\') })',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-kur.ps1')], {
+      encoding: 'utf8',
+    }).trim();
+    expect(JSON.parse(cikti)).toEqual({ hata: 0, islev: 1, eslesme: true, disarida: 0, yorum: true });
+  });
+
+  it.each(YENI)('%s yalnız ASCII karakter içerir', (ad) => {
+    const bayt = fs.readFileSync(path.join(VM, ad));
+    expect(bayt.findIndex((b) => b > 0x7f)).toBe(-1);
+  });
+
+  it.each([...TASINAN, ...KURULUM])('%s UTF-8 BOM ile başlar', (ad) => {
+    expect([...fs.readFileSync(path.join(VM, ad)).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  });
+
+  it.each([...KURULUM, 'misafir-surucu.ps1', 'misafir-senaryo.ps1', 'vm-kabul.ps1'])('VB-1 %s ayrıştırıcıda hata vermez', (ad) => {
+    expect(ayristirmaHatasi(path.join(VM, ad))).toBe(0);
+  });
+
+  it('VB-1 yanıt dosyası şablonu denemedekiyle bayt bayt aynıdır', () => {
+    const ozet = (dosya: string) => createHash('sha256').update(fs.readFileSync(dosya)).digest('hex');
+    expect(ozet(path.join(VM, 'autounattend.sablon.xml'))).toBe(ozet(path.join(DENEME_VM, 'autounattend.sablon.xml')));
+  });
+
+  it('VB-1 vm-kur.ps1 kurulum sabitleri denemedekiyle aynıdır; VmKok vm-sil.ps1 ile aynıdır', () => {
+    // Lider kararı (2026-12-18): ürünün vm-ortak.ps1 dosyasına dokunulmaz; denemenin vm-ortak.ps1 sabitleri taşınan betiğin içine
+    // yazılır. Ölçüm dosyası .bin/vm altına taşındı; öbür dokuz değer birebir aynıdır.
+    const sabitler = (metin: string): Map<string, string> =>
+      new Map([...metin.matchAll(/^\$script:(\w+) = (.+)$/gm)].map((m) => [m[1], m[2]] as [string, string]));
+    const deneme = sabitler(fs.readFileSync(path.join(DENEME_VM, 'vm-ortak.ps1'), 'utf8'));
+    const kur = sabitler(oku('vm-kur.ps1'));
+    const sil = sabitler(oku('vm-sil.ps1'));
+    for (const ad of ['VmKok', 'IsoYolu', 'GoruntuIndeksi', 'BellekBayt', 'IslemciSayisi', 'DiskBayt', 'AnahtarAdi', 'GeciciHesapAdi', 'HyperVGrupSid']) {
+      expect(kur.get(ad), ad).toBe(deneme.get(ad));
+    }
+    expect(kur.get('OlcumDosyasi')).toBe("Join-Path $script:CalismaDizini 'd5-vm.json'");
+    expect(sil.get('VmKok')).toBe(kur.get('VmKok'));
+    expect(oku('vm-sil.ps1')).toContain(`if ($script:VmKok -ne ${kur.get('VmKok')}) {`);
+    // Ürünün vm-ortak.ps1 dosyasında olanlar yeniden tanımlanmaz.
+    const ortak = sabitler(oku('vm-ortak.ps1'));
+    for (const ad of kur.keys()) expect(ortak.has(ad), ad).toBe(false);
+    expect(oku('vm-kur.ps1')).toMatch(/^function Yaz-Olcum \{$/m);
+    expect(oku('vm-ortak.ps1')).not.toMatch(/^function Yaz-Olcum/m);
+  });
+
+  it('VB-1 vm-sil.ps1 -Onay olmadan silme komutuna ulaşmaz', () => {
+    // Her Remove-* komutu, gövdesi "exit 1" taşıyan `if (-not $Onay)` deyiminden SONRA ve onunla aynı blokta (ya da altında).
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$onay = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.IfStatementAst]) -and ($d.Clauses[0].Item1.Extent.Text -eq '-not $Onay') -and (@($d.Clauses[0].Item2.FindAll({ param($x) ($x -is [System.Management.Automation.Language.ExitStatementAst]) -and ($x.Pipeline.Extent.Text -eq '1') }, $true)).Count -eq 1) }, $true))",
+      "$silen = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ([string]$d.GetCommandName() -like 'Remove-*') }, $true))",
+      '$korumali = 0',
+      'if ($onay.Count -eq 1) {',
+      '  foreach ($k in $silen) {',
+      '    $a = $k.Parent; $altinda = $false',
+      '    while ($null -ne $a) { if ($a -eq $onay[0].Parent) { $altinda = $true; break }; $a = $a.Parent }',
+      '    if ($altinda -and ($k.Extent.StartOffset -gt $onay[0].Extent.EndOffset)) { $korumali++ }',
+      '  }',
+      '}',
+      "Write-Output ('hata=' + $e.Count + ' onay=' + $onay.Count + ' sil=' + $silen.Count + ' korumali=' + $korumali)",
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-sil.ps1')], { encoding: 'utf8' }).trim();
+    expect(cikti).toBe('hata=0 onay=1 sil=2 korumali=2');
+  });
+
+  it.each([...BETIKLER, 'adim-uret.ts'])('%s deneme (spike) yoluna başvurmaz', (ad) => {
+    expect(oku(ad)).not.toMatch(/spike/i);
+  });
+
+  it.each(BETIKLER)('%s içinde ekrana yazan satır parola değişkeni taşımaz', (ad) => {
+    const ihlaller = oku(ad)
+      .split(/\r?\n/)
+      .filter((satir) => /Write-(Output|Host)|Yaz-Satir/.test(satir) && /\$[A-Za-z:]*parola/i.test(satir));
+    expect(ihlaller).toEqual([]);
+  });
+
+  it.each(KOSUCULAR)('%s kontrol noktasına dönüşü yalnız finally bloğunda yapar', (ad) => {
+    // PowerShell'in kendi ayrıştırıcısı: her Restore-VMSnapshot komutunun atası bir try deyiminin finally bloğu mu?
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$komutlar = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq 'Restore-VMSnapshot') }, $true))",
+      '$finally = 0',
+      'foreach ($k in $komutlar) {',
+      '  $ata = $k.Parent; $ic = $k',
+      '  while ($null -ne $ata) {',
+      '    if (($ata -is [System.Management.Automation.Language.TryStatementAst]) -and ($ata.Finally -eq $ic)) { $finally++; break }',
+      '    $ic = $ata; $ata = $ata.Parent',
+      '  }',
+      '}',
+      "Write-Output ('hata=' + $e.Count + ' komut=' + $komutlar.Count + ' finally=' + $finally)",
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, ad)],
+      { encoding: 'utf8' },
+    ).trim();
+    const [, komut] = /komut=(\d+)/.exec(cikti) ?? [];
+    expect(Number(komut)).toBeGreaterThan(0);
+    expect(cikti).toBe(`hata=0 komut=${komut} finally=${komut}`);
+  });
+
+  it('vm-kabul.ps1 makineyi tek yerde başlatır ve ekran çözünürlüğünü hemen önce, aynı işlevde verir', () => {
+    // Restore-VMSnapshot çözünürlüğü varsayılana döndürür: ayar her Start-VM'den önce verilmeli, finally'de değil.
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$bul = { param($ad) @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq $ad) }.GetNewClosure(), $true)) }",
+      "$basla = & $bul 'Start-VM'; $ekran = & $bul 'Set-VMVideo'",
+      "$islev = { param($k) $a = $k.Parent; while (($null -ne $a) -and -not ($a -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $a = $a.Parent }; if ($null -eq $a) { '' } else { $a.Name } }",
+      '$finally = 0',
+      'foreach ($k in $ekran) { $ata = $k.Parent; $ic = $k; while ($null -ne $ata) { if (($ata -is [System.Management.Automation.Language.TryStatementAst]) -and ($ata.Finally -eq $ic)) { $finally++; break }; $ic = $ata; $ata = $ata.Parent } }',
+      "$once = (($basla.Count -eq 1) -and ($ekran.Count -eq 1) -and ($ekran[0].Extent.StartOffset -lt $basla[0].Extent.StartOffset))",
+      "$ayni = (($basla.Count -eq 1) -and ($ekran.Count -eq 1) -and ((& $islev $basla[0]) -eq (& $islev $ekran[0])))",
+      "Write-Output ('hata=' + $e.Count + ' baslat=' + $basla.Count + ' ekran=' + $ekran.Count + ' once=' + $once + ' ayniIslev=' + $ayni + ' finally=' + $finally)",
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-kabul.ps1')],
+      { encoding: 'utf8' },
+    ).trim();
+    expect(cikti).toBe('hata=0 baslat=1 ekran=1 once=True ayniIslev=True finally=0');
+  });
+
+  it('vm-oturum-olcum.ps1 makineyi tek işlevde başlatır ve ekran ayarını değiştirmez', () => {
+    // Y7-6 kartı A4: Start-VM dosyada tek komut ve bir işlevin içinde ("kapat" tetiğinden sonraki başlatma da o işlevi çağırır).
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$bul = { param($ad) @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq $ad) }.GetNewClosure(), $true)) }",
+      "$basla = & $bul 'Start-VM'; $ekran = & $bul 'Set-VMVideo'",
+      "$islev = { param($k) $a = $k.Parent; while (($null -ne $a) -and -not ($a -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $a = $a.Parent }; if ($null -eq $a) { '' } else { $a.Name } }",
+      "$islevde = (($basla.Count -eq 1) -and ((& $islev $basla[0]) -ne ''))",
+      "Write-Output ('hata=' + $e.Count + ' baslat=' + $basla.Count + ' islevde=' + $islevde + ' ekran=' + $ekran.Count)",
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-oturum-olcum.ps1')],
+      { encoding: 'utf8' },
+    ).trim();
+    expect(cikti).toBe('hata=0 baslat=1 islevde=True ekran=0');
+  });
+
+  it.each(KOSUCULAR)('%s betik düzeyindeki değişken adlarını işlevlerde yeniden bağlamaz (harf ayırmadan)', (ad) => {
+    // PowerShell değişken adlarında harf ayırmaz ve çağrılan işlev çağıranın yerel değişkenini görür (dinamik kapsam): betik
+    // düzeyindeki bir sabitle aynı adlı yerel, o yerelin işlevinden çağrılan her işlevde sabitin yerine geçer. Bağlama:
+    // atama hedefi, foreach değişkeni, parametre; `$script:` önekli atama betik değişkenini kendisi yazar, sayılmaz.
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$islev = { param($d) $a = $d.Parent; while (($null -ne $a) -and -not ($a -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $a = $a.Parent }; $a }",
+      '$baglayan = @($ast.FindAll({ param($x) ($x -is [System.Management.Automation.Language.AssignmentStatementAst]) -or ($x -is [System.Management.Automation.Language.ForEachStatementAst]) -or ($x -is [System.Management.Automation.Language.ParameterAst]) }, $true))',
+      '$betikAdlari = @{}; $yereller = New-Object System.Collections.Generic.List[object]',
+      'foreach ($d in $baglayan) {',
+      '  if ($d -is [System.Management.Automation.Language.AssignmentStatementAst]) { $degiskenler = @($d.Left.FindAll({ param($x) $x -is [System.Management.Automation.Language.VariableExpressionAst] }, $true)) }',
+      '  elseif ($d -is [System.Management.Automation.Language.ForEachStatementAst]) { $degiskenler = @($d.Variable) }',
+      '  else { $degiskenler = @($d.Name) }',
+      '  $f = & $islev $d',
+      '  foreach ($v in $degiskenler) {',
+      "    $adi = ($v.VariablePath.UserPath -replace '^(script|global|local|private):', '').ToLowerInvariant()",
+      '    if ($null -eq $f) { $betikAdlari[$adi] = $true }',
+      '    elseif (-not $v.VariablePath.IsScript -and -not $v.VariablePath.IsGlobal) { $yereller.Add(@($adi, $f.Name)) }',
+      '  }',
+      '}',
+      "$cakisan = @($yereller | Where-Object { $betikAdlari.ContainsKey($_[0]) } | ForEach-Object { $_[0] + '@' + $_[1] } | Sort-Object -Unique)",
+      "Write-Output ('hata=' + $e.Count + ' betikAdi=' + $betikAdlari.Count + ' cakisan=' + ($cakisan -join ','))",
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, ad)],
+      { encoding: 'utf8' },
+    ).trim();
+    const [, sayi] = /betikAdi=(\d+)/.exec(cikti) ?? [];
+    expect(Number(sayi)).toBeGreaterThan(10);
+    expect(cikti).toBe(`hata=0 betikAdi=${sayi} cakisan=`);
+  });
+
+  // Y8-6 kartı VB-1: makineyi yalnız iki koşucu ve sıfırdan kuran vm-kur.ps1 başlatır.
+  it.each(BETIKLER.filter((ad) => !KOSUCULAR.includes(ad) && ad !== 'vm-kur.ps1'))('%s makineyi başlatmaz ve ekran ayarını değiştirmez', (ad) => {
+    expect(oku(ad)).not.toMatch(/Start-VM|Set-VMVideo/);
+  });
+
+  it('VB-3 vm-kabul.ps1 on yedi senaryo adını sırayla tanır ve her birini çalıştırır', () => {
+    // Y7-10 kartı P3, Y8-6 kartı P2: `hepsi` listeyi bu sırayla koşar; her senaryo tek tek de seçilebilir.
+    const metin = oku('vm-kabul.ps1');
+    const [, liste = ''] = /^\$Senaryolar = @\(([^)]*)\)/m.exec(metin) ?? [];
+    const adlar = liste.split(',').map((ad) => ad.trim().replace(/'/g, ''));
+    const beklenen = Array.from({ length: 17 }, (_, i) => `K-${i + 1}`);
+    expect(adlar).toEqual(beklenen);
+    for (const ad of beklenen) {
+      expect(metin).toContain(`'${ad}' { Senaryo-${ad.replace('-', '')} }`);
+      expect(metin).toMatch(new RegExp(`^function Senaryo-${ad.replace('-', '')} \\{`, 'm'));
+    }
+    expect(metin).toContain('-Senaryo <K-1 ... K-17 | hepsi>');
+    // Senaryo süresi sınırı değişmedi (25 dk); hepsi 180 dk.
+    expect(metin).toMatch(/^\$SenaryoSiniriSn = 25 \* 60$/m);
+    expect(metin).toMatch(/^\$HepsiSiniriSn = 180 \* 60$/m);
+  });
+
+  // Senaryo işlevindeki her `Olc '<ad>' …` çağrısı: geçme argümanı (üçüncü argüman) sabit `$true` mı, çağrıdan önce kaç
+  // `Kilit-Ac` (programın yeniden açılışı) ve kaç `shutdown.exe` dizesi (kapanış tetiği) geçiyor.
+  type OlcKaydi = { ad: string; kosul: boolean; kilit: number; kapanis: number };
+  const olcumleriOku = (islevAdi: string): { hata: number; islev: number; kapanislar: string[]; olcumler: OlcKaydi[] } => {
+    const betik = [
+      '$h = $null; $e = $null; $hedef = $args[1]',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      '$islev = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($d.Name -eq $hedef) }.GetNewClosure(), $true))',
+      '$olcumler = New-Object System.Collections.Generic.List[object]; $kapanislar = @()',
+      'if ($islev.Count -eq 1) {',
+      '  $govde = $islev[0].Body',
+      "  $kilitler = @($govde.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq 'Kilit-Ac') }, $true))",
+      "  $kapanisAst = @($govde.FindAll({ param($d) ($d -is [System.Management.Automation.Language.StringConstantExpressionAst]) -and ($d.Value -like 'shutdown.exe*') }, $true))",
+      '  $kapanislar = @($kapanisAst | ForEach-Object { $_.Value })',
+      "  foreach ($k in @($govde.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq 'Olc') }, $true))) {",
+      '    $el = $k.CommandElements',
+      '    if (($el.Count -lt 4) -or -not ($el[1] -is [System.Management.Automation.Language.StringConstantExpressionAst])) { continue }',
+      '    $bas = $k.Extent.StartOffset',
+      '    $olcumler.Add([ordered]@{ ad = $el[1].Value; kosul = ($el[3].Extent.Text -ne \'$true\'); kilit = @($kilitler | Where-Object { $_.Extent.StartOffset -lt $bas }).Count; kapanis = @($kapanisAst | Where-Object { $_.Extent.StartOffset -lt $bas }).Count })',
+      '  }',
+      '}',
+      'ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ hata = $e.Count; islev = $islev.Count; kapanislar = @($kapanislar); olcumler = @($olcumler.ToArray()) })',
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-kabul.ps1'), islevAdi],
+      { encoding: 'utf8' },
+    ).trim();
+    return JSON.parse(cikti);
+  };
+
+  it('vm-kabul.ps1 K-5: temiz duruş, yardımcının kaydı ve kurtarmasız açılış geçme koşuludur, sıra doğrudur', () => {
+    const { hata, islev, kapanislar, olcumler } = olcumleriOku('Senaryo-K5');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(kapanislar).toEqual(['shutdown.exe /l']);
+    const bul = (ad: string): OlcKaydi | undefined => olcumler.find((o) => o.ad === ad);
+    // Oturum kapanmadan önce yardımcı çalışıyor; kapandıktan sonra, program yeniden açılmadan önce temiz duruş ve kayıt;
+    // yeniden açılıştan sonra kurtarmasız açılış.
+    expect(bul('nobetci-calisiyor')).toEqual({ ad: 'nobetci-calisiyor', kosul: true, kilit: 0, kapanis: 0 });
+    expect(bul('temiz-durus')).toEqual({ ad: 'temiz-durus', kosul: true, kilit: 0, kapanis: 1 });
+    expect(bul('nobetci-kaydi')).toEqual({ ad: 'nobetci-kaydi', kosul: true, kilit: 0, kapanis: 1 });
+    expect(bul('kurtarmasiz-acildi')).toEqual({ ad: 'kurtarmasiz-acildi', kosul: true, kilit: 1, kapanis: 1 });
+    // Y7-10 kartı K-Y7-40 (a): yeniden açılışın süresi (< 5000 ms) geçme koşuludur.
+    expect(bul('acilis-suresi-ms')).toEqual({ ad: 'acilis-suresi-ms', kosul: true, kilit: 1, kapanis: 1 });
+    expect(bul('kurtarmayla-acildi')).toBeUndefined();
+    // Yalnız iki bilgi ölçütü geçme koşulu değildir.
+    expect(olcumler.filter((o) => !o.kosul).map((o) => o.ad).sort()).toEqual(['arka-uc-durdu', 'surec-izle']);
+  });
+
+  it('vm-kabul.ps1 K-9: yeniden başlatma ve kapatmadan sonra aynı üç ölçüt geçme koşuludur, sıra doğrudur', () => {
+    const { hata, islev, kapanislar, olcumler } = olcumleriOku('Senaryo-K9');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(kapanislar).toEqual(['shutdown.exe /r /t 0', 'shutdown.exe /s /t 0']);
+    const beklenen: OlcKaydi[] = [
+      { ad: 'yeniden-temiz-durus', kosul: true, kilit: 0, kapanis: 1 },
+      { ad: 'yeniden-nobetci-kaydi', kosul: true, kilit: 0, kapanis: 1 },
+      { ad: 'yeniden-kurtarmasiz-acildi', kosul: true, kilit: 1, kapanis: 1 },
+      { ad: 'yeniden-acilis-suresi-ms', kosul: true, kilit: 1, kapanis: 1 },
+      { ad: 'kapat-temiz-durus', kosul: true, kilit: 1, kapanis: 2 },
+      { ad: 'kapat-nobetci-kaydi', kosul: true, kilit: 1, kapanis: 2 },
+      { ad: 'kapat-kurtarmasiz-acildi', kosul: true, kilit: 2, kapanis: 2 },
+      { ad: 'kapat-acilis-suresi-ms', kosul: true, kilit: 2, kapanis: 2 },
+    ];
+    for (const kayit of beklenen) expect(olcumler.find((o) => o.ad === kayit.ad)).toEqual(kayit);
+    expect(olcumler.filter((o) => !o.kosul)).toEqual([]);
+  });
+
+  it('süreç adı listeleri ilkadim-nobetci içerir', () => {
+    // misafir-senaryo.ps1: uygulama-bitti koşulu, dis-olcum ve surec-izle varsayılanı (K-6 zorla sonlandırmada yetim kalmaz).
+    const misafir = oku('misafir-senaryo.ps1');
+    expect(misafir).not.toMatch(/'IlkAdim', 'postgres', 'postgrest'\)/);
+    expect(misafir.match(/'IlkAdim', 'ilkadim-nobetci', 'postgres', 'postgrest'\)/g)?.length).toBe(3);
+    // vm-kabul.ps1: "surec-kalmadi" ölçütlerinin açıklaması.
+    const kalmadi = oku('vm-kabul.ps1')
+      .split(/\r?\n/)
+      .filter((satir) => /Olc 'surec-kalmadi'/.test(satir));
+    expect(kalmadi.length).toBeGreaterThanOrEqual(2);
+    for (const satir of kalmadi) expect(satir).toContain("'IlkAdim, ilkadim-nobetci, postgres ve postgrest yok'");
+  });
+
+  it('misafir-senaryo.ps1 kume-durumu komutunu tanır', () => {
+    const misafir = oku('misafir-senaryo.ps1');
+    expect(misafir).toContain("'kume-durumu' { $sonuc = Komut-KumeDurumu }");
+    expect(misafir).toMatch(/^#\s+kume-durumu\s/m);
+  });
+
+  it('kume-durumu yalnız yardımcının son açılışının (son basladi satırından itibaren) kaydını döndürür', () => {
+    // Komut yalnız okur: geçici klasördeki sahte nobetci.log ile koşulur (küme, pg.log ve pg_controldata yok).
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      const gunluk = path.join(kok, 'nobetci.log');
+      const parametre = path.join(kok, 'parametre.json');
+      fs.writeFileSync(
+        parametre,
+        JSON.stringify({ pgControldata: path.join(kok, 'yok.exe'), kume: path.join(kok, 'pg'), pgLog: path.join(kok, 'pg.log'), nobetciLog: gunluk }),
+      );
+      const kos = (satirlar: string[]): string[] => {
+        fs.writeFileSync(gunluk, satirlar.map((s) => `${s}\n`).join(''));
+        const cikti = execFileSync(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& { & $args[0] 'kume-durumu' ([System.IO.File]::ReadAllText($args[1])) }", path.join(VM, 'misafir-senaryo.ps1'), parametre],
+          { encoding: 'utf8' },
+        ).trim();
+        const son = cikti.split(/\r?\n/).filter((s) => s.startsWith('{')).at(-1) ?? '{}';
+        return (JSON.parse(son) as { nobetci: string[] }).nobetci;
+      };
+      const birinci = [
+        '2026-12-15T10:00:00.000Z basladi ust=100 oncelik=evet',
+        '2026-12-15T10:05:00.000Z soru',
+        '2026-12-15T10:05:00.001Z boru-yazildi ms=0',
+        '2026-12-15T10:05:00.061Z pid-kalkti ms=60',
+      ];
+      const ikinci = ['2026-12-15T11:00:00.000Z basladi ust=200 oncelik=evet', '2026-12-15T11:05:00.000Z soru'];
+      expect(kos([...birinci, ...ikinci])).toEqual(ikinci);
+      expect(kos(['2026-12-15T11:05:00.000Z soru', '2026-12-15T11:05:00.001Z boru-yazildi ms=0'])).toEqual([]);
+      const tamam = [...ikinci, '2026-12-15T11:05:00.001Z boru-yazildi ms=0', '2026-12-15T11:05:00.050Z pid-kalkti ms=50'];
+      expect(kos([...birinci, ...tamam])).toEqual(tamam);
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+  });
+
+  // ---- Y7-10 kartı P3 ----
+
+  // Senaryo işlevinin akışı, kaynaktaki sırayla: `kos:<adım dosyası>` (Surucu-Kos; `+sayim` = -TurSayim), `surucu:<ad>`
+  // (Surucu-Olc, hep geçme koşulu), `olc:<ad>` (Olc, geçme koşulu), `bilgi:<ad>` (Olc, geçme argümanı sabit `$true`; ad
+  // dinamikse `?`), `saat:<argüman>`, `ag-kapat`, `ag-ac`, `kapat-ve-bekle`, `kilit:<ad>`, `bekle:<argüman>`, `ilk-acilis`,
+  // `misafir:<komut>`, `bosta-kilidi-sayisi`, `bosta-kilidi-bekle`. Y8-6 kartı P2: `ek` izlenecek başka işlevlerdir
+  // (`Kurulum-Baslat` → `baslat:<tür>`, `Klasor-Ozeti` → `ozet:<argüman>`, öbürleri küçük harfli adıyla); `Surucu-Kos`
+  // `-SurecAdi` alırsa adım dosyasının ardına `@<argüman>` eklenir.
+  const akisOku = (islevAdi: string, ek: string[] = []): { hata: number; islev: number; akis: string[] } => {
+    const betik = [
+      '$h = $null; $e = $null; $hedef = $args[1]',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      '$islev = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($d.Name -eq $hedef) }.GetNewClosure(), $true))',
+      "$izle = @('Surucu-Kos', 'Surucu-Olc', 'Olc', 'Saat-Ilerlet', 'Ag-Kapat', 'Ag-Ac', 'Kapat-Ve-Bekle', 'Kilit-Ac', 'Gercek-Bekle', 'Ilk-Acilis', 'Misafir', 'Bosta-Kilidi-Sayisi', 'Bosta-Kilidi-Bekle') + @(@($args[2]) | ForEach-Object { ([string]$_) -split ',' } | Where-Object { $_ -ne '' })",
+      "$deger = { param($x) if ($x -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $x.Value } else { '?' } }",
+      '$akis = New-Object System.Collections.Generic.List[string]',
+      'if ($islev.Count -eq 1) {',
+      '  $komutlar = @($islev[0].Body.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($izle -contains $d.GetCommandName()) }.GetNewClosure(), $true) | Sort-Object { $_.Extent.StartOffset })',
+      '  foreach ($k in $komutlar) {',
+      '    $el = $k.CommandElements',
+      '    switch ($k.GetCommandName()) {',
+      "      'Surucu-Kos' { $s = 'kos:' + (& $deger $el[2]); if (@($el | Where-Object { ($_ -is [System.Management.Automation.Language.CommandParameterAst]) -and ($_.ParameterName -eq 'TurSayim') }).Count -gt 0) { $s += '+sayim' }; for ($i = 0; $i -lt ($el.Count - 1); $i++) { if (($el[$i] -is [System.Management.Automation.Language.CommandParameterAst]) -and ($el[$i].ParameterName -eq 'SurecAdi')) { $s += '@' + $el[$i + 1].Extent.Text } } }",
+      "      'Kurulum-Baslat' { $s = 'baslat:' + (& $deger $el[1]) }",
+      "      'Klasor-Ozeti' { $s = 'ozet:' + $el[1].Extent.Text }",
+      "      'Surucu-Olc' { $s = 'surucu:' + (& $deger $el[1]) }",
+      "      'Olc' { if (($el.Count -ge 4) -and ($el[3].Extent.Text -eq '$true')) { $s = 'bilgi:' } else { $s = 'olc:' }; $s += (& $deger $el[1]) }",
+      "      'Saat-Ilerlet' { $s = 'saat:' + $el[1].Extent.Text }",
+      "      'Kilit-Ac' { $s = 'kilit:' + (& $deger $el[1]) }",
+      "      'Gercek-Bekle' { $s = 'bekle:' + $el[1].Extent.Text }",
+      "      'Misafir' { $s = 'misafir:' + (& $deger $el[1]) }",
+      "      'Kapat-Ve-Bekle' { $s = 'kapat-ve-bekle' }",
+      "      default { $s = $k.GetCommandName().ToLowerInvariant() }",
+      '    }',
+      '    $akis.Add($s)',
+      '  }',
+      '}',
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; islev = $islev.Count; akis = @($akis.ToArray()) })',
+    ].join('\n');
+    const cikti = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-kabul.ps1'), islevAdi, ek.join(',')],
+      { encoding: 'utf8' },
+    ).trim();
+    return JSON.parse(cikti);
+  };
+
+  // Bir betikteki adı verilen işlevleri (yalnız tanımlarını; betiğin kendisi koşmaz) yükler ve `govde`yi koşar. Girdi
+  // `veri` ortam değişkeniyle JSON olarak verilir ($veri); gövde tek satır JSON yazar.
+  const islevKos = (dosya: string, islevler: string[], govde: string, veri: unknown = null): unknown => {
+    const yukleyici = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$adlar = @($env:ILKADIM_BEKCI_ISLEVLER -split ',')",
+      '$yuklenen = 0',
+      'foreach ($f in @($ast.FindAll({ param($d) $d -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))) { if ($adlar -contains $f.Name) { . ([scriptblock]::Create($f.Extent.Text)); $yuklenen++ } }',
+      "if (($e.Count -ne 0) -or ($yuklenen -ne $adlar.Count)) { Write-Output ('YUKLENEMEDI hata=' + $e.Count + ' yuklenen=' + $yuklenen); return }",
+      '$veri = $env:ILKADIM_BEKCI_VERI | ConvertFrom-Json',
+      '. ([scriptblock]::Create($env:ILKADIM_BEKCI_GOVDE))',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${yukleyici} }`, path.join(VM, dosya)], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        ILKADIM_BEKCI_ISLEVLER: islevler.join(','),
+        ILKADIM_BEKCI_GOVDE: govde,
+        ILKADIM_BEKCI_VERI: JSON.stringify(veri),
+      },
+    }).trim();
+    const son = cikti.split(/\r?\n/).at(-1) ?? '';
+    if (!son.startsWith('{') && !son.startsWith('[')) throw new Error(cikti);
+    return JSON.parse(son);
+  };
+
+  it('vm-kabul.ps1 K-10: dosya, PDF ve tanılama adımları ve geçme koşulları bu sırayla', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K10');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'olc:evrak-veri-kokunde',
+      'surucu:dosya-ac', 'kos:dosya-ac.json',
+      'olc:goruntule-kopyasi-pdf',
+      'surucu:pdf-uret', 'kos:pdf-uret.json',
+      'bilgi:?',
+      'surucu:pdf-kaydet', 'kos:pdf-kaydet.json',
+      'olc:liste-pdf',
+      'surucu:dosya-sil', 'kos:dosya-sil.json',
+      'olc:silinen-dosya-diskte-yok',
+      'surucu:tanilama', 'kos:tanilama.json',
+      'olc:tanilama-ilk-satir', 'olc:tanilama-kisi-bilgisi',
+      'kapat-ve-bekle',
+      'olc:gecici-klasor-bos', 'olc:beklenmeyen-hata', 'olc:konsol-hata',
+    ]);
+  });
+
+  // Program 10 dakika kullanılmayınca kilitlenir ve Sahne penceresini kapatır: tören beklemesi kilidi kesin aşar, kilit
+  // günlükte görülür (boşta kilidi +1), kilit bulunulan sayfada açılır (kilit-ac-yerinde.json; panele dönülmez, bu yüzden
+  // Kilit-Ac kullanılmaz), Sahne ondan SONRA açılır.
+  it('vm-kabul.ps1 K-11: internet açık kura, töreni gerçek zamanda bekler, boşta kilidini açıp Sahne açar; saate ve ağa dokunmaz (G5)', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K11');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'kos:kura-kur.json', 'surucu:kura-kur',
+      'bosta-kilidi-sayisi',
+      'bekle:$bekleme', 'bilgi:toren-bekleme-sn',
+      'bosta-kilidi-bekle', 'olc:bosta-kilidi',
+      'surucu:kilit-ac-yerinde', 'kos:kilit-ac-yerinde.json',
+      'surucu:sahne-ikinci-pencere', 'kos:sahne-ac.json',
+      'surucu:cekim-ve-sahne-sonucu', 'kos:toren-cevrimici.json',
+      'surucu:tutanak', 'kos:tutanak.json',
+      'olc:tutanak-pdf',
+      'misafir:dis-olcum', 'olc:dinleme-adresleri',
+      'misafir:guvenlik-olcum', 'olc:guvenlik-duvari-kurali',
+    ]);
+    expect(akis.filter((adim) => /^(saat:|ag-)/.test(adim))).toEqual([]);
+  });
+
+  // Her saat sıçraması boşta kilidini hemen tetikler: önce yeni kilit satırı beklenir, kilit bulunulan sayfada açılır
+  // (kilit-ac-yerinde.json), sonra tören adımı koşar.
+  it('vm-kabul.ps1 K-12: önce ağ kapalı tur, sonra ağ açık tur (G6); kura ağ kapalıyken saat ileri alınarak sürer, her sıçramadan sonra kilit açılır', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K12');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'ag-kapat', 'olc:ag-kapali',
+      'kos:tur.json+sayim', 'surucu:tur-cevrimdisi',
+      'ag-ac', 'olc:ag-acik',
+      'kos:tur.json+sayim', 'surucu:tur-cevrimici',
+      'olc:turlar-ayni', 'olc:tur-hata-durumu', 'olc:cevrimdisi-sure-orani',
+      'kos:kura-kur.json', 'surucu:kura-kur',
+      'ag-kapat', 'olc:toren-ag-kapali',
+      'bosta-kilidi-sayisi',
+      'saat:$TorenIleriDk', 'olc:saat-ileri-toren',
+      'bosta-kilidi-bekle', 'olc:toren-bosta-kilidi',
+      'surucu:toren-kilit-ac-yerinde', 'kos:kilit-ac-yerinde.json',
+      'surucu:ulasilamadi-iletisi', 'kos:toren-cevrimdisi.json',
+      'bosta-kilidi-sayisi',
+      'saat:$SalonIleriDk', 'olc:saat-ileri-salon',
+      'bosta-kilidi-bekle', 'olc:salon-bosta-kilidi',
+      'surucu:salon-kilit-ac-yerinde', 'kos:kilit-ac-yerinde.json',
+      'surucu:salon-cekimi', 'kos:toren-salon.json',
+      'surucu:tutanak', 'kos:tutanak.json',
+      'olc:tutanak-pdf',
+    ]);
+  });
+
+  it('vm-kabul.ps1 K-13: program kapalıyken saat ileri; evrak onaydan ÖNCE diskte, sonra yok; ikinci açılışta gece işi yok', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K13');
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'surucu:saklama-kur', 'kos:saklama-kur.json',
+      'kapat-ve-bekle',
+      'ag-kapat', 'olc:saat-ag-kapali',
+      'saat:(Saklama-Ileri-Dakika $SaklamaAy)', 'olc:saat-ileri',
+      'surucu:ileri-kilit-panel', 'kilit:ileri',
+      'olc:gece-isleri-bir-kez', 'bilgi:zamanlayici-hata',
+      'olc:onaydan-once-evrak-diskte',
+      'misafir:oturum', 'olc:saat-hala-ileri',
+      'surucu:imha-onay', 'kos:imha-onay.json',
+      'olc:onaydan-sonra-evrak-yok', 'olc:imha-onay-kaydi',
+      'kapat-ve-bekle',
+      'surucu:ikinci-kilit-panel', 'kilit:ikinci',
+      'bekle:60',
+      'olc:ikinci-acilista-gece-isi-yok',
+    ]);
+    expect(akis.indexOf('olc:onaydan-once-evrak-diskte')).toBeLessThan(akis.indexOf('kos:imha-onay.json'));
+    // Saat ölçüm provası: saati geri alan, internetten eşitleyen w32time'dı (Windows onu kendisi yeniden açar). Ağ saat
+    // ilerletilmeden önce kapanır ve senaryo sonuna dek açılmaz; saat imha onayından hemen önce bir kez daha ölçülür.
+    expect(akis.filter((adim) => adim.startsWith('ag-'))).toEqual(['ag-kapat']);
+    expect(akis.indexOf('ag-kapat')).toBeLessThan(akis.indexOf('saat:(Saklama-Ileri-Dakika $SaklamaAy)'));
+    const govde = /^function Senaryo-K13 \{[\s\S]*?^\}$/m.exec(oku('vm-kabul.ps1'))?.[0] ?? '';
+    expect(govde).toContain(
+      "$hala = Saat-Kalici-Olcutu $ileri['sonra'] $simdi $ileri['sayac'].Elapsed.TotalSeconds $SaatKaymaSiniriSn",
+    );
+  });
+
+  it('vm-kabul.ps1 sabitleri ürünle uyumludur: gece işleri, en kısa saklama süresi, açılış sınırı, tören saat sıçramaları', () => {
+    const metin = oku('vm-kabul.ps1');
+    const [, isler = ''] = /^\$GeceIsleri = @\(([^)]*)\)$/m.exec(metin) ?? [];
+    expect(isler.split(',').map((ad) => ad.trim().replace(/'/g, ''))).toEqual(SESSIZ_ISLER.map((is) => is.ad));
+    // KVKK ekranındaki saklama süresi alanının en küçük değeri (ay).
+    const kvkk = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', 'web', 'src', 'routes', 'settings', 'kayit', 'kvkk.tsx'), 'utf8');
+    const [, enAz] = /id="saklama-sure"[^>]*?min=\{(\d+)\}/s.exec(kvkk) ?? [];
+    expect(metin).toMatch(new RegExp(`^\\$SaklamaAy = ${enAz}$`, 'm'));
+    expect(metin).toMatch(/^\$AcilisSuresiSiniriMs = 5000$/m);
+    // K-12: kura-kur'un tören dakikası (en çok 11) ilk sıçramayla geçer; ikinci sıçrama salon yolunu açar (+10 dk sonrası).
+    expect(metin).toMatch(/^\$TorenIleriDk = 12$/m);
+    expect(metin).toMatch(/^\$SalonIleriDk = 11$/m);
+    expect(metin).toContain("if (($dakika -lt 0) -or ($dakika -ge $TorenIleriDk)) { throw ('toren-dakikasi-uymuyor ' + $dakika) }");
+    // K-11: boşta kilidinin varsayılan süresi (ürün) saniye olarak; tören beklemesi onu aşmıyorsa senaryo açık hatayla durur.
+    const bosta = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'src', 'cekirdek', 'kilit', 'bosta.ts'), 'utf8');
+    const [, dakika = ''] = /^export const VARSAYILAN_BOSTA = (\d+);$/m.exec(bosta) ?? [];
+    expect(metin).toMatch(new RegExp(`^\\$BostaKilitSn = ${Number(dakika) * 60}$`, 'm'));
+    expect(metin).toContain("if ($bekleme -le $BostaKilitSn) { throw ('bekleme-kilitten-kisa bekleme={0} kilit={1}' -f $bekleme, $BostaKilitSn) }");
+  });
+
+  it('vm-kabul.ps1 Bosta-Kilidi-Bekle yeni boşta kilidi satırını bekler; tam bir artışta geçer', () => {
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Bosta-Kilidi-Bekle'],
+      [
+        // Günlük sayımı sırayla verilen değerleri döner; bekleme anlık geçer.
+        '$script:sira = @(); $script:i = 0',
+        'function Bosta-Kilidi-Sayisi { $d = $script:sira[[Math]::Min($script:i, $script:sira.Count - 1)]; $script:i++; return $d }',
+        'function Start-Sleep { }',
+        'function Kos($s, $sn) { $script:sira = $s; $script:i = 0; $r = Bosta-Kilidi-Bekle 3 $sn; return @($r.gecti, $r.olculen, $script:i) }',
+        'ConvertTo-Json -Compress -InputObject @((Kos @(3, 3, 4) 60), (Kos @(3) 0), (Kos @(5) 60), (Kos @(4) 0))',
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual([
+      [true, 'artis=1', 3],
+      [false, 'artis=0', 1],
+      [false, 'artis=2', 1],
+      [true, 'artis=1', 1],
+    ]);
+  });
+
+  it('vm-kabul.ps1 Pdf-Mi PDF başını ve sonunu ölçer, bozuk girdide düşer', () => {
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Pdf-Mi'],
+      [
+        "$a = Pdf-Mi ([System.Text.Encoding]::ASCII.GetBytes('%PDF-1.7' + [char]10 + '1 0 obj' + [char]10 + '%%EOF' + [char]10))",
+        "$b = Pdf-Mi ([System.Text.Encoding]::ASCII.GetBytes('<html></html>'))",
+        "$c = Pdf-Mi ([System.Text.Encoding]::ASCII.GetBytes('%PDF-1.7 yarim kalmis'))",
+        '$d = Pdf-Mi $null',
+        'ConvertTo-Json -Compress -InputObject @(@($a.bas, $a.eof), @($b.bas, $b.eof), @($c.bas, $c.eof), @($d.bas, $d.eof, $d.olculen))',
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual([[true, true], [false, false], [true, false], [false, false, 'dosya-yok']]);
+  });
+
+  it('vm-kabul.ps1 Tanilama-Denetle ilk satırı ve kişi bilgisini ölçer, aranan değeri çıktıya yazmaz', () => {
+    const ilk = 'İLK ADIM tanılama dosyası';
+    expect(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'src', 'cekirdek', 'tanilama', 'paket.ts'), 'utf8')).toContain(`'${ilk}'`);
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Tanilama-Ilk-Satiri', 'Tanilama-Denetle'],
+      [
+        '$aranan = [ordered]@{ bilgisayar = @($veri.bilgisayar); kullanici = @($veri.kullanici, $veri.kisa); okul = @($veri.okul, $veri.parola); ogrenci = @($veri.ogrenci) }',
+        '$n = [string][char]10',
+        "$temiz = Tanilama-Denetle ($veri.ilk + $n + 'surum=0.0.1' + $n + 'kayit=12' + $n + 'ab') $aranan",
+        "$bom = Tanilama-Denetle ([string][char]0xFEFF + $veri.ilk + [char]13 + $n + 'surum=0.0.1') $aranan",
+        "$sizinti = Tanilama-Denetle ($veri.ilk + $n + 'makine=' + $veri.bilgisayar.ToLowerInvariant() + $n + 'not=' + $veri.ogrenci.ToUpperInvariant()) $aranan",
+        "$yanlis = Tanilama-Denetle ('ILK ADIM tanilama dosyasi' + $n + 'x') $aranan",
+        '$ilkAyni = ((Tanilama-Ilk-Satiri) -ceq $veri.ilk)',
+        'ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ ilkAyni = $ilkAyni; temiz = $temiz; bom = $bom; sizinti = $sizinti; yanlis = $yanlis })',
+      ].join('\n'),
+      { ilk, bilgisayar: 'ILKADIM-DENEME', kullanici: 'Çağlar Şimşek', kisa: 'ab', okul: 'Deneme Anaokulu', parola: 'Gizli-Deneme-Parola-7', ogrenci: 'Ayşe Yılmaz' },
+    ) as Record<string, { ilkSatir: boolean; bulunan: string[]; olculen: string } | boolean>;
+    expect(sonuc.ilkAyni).toBe(true);
+    expect(sonuc.temiz).toMatchObject({ ilkSatir: true, bulunan: [] });
+    expect(sonuc.bom).toMatchObject({ ilkSatir: true, bulunan: [] });
+    expect(sonuc.sizinti).toMatchObject({ ilkSatir: true, bulunan: ['bilgisayar', 'ogrenci'] });
+    expect(sonuc.yanlis).toMatchObject({ ilkSatir: false, bulunan: [] });
+    const metin = JSON.stringify(sonuc).toLowerCase();
+    for (const deger of ['ilkadim-deneme', 'çağlar', 'deneme anaokulu', 'gizli-deneme-parola-7', 'ayşe']) expect(metin).not.toContain(deger);
+  });
+
+  it('vm-kabul.ps1 Yazi-Degerleri ve Toren-Dakikasi adım dosyasını doğru okur', () => {
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Yazi-Degerleri', 'Toren-Dakikasi'],
+      [
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{',
+        '  yazi = @(Yazi-Degerleri $veri.adimlar)',
+        '  dakika = Toren-Dakikasi $veri.adimlar',
+        '  yok = Toren-Dakikasi $veri.yok',
+        '  coklu = Toren-Dakikasi $veri.coklu',
+        '})',
+      ].join('\n'),
+      {
+        adimlar: [
+          { islem: 'yaz', deger: 'Deneme Anaokulu' },
+          { islem: 'yaz', deger: '2026-09-01' },
+          { islem: 'tikla', deger: 'Kaydet' },
+          { islem: 'yaz', deger: '{saat+7}' },
+          { islem: 'yaz', deger: '{tarih+0}' },
+          { islem: 'bekle' },
+        ],
+        yok: [{ islem: 'yaz', deger: 'Ankara' }],
+        // Y7-10 kartı P2: tören saati alanı `saat` adım türüyle doldurulur; değer yine `{saat+N}`.
+        coklu: [{ islem: 'yaz', deger: '{tarih+0} {saat+3}' }, { islem: 'saat', deger: '{saat+11}' }],
+      },
+    );
+    expect(sonuc).toEqual({ yazi: ['Deneme Anaokulu'], dakika: 7, yok: -1, coklu: 11 });
+  });
+
+  it('vm-kabul.ps1 süre hesapları: tören beklemesi, süre oranı, saklama sıçraması, saat farkı, açılış süresi', () => {
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Toren-Bekleme-Sn', 'Sure-Orani', 'Saklama-Ileri-Dakika', 'Saat-Farki-Olcutu', 'Acilis-Suresi-Olcutu'],
+      [
+        "$t = '2026-12-16T10:00:00.000Z'",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{',
+        '  bekleme = @((Toren-Bekleme-Sn 11 100 90), (Toren-Bekleme-Sn 0 1000 90), (Toren-Bekleme-Sn 11 0.5 90))',
+        '  oran = @((Sure-Orani 30 20), (Sure-Orani 20 20), (Sure-Orani 5 0), (Sure-Orani -1 5))',
+        '  saklama = Saklama-Ileri-Dakika 1',
+        "  saat = @(@((Saat-Farki-Olcutu $t '2026-12-16T10:12:00.400Z' 12 $true), (Saat-Farki-Olcutu $t '2026-12-16T10:11:56.000Z' 12 $true), (Saat-Farki-Olcutu $t '2026-12-16T10:12:00.400Z' 12 $false), (Saat-Farki-Olcutu $t '2026-12-16T10:11:00.000Z' 12 $true), (Saat-Farki-Olcutu $t '2026-12-16T10:14:30.000Z' 12 $true), (Saat-Farki-Olcutu 'x' 'y' 12 $true)) | ForEach-Object { $_['gecti'] })",
+        '  acilis = @(@($veri.hazir | ForEach-Object { Acilis-Suresi-Olcutu $_ 5000 }) + @(Acilis-Suresi-Olcutu $null 5000) | ForEach-Object { $_[\'gecti\'] })',
+        '})',
+      ].join('\n'),
+      { hazir: [{ kurulum: 'mevcut', sureMs: 4200 }, { kurulum: 'mevcut', sureMs: 5000 }, { kurulum: 'mevcut' }] },
+    );
+    expect(sonuc).toEqual({
+      bekleme: [650, 0, 750],
+      oran: [1.5, 1, -1, -1],
+      saklama: 89280,
+      saat: [true, true, false, false, false, false],
+      acilis: [true, false, false, false],
+    });
+  });
+
+  it('vm-kabul.ps1 Tur-Karsilastir aynı turu eşit, her farkı ve hata durumunu ayrı sayar', () => {
+    const kayit = [
+      { adres: '/panel', baslik: 'Genel Durum', hataDurumu: false, metinSayisi: 40 },
+      { adres: '/ogrenciler', baslik: 'Öğrenciler', hataDurumu: false, metinSayisi: 12 },
+    ];
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Tur-Karsilastir'],
+      [
+        "$ozet = { param($r) '{0}/{1}' -f $r['esit'], $r['hatali'] }",
+        'ConvertTo-Json -Compress -InputObject @(',
+        '  (& $ozet (Tur-Karsilastir $veri.a $veri.a)),',
+        '  (& $ozet (Tur-Karsilastir $veri.a $veri.metin)),',
+        '  (& $ozet (Tur-Karsilastir $veri.a $veri.eksik)),',
+        '  (& $ozet (Tur-Karsilastir $veri.a $veri.kisa)),',
+        '  (& $ozet (Tur-Karsilastir $veri.bos $veri.bos)),',
+        '  (& $ozet (Tur-Karsilastir $veri.hatali $veri.hatali))',
+        ')',
+      ].join('\n'),
+      {
+        a: kayit,
+        metin: [kayit[0], { ...kayit[1], metinSayisi: 11 }],
+        eksik: [kayit[0], { adres: '/ogrenciler', baslik: 'Öğrenciler', hataDurumu: false }],
+        kisa: [kayit[0]],
+        bos: [],
+        hatali: [kayit[0], { ...kayit[1], hataDurumu: true }],
+      },
+    );
+    expect(sonuc).toEqual(['True/0', 'False/0', 'False/0', 'False/0', 'False/0', 'True/2']);
+  });
+
+  it('vm-kabul.ps1 gece işi farkı, kova sayımı, silinme ve evrak karşılaştırması bozuk girdide düşer', () => {
+    const adlar = ['child-photos\\ef\\3', 'documents\\ab\\1', 'documents\\cd\\2', '.gecici\\x', 'generated\\gh\\4'];
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Is-Farki-Olcutu', 'Kova-Sayilari', 'Ad-Farki', 'Silinme-Olcutu', 'Evrak-Adlari', 'Evrak-Karsilastir'],
+      [
+        '$once = [ordered]@{ a = 1; b = 0; c = 2 }',
+        '$sonra = [ordered]@{ a = 2; b = 1; c = 3 }',
+        '$eksik = [ordered]@{ a = 2; b = 1; c = 2 }',
+        '$fazla = [ordered]@{ a = 3; b = 1; c = 3 }',
+        '$kova = Kova-Sayilari $veri.adlar',
+        '$evrak = @(Evrak-Adlari $veri.adlar)',
+        '$var = Evrak-Karsilastir $evrak $veri.adlar',
+        "$yok = Evrak-Karsilastir $evrak @('generated\\gh\\4')",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{',
+        '  is = @(@((Is-Farki-Olcutu $once $sonra 1), (Is-Farki-Olcutu $once $eksik 1), (Is-Farki-Olcutu $once $fazla 1), (Is-Farki-Olcutu $sonra $sonra 0), (Is-Farki-Olcutu ([ordered]@{}) $sonra 0)) | ForEach-Object { $_[\'gecti\'] })',
+        "  kova = (@($kova.Keys | Sort-Object | ForEach-Object { $_ + '=' + $kova[$_] }) -join ' ')",
+        "  silinme = @(@((Silinme-Olcutu @('a', 'b', 'c') @('a', 'b') @('c')), (Silinme-Olcutu @('a', 'b', 'c') @('a') @('c')), (Silinme-Olcutu @('a', 'b', 'c') @('a', 'b') @('b', 'c')), (Silinme-Olcutu @('a', 'b', 'c') @('a', 'b', 'd') @('c')), (Silinme-Olcutu @('a', 'b', 'c') @('a', 'b') @())) | ForEach-Object { $_['gecti'] })",
+        "  evrak = ('{0} {1}' -f $var['olculen'], $yok['olculen'])",
+        '})',
+      ].join('\n'),
+      { adlar },
+    );
+    expect(sonuc).toEqual({
+      is: [true, false, false, true, false],
+      kova: 'child-photos=1 documents=2 generated=1',
+      silinme: [true, false, false, false, false],
+      evrak: 'evrak=3 belge=2 diskte=3 evrak=3 belge=2 diskte=0',
+    });
+  });
+
+  it('misafir-senaryo.ps1 misafir ölçütü üç koşulu birlikte ister; bu bilgisayar misafir sayılmaz', () => {
+    // Misafir-Engeli yalnız okur (bilgisayar adı, donanım modeli, Hyper-V misafir anahtarı); saat ya da ağ komutu koşulmaz.
+    const sonuc = islevKos(
+      'misafir-senaryo.ps1',
+      ['Misafir-Engeli-Hesapla', 'Misafir-Engeli', 'Izinli-Yol'],
+      [
+        "$kokler = @('C:\\ProgramData\\IlkAdim', 'C:\\IlkAdimDeneme')",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{',
+        "  engel = @((Misafir-Engeli-Hesapla 'ILKADIM-DENEME' 'Virtual Machine' $true), (Misafir-Engeli-Hesapla 'GELISTIRME-PC' 'Virtual Machine' $true), (Misafir-Engeli-Hesapla 'ILKADIM-DENEME' 'Precision 7960 Tower' $true), (Misafir-Engeli-Hesapla 'ILKADIM-DENEME' 'Virtual Machine' $false), (Misafir-Engeli-Hesapla '' '' $false))",
+        '  buBilgisayar = Misafir-Engeli',
+        "  yol = @((Izinli-Yol 'C:\\ProgramData\\IlkAdim\\dosyalar' $kokler), (Izinli-Yol 'c:\\programdata\\ilkadim\\' $kokler), (Izinli-Yol 'C:\\IlkAdimDeneme\\durum\\..\\adim' $kokler), (Izinli-Yol 'C:\\ProgramData\\IlkAdim\\..\\..\\Windows\\System32' $kokler), (Izinli-Yol 'C:\\ProgramData\\IlkAdimBaska' $kokler), (Izinli-Yol 'C:\\Users' $kokler), (Izinli-Yol '' $kokler))",
+        '})',
+      ].join('\n'),
+    ) as { engel: string[]; buBilgisayar: string; yol: (string | null)[] };
+    expect(sonuc.engel).toEqual(['', 'misafir-degil ad', 'misafir-degil model', 'misafir-degil kvp', 'misafir-degil ad,model,kvp']);
+    expect(sonuc.buBilgisayar).toMatch(/^misafir-degil /);
+    expect(sonuc.yol).toEqual([
+      'C:\\ProgramData\\IlkAdim\\dosyalar',
+      'c:\\programdata\\ilkadim',
+      'C:\\IlkAdimDeneme\\adim',
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('saati ve ağı değiştiren komutlar yalnız misafir betiğinde, misafir ölçütünün arkasındadır (G4)', () => {
+    // Her betikte bu komutların hangi işlevde geçtiği ve işlevin ilk iki deyiminin misafir engeli olup olmadığı.
+    const betik = [
+      "$yasak = @('Set-Date', 'Set-Service', 'Stop-Service', 'Start-Service', 'Restart-Service', 'Enable-NetAdapter', 'Disable-NetAdapter', 'Restart-NetAdapter', 'Set-NetAdapter', 'w32tm', 'w32tm.exe', 'netsh', 'netsh.exe')",
+      '$satirlar = New-Object System.Collections.Generic.List[string]; $hata = 0',
+      'foreach ($dosya in $args) {',
+      '  $h = $null; $e = $null',
+      '  $ast = [System.Management.Automation.Language.Parser]::ParseFile($dosya, [ref]$h, [ref]$e); $hata += $e.Count',
+      '  foreach ($k in @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($yasak -contains $d.GetCommandName()) }.GetNewClosure(), $true))) {',
+      '    $f = $k.Parent; while (($null -ne $f) -and -not ($f -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $f = $f.Parent }',
+      "    $islevAdi = ''; $korumali = $false",
+      '    if ($null -ne $f) {',
+      '      $islevAdi = $f.Name; $d = @($f.Body.EndBlock.Statements)',
+      "      $korumali = (($d.Count -ge 3) -and ($d[0].Extent.Text -eq '$engel = Misafir-Engeli') -and ($d[1] -is [System.Management.Automation.Language.IfStatementAst]) -and ($d[1].Clauses[0].Item1.Extent.Text -eq '$engel -ne ''''') -and (@($d[1].Clauses[0].Item2.FindAll({ param($x) $x -is [System.Management.Automation.Language.ReturnStatementAst] }, $true)).Count -ge 1) -and ($k.Extent.StartOffset -gt $d[1].Extent.EndOffset))",
+      '    }',
+      "    $satirlar.Add(([System.IO.Path]::GetFileName($dosya) + ':' + $islevAdi + ':' + $k.GetCommandName() + ':' + $korumali))",
+      '  }',
+      '}',
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $hata; komutlar = @($satirlar.ToArray() | Sort-Object) })',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, ...BETIKLER.map((ad) => path.join(VM, ad))], {
+      encoding: 'utf8',
+    }).trim();
+    expect(JSON.parse(cikti)).toEqual({
+      hata: 0,
+      komutlar: [
+        'misafir-senaryo.ps1:Komut-Ag:Disable-NetAdapter:True',
+        'misafir-senaryo.ps1:Komut-Ag:Enable-NetAdapter:True',
+        'misafir-senaryo.ps1:Komut-SaatIlerlet:Set-Date:True',
+        'misafir-senaryo.ps1:Komut-SaatIlerlet:Set-Service:True',
+        'misafir-senaryo.ps1:Komut-SaatIlerlet:Stop-Service:True',
+      ],
+    });
+    // Komut satırı dizesi içinde de (görev dosyası, cmd) geçmez: yalnız misafir betiği bu adları anar.
+    for (const ad of BETIKLER.filter((b) => b !== 'misafir-senaryo.ps1')) {
+      expect(oku(ad)).not.toMatch(/Set-Date|Set-Service|Stop-Service|NetAdapter|w32tm|netsh|w32time|vmictimesync|\bdate \/|\btime \//i);
+    }
+  });
+
+  it('vm-kabul.ps1 saat ve ağ komutunu yalnız tek işlevden, tek denemeyle çağırır', () => {
+    // Misafir 'saat-ilerlet' yalnız Saat-Ilerlet'te, Misafir 'ag' yalnız Ag-Ayarla'da; yeniden deneme saati iki kez ileri alabilir.
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      '$satirlar = New-Object System.Collections.Generic.List[string]',
+      "foreach ($k in @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and ($d.GetCommandName() -eq 'Misafir') -and ($d.CommandElements.Count -ge 2) -and ($d.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst]) -and (@('saat-ilerlet', 'ag') -contains $d.CommandElements[1].Value) }, $true))) {",
+      '  $f = $k.Parent; while (($null -ne $f) -and -not ($f -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $f = $f.Parent }',
+      "  $islevAdi = ''; if ($null -ne $f) { $islevAdi = $f.Name }",
+      "  $satirlar.Add(($k.CommandElements[1].Value + ':' + $islevAdi + ':' + (@($k.CommandElements | Select-Object -Skip 2 | ForEach-Object { $_.Extent.Text }) -join ' ')))",
+      '}',
+      "$metin = [System.IO.File]::ReadAllText($args[0]); $ham = ([regex]::Matches($metin, '''(saat-ilerlet|ag)''')).Count",
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; ham = $ham; cagrilar = @($satirlar.ToArray() | Sort-Object) })',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'vm-kabul.ps1')], {
+      encoding: 'utf8',
+    }).trim();
+    expect(JSON.parse(cikti)).toEqual({
+      hata: 0,
+      ham: 2,
+      cagrilar: ["ag:Ag-Ayarla:@{ acik = $Acik } 90 1", "saat-ilerlet:Saat-Ilerlet:@{ dakika = $Dakika } 120 1"],
+    });
+    expect(oku('vm-oturum-olcum.ps1')).not.toMatch(/'(saat-ilerlet|ag)'/);
+  });
+
+  // K-13 provası: büyük sıçrama birkaç saniye içinde geri alındı. Her sıçramadan en az SaatKaliciSn sonra misafir saati
+  // ana makinenin geçen süresiyle karşılaştırılır; kalmadıysa senaryo `saat-geri-dondu` hatasıyla durur (K-12, K-13).
+  it('vm-kabul.ps1 Saat-Ilerlet sıçramanın kalıcılığını ölçer, geri dönüşte senaryoyu durdurur', () => {
+    const metin = oku('vm-kabul.ps1');
+    expect(metin).toMatch(/^\$SaatKaliciSn = 15$/m);
+    expect(metin).toMatch(/^\$SaatKaymaSiniriSn = 60$/m);
+    const [govde = ''] = /^function Saat-Ilerlet\([^)]*\) \{[\s\S]*?^\}$/m.exec(metin) ?? [];
+    const sira = [
+      '$m = Misafir ',
+      '$gecen = [System.Diagnostics.Stopwatch]::StartNew()',
+      'Start-Sleep -Seconds $SaatKaliciSn',
+      "$simdi = [string](Al (Misafir 'oturum' $null 30) 'saat')",
+      "$kalici = Saat-Kalici-Olcutu ([string](Al $m 'sonra')) $simdi $gecen.Elapsed.TotalSeconds $SaatKaymaSiniriSn",
+      "if (-not $kalici['gecti']) { throw ('saat-geri-dondu ' + $kalici['olculen']) }",
+    ].map((parca) => govde.indexOf(parca));
+    expect(sira.every((konum) => konum >= 0)).toBe(true);
+    expect([...sira].sort((a, b) => a - b)).toEqual(sira);
+    // Üç sıçrama da Saat-Ilerlet'ten geçer (K-12 iki, K-13 bir).
+    expect(akisOku('Senaryo-K12').akis.filter((adim) => adim.startsWith('saat:'))).toEqual(['saat:$TorenIleriDk', 'saat:$SalonIleriDk']);
+    expect(akisOku('Senaryo-K13').akis.filter((adim) => adim.startsWith('saat:'))).toEqual(['saat:(Saklama-Ileri-Dakika $SaklamaAy)']);
+  });
+
+  it('vm-kabul.ps1 Saat-Kalici-Olcutu kalan sıçramayı geçirir, büyük ve küçük geri dönüşü ve bozuk girdiyi düşürür', () => {
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Saat-Kalici-Olcutu'],
+      [
+        "$s = '2027-02-15T10:00:00.000Z'",
+        '$r = @(',
+        "  (Saat-Kalici-Olcutu $s '2027-02-15T10:00:17.000Z' 16.2 60),",
+        "  (Saat-Kalici-Olcutu $s '2026-12-16T12:43:59.000Z' 16 60),",
+        "  (Saat-Kalici-Olcutu $s '2027-02-15T09:48:16.000Z' 16 60),",
+        "  (Saat-Kalici-Olcutu $s '2027-02-15T10:01:30.000Z' 16 60),",
+        "  (Saat-Kalici-Olcutu 'x' 'y' 16 60)",
+        ')',
+        "ConvertTo-Json -Compress -InputObject ([ordered]@{ gecti = @($r | ForEach-Object { $_['gecti'] }); ilk = $r[0]['olculen']; geri = $r[2]['olculen'] })",
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual({
+      gecti: [true, false, false, false, false],
+      ilk: 'kaymaSn=0.8 gecenSn=16.2',
+      geri: 'kaymaSn=-720 gecenSn=16',
+    });
+  });
+
+  it('vm-kabul.ps1 Eski-Surec-Olcutu süreci numara ve başlama zamanıyla tanır; okunamayan başlama zamanı geçirmez (K-6)', () => {
+    // Girdi dis-olcum yanıtının surecBaslangiclari alanı; baslangic UTC tick (metin), okunamazsa null.
+    const olcum = (postgres: [number, string | null][], postgrest: [number, string | null][] = []) => ({
+      surecBaslangiclari: {
+        postgres: postgres.map(([numara, baslangic]) => ({ numara, baslangic })),
+        postgrest: postgrest.map(([numara, baslangic]) => ({ numara, baslangic })),
+      },
+    });
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Eski-Surec-Olcutu'],
+      "ConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { $r = Eski-Surec-Olcutu $_.once $_.sonra; [ordered]@{ gecti = $r['gecti']; olculen = $r['olculen'] } })",
+      [
+        // Aynı numara, farklı başlama zamanı: numara yeni kümenin sürecine yeniden verilmiş.
+        { once: olcum([[11100, '100'], [9328, '90']]), sonra: olcum([[11100, '200']]) },
+        // Aynı numara, aynı başlama zamanı: eski süreç gerçekten yaşıyor.
+        { once: olcum([[11100, '100']]), sonra: olcum([[11100, '100'], [9000, '300']]) },
+        { once: olcum([], [[9400, '110']]), sonra: olcum([], [[9400, '110']]) },
+        // Farklı numaralar.
+        { once: olcum([[9328, '100']], [[9400, '110']]), sonra: olcum([[11100, '200']], [[9500, '210']]) },
+        // Okunamayan başlama zamanı, önce ya da sonra.
+        { once: olcum([[9328, null]]), sonra: olcum([[11100, '200']]) },
+        { once: olcum([[9328, '100']]), sonra: olcum([[11100, null]]) },
+        // Boş ölçüm: önce süreç yok, alan eksik ya da sonra süreç yok (yeni küme çalışmıyor).
+        { once: olcum([]), sonra: olcum([[11100, '200']]) },
+        { once: {}, sonra: olcum([[11100, '200']]) },
+        { once: olcum([[9328, '100']]), sonra: olcum([]) },
+      ],
+    );
+    expect(sonuc).toEqual([
+      { gecti: true, olculen: 'eski=2 kalan=0 okunamayan=0' },
+      { gecti: false, olculen: 'eski=1 kalan=1 okunamayan=0' },
+      { gecti: false, olculen: 'eski=1 kalan=1 okunamayan=0' },
+      { gecti: true, olculen: 'eski=2 kalan=0 okunamayan=0' },
+      { gecti: false, olculen: 'eski=1 kalan=0 okunamayan=1' },
+      { gecti: false, olculen: 'eski=1 kalan=0 okunamayan=1' },
+      { gecti: false, olculen: 'eski=0 kalan=0 okunamayan=0' },
+      { gecti: false, olculen: 'eski=0 kalan=0 okunamayan=0' },
+      { gecti: false, olculen: 'eski=1 kalan=0 okunamayan=0' },
+    ]);
+    const govde = /^function Senaryo-K6 \{[\s\S]*?^\}$/m.exec(oku('vm-kabul.ps1'))?.[0] ?? '';
+    expect(govde).toContain("$kalan = Eski-Surec-Olcutu $once $sonra");
+    expect(govde).toContain("Olc 'eski-postgres-postgrest' $kalan['olculen'] $kalan['gecti'] '0'");
+    expect(oku('vm-kabul.ps1')).not.toContain('surecNumaralari');
+  });
+
+  it('misafir-senaryo.ps1 dis-olcum süreçlerin başlama zamanını döndürür; okunamazsa null', () => {
+    const misafir = oku('misafir-senaryo.ps1');
+    const govde = /^function Komut-DisOlcum \{[\s\S]*?^\}$/m.exec(misafir)?.[0] ?? '';
+    expect(govde).toContain('$baslangiclar[$ad] = [object[]]@($liste | ForEach-Object { [ordered]@{ numara = [int]$_.Id; baslangic = (Surec-Baslangici $_) } })');
+    expect(govde).toContain('surecBaslangiclari = $baslangiclar');
+    expect(misafir).not.toContain('surecNumaralari');
+    expect(govde).not.toContain('$numaralar');
+    const sonuc = islevKos(
+      'misafir-senaryo.ps1',
+      ['Surec-Baslangici'],
+      [
+        '$okunur = [pscustomobject]@{ StartTime = [DateTime]::new(2026, 12, 16, 18, 14, 39, 998, [DateTimeKind]::Utc) }',
+        '$bos = [pscustomobject]@{ StartTime = $null }',
+        "$yasak = New-Object psobject; Add-Member -InputObject $yasak -MemberType ScriptProperty -Name StartTime -Value { throw 'Access is denied' }",
+        'ConvertTo-Json -Compress -InputObject @((Surec-Baslangici $okunur), (Surec-Baslangici $bos), (Surec-Baslangici $yasak))',
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual([String(new Date(Date.UTC(2026, 11, 16, 18, 14, 39, 998)).getTime() * 10000 + 621355968000000000), null, null]);
+  });
+
+  it('misafir-senaryo.ps1 klasor-ozet, saat-ilerlet ve ag komutlarını tanır; dosya-oku bütün dosya özetini verir', () => {
+    const misafir = oku('misafir-senaryo.ps1');
+    for (const [komut, islev] of [['klasor-ozet', 'Komut-KlasorOzet'], ['saat-ilerlet', 'Komut-SaatIlerlet'], ['ag', 'Komut-Ag']]) {
+      expect(misafir).toContain(`'${komut}' { $sonuc = ${islev} }`);
+      expect(misafir).toMatch(new RegExp(`^#\\s+${komut}\\s`, 'm'));
+    }
+    // Y8-6 kartı P2: kurulum klasörü, güncelleme önbelleği ve nişan klasörü de okunur (VB-5).
+    expect(misafir).toMatch(/^\$OzetKokleri = @\(\$VeriKoku, \$Kok, \$KurulumKoku, \$OnbellekKoku, \$BaskaKok\)$/m);
+    expect(misafir).toMatch(/^\$EsitlemeHizmetleri = @\('vmictimesync', 'w32time'\)$/m);
+  });
+
+  it('klasor-ozet izinli köklerin dışını okumaz', () => {
+    // Yalnız okuyan komut: geçici klasör izinli köklerin dışındadır, komut "yol-izinsiz" döner.
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      fs.writeFileSync(path.join(kok, 'a.txt'), 'x');
+      const parametre = path.join(kok, 'parametre.json');
+      fs.writeFileSync(parametre, JSON.stringify({ yol: kok }));
+      const cikti = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "& { & $args[0] 'klasor-ozet' ([System.IO.File]::ReadAllText($args[1])) }", path.join(VM, 'misafir-senaryo.ps1'), parametre],
+        { encoding: 'utf8' },
+      ).trim();
+      const son = cikti.split(/\r?\n/).filter((s) => s.startsWith('{')).at(-1) ?? '{}';
+      expect(JSON.parse(son)).toMatchObject({ komut: 'klasor-ozet', var: false, dosyaSayisi: 0, hata: 'yol-izinsiz' });
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+  });
+
+  // ---- Y8-6 kartı P2 (VB-2 … VB-7) ----
+
+  it('VB-2 vm-kabul.ps1 kurucu adını package.json sürümünden üretir; elle yazılmış sürüm yoktur', () => {
+    const metin = oku('vm-kabul.ps1');
+    expect(metin).not.toMatch(/IlkAdim-Kurulum-\d/);
+    expect(metin).toMatch(/^\$KurucuAdi = Kurucu-Adi \$PaketJson$/m);
+    expect(metin).toMatch(/^\$SonrakiSurum = Sonraki-Surum \(Paket-Surumu \$PaketJson\)$/m);
+    expect(metin).toMatch(/^\$SonrakiKurucuAdi = Kurucu-Dosya-Adi \$SonrakiSurum$/m);
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Paket-Surumu', 'Kurucu-Dosya-Adi', 'Kurucu-Adi'],
+      "ConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { try { Kurucu-Adi $_ } catch { 'HATA ' + $_.Exception.Message } })",
+      ['{"name":"@anaokulu/desktop","version":"0.9.0"}', '{"version":"1.2.30"}', '{bozuk', '{"name":"x"}', '{"version":"1.2"}', '{"version":"v1.2.3"}'],
+    );
+    expect(sonuc).toEqual([
+      'IlkAdim-Kurulum-0.9.0.exe',
+      'IlkAdim-Kurulum-1.2.30.exe',
+      'HATA paket-json-bozuk',
+      'HATA surum-gecersiz',
+      'HATA surum-gecersiz',
+      'HATA surum-gecersiz',
+    ]);
+  });
+
+  it('VB-2 Sonraki-Surum ile sonrakiSurum aynı beş girdide aynı sonucu verir', () => {
+    const girdiler = ['0.9.0', '0.9.9', '1.0.41', '1.2', 'v1.2.3'];
+    const tsSonucu = girdiler.map((girdi) => {
+      try {
+        return sonrakiSurum(girdi);
+      } catch (hata) {
+        return `HATA ${(hata as Error).message}`;
+      }
+    });
+    const psSonucu = islevKos(
+      'vm-kabul.ps1',
+      ['Sonraki-Surum'],
+      "ConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { try { Sonraki-Surum $_ } catch { 'HATA ' + $_.Exception.Message } })",
+      girdiler,
+    );
+    expect(tsSonucu).toEqual(['0.9.1', '0.9.10', '1.0.42', 'HATA surum-gecersiz', 'HATA surum-gecersiz']);
+    expect(psSonucu).toEqual(tsSonucu);
+  });
+
+  // K-14 … K-17'de izlenen ek işlevler (akisOku `ek`).
+  const KURULUM_AKISI = [
+    'Kurulum-Baslat',
+    'Kurulum-Sonucu',
+    'Kurulum-Izleri',
+    'Klasor-Ozeti',
+    'Program-Acildi',
+    'Kur',
+    'Sonraki-Hazirla',
+    'Surucu-Iletileri',
+    'Son-Acilis-Surumu',
+  ];
+
+  it('VB-3 vm-kabul.ps1 K-14: elle kurulum, lisans sayfası kimlikle okunur ve kabul edilir, sonra geçme koşulları', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K14', KURULUM_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'baslat:kur-etkilesimli',
+      'surucu:lisans-sayfasi', 'kos:lisans.json@$KurucuSurecAdi',
+      'kurulum-sonucu',
+      'program-acildi',
+      'kurulum-izleri',
+      'olc:lisans-kurulumu',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('VB-3 vm-kabul.ps1 K-15: açıkken ret kaldırmadan önce; özetler kaldırmadan önce ve sonra; yeniden kurulumda veri yerinde', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K15', KURULUM_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      // Program açıkken: özetler, kaldırıcı (şablon sorusu, M2-1), çıkış kodu 2, kurulum klasörü aynı, veri silinmedi.
+      'ozet:$KurulumKlasoru', 'ozet:$VeriKoku',
+      'baslat:kaldir',
+      'surucu:acikken-kaldirma', 'kos:kaldir-acik.json@$KaldiriciSurecAdi',
+      'kurulum-sonucu', 'olc:acikken-cikis-kodu',
+      'ozet:$KurulumKlasoru', 'olc:acikken-kurulum-klasoru-ayni',
+      'ozet:$VeriKoku', 'olc:acikken-veri-ust-duzey-ayni',
+      // Program kapalıyken: özet ve önbellek, kaldırıcı (şablon sorusu, M2-2 Hayır, M2-4), sonra ölçütler.
+      'kapat-ve-bekle',
+      'ozet:$VeriKoku',
+      'kurulum-izleri', 'olc:onbellek-dolu',
+      'baslat:kaldir',
+      'surucu:kaldirma-veri-kalsin', 'kos:kaldir-veri-kalsin.json@$KaldiriciSurecAdi',
+      'kurulum-sonucu', 'kurulum-izleri', 'olc:kaldirma',
+      'ozet:$VeriKoku', 'olc:veri-koku-ayni',
+      'surucu-iletileri', 'olc:son-ileti-veri-koku',
+      // Yeniden sessiz kurulum ve açılış: aynı parola, kayıt yerinde, kurtarmasız.
+      'kur', 'olc:yeniden-kurulum-kodu',
+      'kilit:yeniden', 'surucu:yeniden-kilit',
+      'surucu:kayit-yerinde', 'kos:ogrenci-denetim.json',
+      'olc:kurtarmasiz-acildi',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('VB-3 vm-kabul.ps1 K-16: bağlantı ve nişan kaldırmadan önce; ek tur (Evet, Hayır) veriyi korur; iki onayla veri silinir', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K16', KURULUM_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'kapat-ve-bekle',
+      'misafir:baglanti-kur', 'olc:baglanti-kuruldu',
+      'ozet:$YedeklerDizini', 'ozet:$NisanDizini',
+      // Ek tur önce (veri yerindeyken): şablon sorusu, M2-2 Evet, M2-3 Hayır, M2-4.
+      'ozet:$VeriKoku',
+      'baslat:kaldir',
+      'surucu:kaldirma-vazgec', 'kos:kaldir-vazgec.json@$KaldiriciSurecAdi',
+      'kurulum-sonucu', 'olc:vazgec-cikis-kodu',
+      'ozet:$VeriKoku', 'olc:vazgec-veri-koku-ayni',
+      // Yeniden kurulum, sonra şablon sorusu, M2-2 Evet, M2-3 Evet, M2-5.
+      'kur', 'olc:yeniden-kurulum-kodu',
+      'baslat:kaldir',
+      'surucu:kaldirma-veri-sil', 'kos:kaldir-veri-sil.json@$KaldiriciSurecAdi',
+      'kurulum-sonucu', 'kurulum-izleri', 'olc:kaldirma',
+      'ozet:$VeriKoku', 'ozet:$YedeklerDizini', 'ozet:$NisanDizini', 'olc:veri-silindi-yedek-ve-nisan-kaldi',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('VB-3 vm-kabul.ps1 K-17: güncelleme kurucusu, kendiliğinden açılış, sürüm ve veri; sonra sessiz kaldırma', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K17', KURULUM_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'sonraki-hazirla',
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'ozet:$YedeklerDizini',
+      'baslat:guncelle',
+      'kurulum-sonucu',
+      'program-acildi', 'olc:kendiliginden-acildi',
+      'surucu:guncel-kilit', 'kos:kilit-panel.json',
+      'son-acilis-surumu', 'olc:guncelleme',
+      'surucu:kayit-yerinde', 'kos:ogrenci-denetim.json',
+      'olc:kurtarmasiz-acildi',
+      'kurulum-izleri', 'olc:onbellek-duruyor',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'olc:dosyalar-korundu',
+      'ozet:$YedeklerDizini', 'olc:yedekler-korundu',
+      'ozet:$VeriKoku',
+      'baslat:kaldir-sessiz',
+      'kurulum-sonucu', 'kurulum-izleri', 'olc:sessiz-kaldirma',
+      'ozet:$VeriKoku', 'olc:veri-koku-ayni',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('VB-3 misafir-senaryo.ps1 kurucu bayrakları: güncelleme tam --updated /S --force-run, sessiz kaldırma /S; süreç ağacı', () => {
+    const sonuc = islevKos(
+      'misafir-senaryo.ps1',
+      ['Kurulum-Argumanlari', 'Surec-Agaci'],
+      [
+        "$k = 'C:\\Users\\u\\AppData\\Local\\Programs\\IlkAdim'",
+        "$r = @(); foreach ($t in @('kur-etkilesimli', 'guncelle', 'kaldir', 'kaldir-sessiz', 'baska')) { try { $r += ('[' + (Kurulum-Argumanlari $t $k) + ']') } catch { $r += ('HATA ' + $_.Exception.Message) } }",
+        '$s = @([pscustomobject]@{ ProcessId = 10; ParentProcessId = 1 }, [pscustomobject]@{ ProcessId = 11; ParentProcessId = 10 }, [pscustomobject]@{ ProcessId = 12; ParentProcessId = 11 }, [pscustomobject]@{ ProcessId = 20; ParentProcessId = 1 }, [pscustomobject]@{ ProcessId = 13; ParentProcessId = 10 })',
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{ arguman = $r; agac = @(Surec-Agaci 10 $s); yalniz = @(Surec-Agaci 20 $s); yok = @(Surec-Agaci 99 $s) })',
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual({
+      arguman: [
+        '[]',
+        '[--updated /S --force-run]',
+        '[/currentuser _?=C:\\Users\\u\\AppData\\Local\\Programs\\IlkAdim]',
+        '[/currentuser /S _?=C:\\Users\\u\\AppData\\Local\\Programs\\IlkAdim]',
+        'HATA tur-gecersiz',
+      ],
+      agac: [10, 11, 12, 13],
+      yalniz: [20],
+      yok: [99],
+    });
+  });
+
+  it('VB-4 vm-kabul.ps1 kaldırma, veri silme, güncelleme ve lisans ölçütleri doğru girdide geçer, bozuk girdide düşer', () => {
+    const A = 'a'.repeat(64);
+    const B = 'b'.repeat(64);
+    const ozet = (o: string, ogeler: string[], ustDuzey: string[] = []) => ({ var: true, dosyaSayisi: ogeler.length, ozet: o, ogeler, ustDuzey });
+    const tamam = { kod: 0, iletiSayisi: 3, sureMs: 10, hata: '' };
+    const sessiz = { kod: 0, iletiSayisi: 0, sureMs: 10, hata: '' };
+    const temiz = { kurulumKlasoru: false, kaldirici: false, baslatKisayolu: false, onbellek: false, onbellekBayt: 0, lisansNotuBayt: -1 };
+    const kurulu = { kurulumKlasoru: true, kaldirici: true, baslatKisayolu: true, onbellek: true, onbellekBayt: 5, lisansNotuBayt: 250000 };
+    const yedek = ozet(A, [`ilkadim-2026-12-18.ilkyedek|100|${A}`]);
+    const nisan = ozet(B, [`nisan.txt|5|${B}`]);
+    const silinmis = ozet(A, [`yedekler\\ilkadim-2026-12-18.ilkyedek|100|${A}`], ['yedekler']);
+    const veri = {
+      kaldirma: [
+        [tamam, temiz, 0, false],
+        [sessiz, temiz, 0, true],
+        [tamam, temiz, 0, true],
+        [{ kod: 0, iletiSayisi: 0, sureMs: 1 }, temiz, 0, false],
+        [{ ...tamam, kod: 2 }, temiz, 0, false],
+        [tamam, { ...temiz, onbellek: true }, 0, false],
+        [tamam, { kurulumKlasoru: false, baslatKisayolu: false }, 0, false],
+        [{ ...tamam, hata: 'misafir-degil ad' }, temiz, 0, false],
+        [null, null, 0, false],
+      ],
+      silme: [
+        [silinmis, yedek, yedek, nisan, nisan],
+        [{ ...silinmis, ustDuzey: ['yedekler', 'pg'] }, yedek, yedek, nisan, nisan],
+        [silinmis, yedek, yedek, nisan, ozet(A, [`nisan.txt|6|${A}`])],
+        [silinmis, ozet('', []), ozet('', []), nisan, nisan],
+        [silinmis, ozet(A, [`notlar.txt|1|${A}`]), ozet(A, [`notlar.txt|1|${A}`]), nisan, nisan],
+        [silinmis, yedek, yedek, nisan, { var: false, dosyaSayisi: 0, ozet: '', ogeler: [], ustDuzey: [] }],
+        [null, null, null, null, null],
+      ],
+      guncelleme: [
+        [sessiz, '0.9.1', '0.9.1'],
+        [tamam, '0.9.1', '0.9.1'],
+        [sessiz, '0.9.0', '0.9.1'],
+        [{ ...sessiz, kod: 1 }, '0.9.1', '0.9.1'],
+        [sessiz, '', ''],
+        [null, '0.9.1', '0.9.1'],
+      ],
+      lisans: [
+        [tamam, kurulu, false],
+        [tamam, kurulu, true],
+        [tamam, { ...kurulu, lisansNotuBayt: 102400 }, false],
+        [tamam, { kurulumKlasoru: true }, false],
+        [{ ...tamam, kod: 1 }, kurulu, false],
+        [null, null, false],
+      ],
+      ayni: [
+        [ozet(A, ['a|1|x']), ozet(A, ['a|1|x'])],
+        [ozet(A, ['a|1|x']), ozet(B, ['a|1|x'])],
+        [ozet('', []), ozet('', [])],
+        [{ var: false }, { var: false }],
+        [null, null],
+      ],
+      kapsar: [
+        [ozet(A, ['a|1|x', 'b|2|y']), ozet(B, ['a|1|x', 'b|2|y', 'c|3|z']), false],
+        [ozet(A, ['a|1|x', 'b|2|y']), ozet(B, ['a|1|x']), false],
+        [ozet(A, ['a|1|x']), ozet(B, ['a|9|q']), false],
+        [ozet(A, ['a|1|x']), ozet(B, ['a|9|q']), true],
+        [ozet('', []), ozet(B, ['a|1|x']), false],
+        [{ ...ozet(A, ['a|1|x']), dosyaSayisi: 3 }, ozet(B, ['a|1|x']), false],
+        [null, null, false],
+      ],
+      // K-17 yedekleri: bilgisayarda her günün son yedeği tutulur (saklama.ts `silinecekler`); eksilen yedeğin yerinde daha yeni
+      // bir yedek olmalıdır.
+      yedek: [
+        [ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`])],
+        [
+          ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]),
+          ozet(B, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`, `ILKADIM-2026-12-22-090000-gun-ici.ilkyedek|120|${B}`]),
+        ],
+        [ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), ozet(B, [`ILKADIM-2026-12-21-030955-kapanis.ilkyedek|110|${B}`])],
+        [ozet(B, [`ILKADIM-2026-12-21-030955-kapanis.ilkyedek|110|${B}`]), ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`])],
+        [ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), ozet('', [])],
+        [ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), ozet(B, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${B}`])],
+        [ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), ozet(B, [`ilkadim-2026-12-21-030955.ilkyedek|110|${B}`])],
+        [
+          { ...ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]), dosyaSayisi: 2 },
+          ozet(A, [`ILKADIM-2026-12-21-030827-kapanis.ilkyedek|100|${A}`]),
+        ],
+        [null, null],
+      ],
+    };
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Alan', 'Sonuc-Tamam', 'Ozet-Ayni', 'Kapsar-Olcutu', 'Yedek-Korundu-Olcutu', 'Kaldirma-Olcutu', 'Veri-Silme-Olcutu', 'Guncelleme-Olcutu', 'Lisans-Olcutu'],
+      [
+        "$kaldirma = @(@($veri.kaldirma) | ForEach-Object { Kaldirma-Olcutu $_[0] $_[1] ([int]$_[2]) ([bool]$_[3]) })",
+        '$silme = @(@($veri.silme) | ForEach-Object { Veri-Silme-Olcutu $_[0] $_[1] $_[2] $_[3] $_[4] })',
+        '$guncelleme = @(@($veri.guncelleme) | ForEach-Object { Guncelleme-Olcutu $_[0] ([string]$_[1]) ([string]$_[2]) })',
+        '$lisans = @(@($veri.lisans) | ForEach-Object { Lisans-Olcutu $_[0] $_[1] ([bool]$_[2]) })',
+        '$ayni = @(@($veri.ayni) | ForEach-Object { Ozet-Ayni $_[0] $_[1] })',
+        "$sozluk = Ozet-Ayni @{ var = $true; dosyaSayisi = 1; ozet = ('c' * 64) } @{ var = $true; dosyaSayisi = 1; ozet = ('c' * 64) }",
+        '$kapsar = @(@($veri.kapsar) | ForEach-Object { Kapsar-Olcutu $_[0] $_[1] ([bool]$_[2]) })',
+        '$yedek = @(@($veri.yedek) | ForEach-Object { Yedek-Korundu-Olcutu $_[0] $_[1] })',
+        "$g = { param($l) @($l | ForEach-Object { $_['gecti'] }) }",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{',
+        '  kaldirma = (& $g $kaldirma); silme = (& $g $silme); guncelleme = (& $g $guncelleme); lisans = (& $g $lisans); ayni = (& $g $ayni); sozluk = $sozluk["gecti"]; kapsar = (& $g $kapsar)',
+        "  olculen = @($kaldirma[0]['olculen'], $silme[0]['olculen'], $guncelleme[0]['olculen'], $lisans[0]['olculen'], $ayni[0]['olculen'], $kapsar[1]['olculen'])",
+        "  eksilen = @(@($kapsar[0]['eksilen']).Count, (@($kapsar[1]['eksilen']) -join ','), (@($kapsar[3]['eksilen']) -join ','))",
+        "  yedek = (& $g $yedek); yedekOlculen = @($yedek[0]['olculen'], $yedek[1]['olculen'], $yedek[2]['olculen']); yedekEksilen = (@($yedek[2]['eksilen']) -join ',')",
+        '})',
+      ].join('\n'),
+      veri,
+    );
+    expect(sonuc).toEqual({
+      kaldirma: [true, true, false, false, false, false, false, false, false],
+      silme: [true, false, false, false, false, false, false],
+      guncelleme: [true, false, false, false, false, false],
+      lisans: [true, false, false, false, false, false],
+      ayni: [true, false, false, false, false],
+      sozluk: true,
+      kapsar: [true, false, false, true, false, false, false],
+      olculen: [
+        'kod=0 ileti=3 kurulumKlasoru=False kisayol=False onbellek=False hata=',
+        'ustDuzey=yedekler yedekler=(dosya=1/1 ozetAyni=True) ilkyedek=1 nisan=(dosya=1/1 ozetAyni=True)',
+        'kod=0 ileti=0 surum=0.9.1',
+        'kod=0 programAcildi=False lisansNotuBayt=250000',
+        'dosya=1/1 ozetAyni=True',
+        'once=2 sonra=1 eksik=1',
+      ],
+      // Y8-6 kartı K-15 netleştirmesi: ölçüt eksilen adları döndürür; tek eksik ad ölçütü düşürür.
+      eksilen: [0, 'b', ''],
+      // Sıra: aynı · yeni yedek eklendi · ölçülen durum (2026-12-21) · daha eski damga · boş · aynı ad başka sha256 · kalıp dışı
+      // ad · eksik liste · girdi yok.
+      yedek: [true, true, true, false, false, false, false, false, false],
+      yedekOlculen: [
+        'once=1 sonra=1 eksik=0 yeni=0 yerineGecti=False',
+        'once=1 sonra=2 eksik=0 yeni=1 yerineGecti=False',
+        'once=1 sonra=1 eksik=1 yeni=1 yerineGecti=True',
+      ],
+      yedekEksilen: 'ILKADIM-2026-12-21-030827-kapanis.ilkyedek',
+    });
+    // K-17: yedekler saklama kuralına göre (Yedek-Korundu-Olcutu), dosyalar birebir (Kapsar-Olcutu) ölçülür.
+    const kabul = oku('vm-kabul.ps1');
+    expect(kabul).toContain('$yedek = Yedek-Korundu-Olcutu $yedekOnce $yedekSonra');
+    expect(kabul).toContain('$dosya = Kapsar-Olcutu $dosyaOnce $dosyaSonra $false');
+    expect(kabul).not.toContain('Kapsar-Olcutu $yedekOnce');
+  });
+
+  it('VB-5 misafir-senaryo.ps1 yeni komutları tanır; nişan klasörü iki betikte aynıdır', () => {
+    const misafir = oku('misafir-senaryo.ps1');
+    for (const tur of ['kur-etkilesimli', 'kaldir', 'kaldir-sessiz', 'guncelle']) {
+      expect(misafir).toContain(`'${tur}' { $sonuc = Komut-KurulumCalistir '${tur}' }`);
+      expect(misafir).toMatch(new RegExp(`^#\\s+${tur}\\s`, 'm'));
+    }
+    for (const [komut, islev] of [['baglanti-kur', 'Komut-BaglantiKur'], ['kurulum-izleri', 'Komut-KurulumIzleri']]) {
+      expect(misafir).toContain(`'${komut}' { $sonuc = ${islev} }`);
+      expect(misafir).toMatch(new RegExp(`^#\\s+${komut}\\s`, 'm'));
+    }
+    const baska = /^\$BaskaKok = '([^']+)'$/m;
+    expect(baska.exec(misafir)?.[1]).toBe('C:\\Users\\Public\\baska');
+    expect(baska.exec(oku('vm-kabul.ps1'))?.[1]).toBe('C:\\Users\\Public\\baska');
+  });
+
+  it('VB-5 kurucuyu ya da kaldırıcıyı çalıştıran, bağlantı kuran ve veri köküne yazan komutlar misafir ölçütünün arkasındadır', () => {
+    // misafir-senaryo.ps1: Start-Process, New-Item -ItemType Junction ve veri köküne yazma (dosya / klasör oluşturma, kopyalama,
+    // silme) hangi işlevde; işlevin ilk iki deyimi misafir engeli mi ve yazma ondan sonra mı. Veri köküne yazma: yazma çağrısının
+    // metni $VeriKoku'yu ya da işlev içinde $VeriKoku'dan türetilmiş bir değişkeni anar (atamalar üç tur izlenir).
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$yazma = @('CreateDirectory', 'WriteAllText', 'WriteAllBytes', 'AppendAllText', 'Copy', 'Move', 'Delete')",
+      "$yazmaKomutu = @('New-Item', 'Set-Content', 'Add-Content', 'Out-File', 'Remove-Item', 'Copy-Item', 'Move-Item')",
+      '$satirlar = New-Object System.Collections.Generic.List[string]',
+      'foreach ($f in @($ast.FindAll({ param($d) $d -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))) {',
+      '  $d = @($f.Body.EndBlock.Statements)',
+      "  $engelli = (($d.Count -ge 3) -and ($d[0].Extent.Text -eq '$engel = Misafir-Engeli') -and ($d[1] -is [System.Management.Automation.Language.IfStatementAst]) -and ($d[1].Clauses[0].Item1.Extent.Text -eq '$engel -ne ''''') -and (@($d[1].Clauses[0].Item2.FindAll({ param($x) $x -is [System.Management.Automation.Language.ReturnStatementAst] }, $true)).Count -ge 1))",
+      '  $sinir = [int]::MaxValue; if ($engelli) { $sinir = $d[1].Extent.EndOffset }',
+      "  foreach ($k in @($f.Body.FindAll({ param($x) ($x -is [System.Management.Automation.Language.CommandAst]) -and ($x.GetCommandName() -eq 'Start-Process') }, $true))) { $satirlar.Add($f.Name + ':Start-Process:' + ($k.Extent.StartOffset -gt $sinir)) }",
+      "  foreach ($k in @($f.Body.FindAll({ param($x) ($x -is [System.Management.Automation.Language.CommandAst]) -and ($x.GetCommandName() -eq 'New-Item') -and ($x.Extent.Text -match '-ItemType\\s+Junction') }, $true))) { $satirlar.Add($f.Name + ':Junction:' + ($k.Extent.StartOffset -gt $sinir)) }",
+      "  $kirli = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase); [void]$kirli.Add('VeriKoku')",
+      '  $anar = { param($oge) foreach ($x in @($oge.FindAll({ param($y) $y -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) { if ($kirli.Contains($x.VariablePath.UserPath)) { return $true } }; return $false }',
+      '  $atamalar = @($f.Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))',
+      '  foreach ($tur in 1..3) { foreach ($a in $atamalar) { if (& $anar $a.Right) { foreach ($v in @($a.Left.FindAll({ param($x) $x -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) { [void]$kirli.Add($v.VariablePath.UserPath) } } } }',
+      '  foreach ($k in @($f.Body.FindAll({ param($x) (($x -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) -and ($yazma -contains [string]$x.Member.Value)) -or (($x -is [System.Management.Automation.Language.CommandAst]) -and ($yazmaKomutu -contains $x.GetCommandName())) }.GetNewClosure(), $true))) {',
+      "    if (& $anar $k) { $satirlar.Add($f.Name + ':veri-koku-yazma:' + ($k.Extent.StartOffset -gt $sinir)) }",
+      '  }',
+      '}',
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; satirlar = @($satirlar.ToArray() | Sort-Object -Unique) })',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'misafir-senaryo.ps1')], {
+      encoding: 'utf8',
+    }).trim();
+    expect(JSON.parse(cikti)).toEqual({
+      hata: 0,
+      satirlar: [
+        'Komut-BaglantiKur:Junction:True',
+        'Komut-BaglantiKur:veri-koku-yazma:True',
+        'Komut-KurulumCalistir:Start-Process:True',
+        'Komut-YenidenBaslat:Start-Process:False',
+      ],
+    });
+    // Kurucu ve kaldırıcı yalnız misafir betiğinden başlar; vm-kabul.ps1 yalnız var olan sessiz kurulumu (Kur) çalıştırır.
+    expect(oku('vm-kabul.ps1')).not.toMatch(/Uninstall IlkAdim|_\?=|--updated|--force-run/);
+  });
+
+  it('VB-5 bu bilgisayarda yeni yazan komutlar reddeder ve hiçbir dosya oluşturmaz', () => {
+    // Komutların yolları geçici klasöre çevrilir: ölçüt yanlış olsa bile hiçbir şey veri köküne, kurulum klasörüne yazılmaz.
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      const sonuc = islevKos(
+        'misafir-senaryo.ps1',
+        ['Misafir-Engeli-Hesapla', 'Misafir-Engeli', 'Komut-KurulumCalistir', 'Komut-BaglantiKur'],
+        [
+          '$k = [string]$veri',
+          "$Kok = $k + '\\kok'; $VeriKoku = $k + '\\veri'; $BaskaKok = $k + '\\baska'; $KurulumKoku = $k + '\\kurulum'; $OnbellekKoku = $k + '\\onbellek'",
+          '$Girdi = $null',
+          "$env:ILKADIM_SONUC = 'bekci'",
+          '$r = @()',
+          "foreach ($t in @('kur-etkilesimli', 'kaldir', 'kaldir-sessiz', 'guncelle')) { $s = Komut-KurulumCalistir $t; $r += ($t + ' ' + [string]$s['kod'] + ' ' + [string]$s['hata']) }",
+          "$s = Komut-BaglantiKur; $r += ('baglanti-kur ' + [string]$s['hata'])",
+          'ConvertTo-Json -Compress -InputObject @($r)',
+        ].join('\n'),
+        kok,
+      ) as string[];
+      expect(sonuc).toHaveLength(5);
+      for (const satir of sonuc) expect(satir).toMatch(/^[a-z-]+ +misafir-degil [a-z,]+$/);
+      expect(fs.readdirSync(kok)).toEqual([]);
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+  });
+
+  it('VB-5 klasor-ozet dosya özetini, toplam boyutu ve üst düzeyi verir; bağlantının içine inmez; %LOCALAPPDATA% misafirin klasörüdür', () => {
+    // Geçici kök uzun adla verilir: GitHub'ın koşucusunda os.tmpdir() kısa adla gelir (`RUNNER~1`); Izinli-Yol yolu
+    // GetFullPath ile uzun ada açar ve kısa adlı kökle eşleşmez → `yol-izinsiz` (Y8-7b bulgu 5).
+    const geciciUzun = fs.realpathSync.native(os.tmpdir());
+    const kok = fs.mkdtempSync(path.join(geciciUzun, 'ilkadimbekci'));
+    const hedef = fs.mkdtempSync(path.join(geciciUzun, 'ilkadimbekcihedef'));
+    const baglanti = path.join(kok, 'bag');
+    try {
+      fs.writeFileSync(path.join(kok, 'a.txt'), 'abc');
+      fs.mkdirSync(path.join(kok, 'alt'));
+      fs.writeFileSync(path.join(kok, 'alt', 'b.txt'), 'de');
+      fs.writeFileSync(path.join(hedef, 'c.txt'), 'disarida');
+      fs.symlinkSync(hedef, baglanti, 'junction');
+      const sonuc = islevKos(
+        'misafir-senaryo.ps1',
+        ['Dene', 'Ozellik', 'Izinli-Yol', 'Yol-Coz', 'Dosya-Sha256', 'Klasor-Dosyalari', 'Komut-KlasorOzet'],
+        [
+          '$hatalar = New-Object System.Collections.Generic.List[string]',
+          "$OzetKokleri = @([string]$veri); $YerelVeri = 'C:\\Users\\u\\AppData\\Local'",
+          '$Girdi = [pscustomobject]@{ yol = [string]$veri }',
+          '$o = Komut-KlasorOzet',
+          "$coz = @((Yol-Coz '%LOCALAPPDATA%\\ilkadim-updater' 'C:\\Y'), (Yol-Coz '%localappdata%\\x' 'C:\\Y\\'), (Yol-Coz 'C:\\ProgramData\\IlkAdim' 'C:\\Y'), (Yol-Coz '%LOCALAPPDATA%\\x' ''))",
+          'ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ o = $o; coz = $coz; hatalar = @($hatalar) })',
+        ].join('\n'),
+        kok,
+      );
+      const sha = (metin: string) => createHash('sha256').update(metin).digest('hex');
+      const ogeler = [`a.txt|3|${sha('abc')}`, `alt\\b.txt|2|${sha('de')}`];
+      expect(sonuc).toEqual({
+        o: {
+          var: true,
+          dosyaSayisi: 2,
+          adlar: ['a.txt', 'alt\\b.txt'],
+          toplamBayt: 5,
+          ozet: sha(ogeler.join('\n')),
+          ustDuzey: ['a.txt', 'alt', 'bag'],
+          ogeler,
+          hata: '',
+        },
+        coz: ['C:\\Y\\ilkadim-updater', 'C:\\Y\\x', 'C:\\ProgramData\\IlkAdim', '%LOCALAPPDATA%\\x'],
+        hatalar: [],
+      });
+    } finally {
+      // Önce bağlantı (hedefin içine dokunmadan), sonra iki geçici klasör.
+      fs.rmSync(baglanti, { force: true });
+      expect(fs.readdirSync(hedef)).toEqual(['c.txt']);
+      fs.rmSync(kok, { recursive: true, force: true });
+      fs.rmSync(hedef, { recursive: true, force: true });
+    }
+  });
+
+  it('VB-5 kurulum-izleri kurulum klasörünü, kısayolu, önbelleği ve lisans notunu yalnız okur', () => {
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      fs.mkdirSync(path.join(kok, 'kurulum'));
+      fs.writeFileSync(path.join(kok, 'kurulum', 'Uninstall IlkAdim.exe'), 'x');
+      fs.writeFileSync(path.join(kok, 'kurulum', 'UCUNCU-TARAF-LISANSLARI.txt'), Buffer.alloc(150000, 0x61));
+      fs.mkdirSync(path.join(kok, 'onbellek'));
+      fs.writeFileSync(path.join(kok, 'onbellek', 'installer.exe'), Buffer.alloc(10, 0x62));
+      const sonuc = islevKos(
+        'misafir-senaryo.ps1',
+        ['Klasor-Olc', 'Komut-KurulumIzleri'],
+        [
+          '$k = [string]$veri',
+          "$KurulumKoku = $k + '\\kurulum'; $OnbellekKoku = $k + '\\onbellek'; $BaslatKisayolu = $k + '\\IlkAdim.lnk'; $KaldiriciKaynagi = 'Uninstall IlkAdim.exe'",
+          '$i = Komut-KurulumIzleri',
+          "$KurulumKoku = $k + '\\yok'; $OnbellekKoku = $k + '\\yok2'",
+          '$j = Komut-KurulumIzleri',
+          'ConvertTo-Json -Compress -InputObject @($i, $j)',
+        ].join('\n'),
+        kok,
+      );
+      expect(sonuc).toMatchObject([
+        { kurulumKlasoru: true, kaldirici: true, baslatKisayolu: false, onbellek: true, onbellekBayt: 10, lisansNotuBayt: 150000 },
+        { kurulumKlasoru: false, kaldirici: false, baslatKisayolu: false, onbellek: false, onbellekBayt: 0, lisansNotuBayt: -1 },
+      ]);
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+  });
+
+  it('VB-7 misafir-surucu.ps1 adım türleri adım üreticisinin listesiyle aynıdır', () => {
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      "$s = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.SwitchStatementAst]) -and ($d.Condition.Extent.Text -eq '$script:Islem') }, $true))",
+      '$adlar = @(); foreach ($c in $s[0].Clauses) { $adlar += [string]$c.Item1.Value }',
+      'ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; switch = $s.Count; adlar = @($adlar) })',
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'misafir-surucu.ps1')], {
+      encoding: 'utf8',
+    }).trim();
+    const { hata, switch: sayi, adlar } = JSON.parse(cikti) as { hata: number; switch: number; adlar: string[] };
+    expect([hata, sayi]).toEqual([0, 1]);
+    expect([...adlar].sort()).toEqual([...ISLEMLER].sort());
+  });
+
+  it('VB-7 misafir-surucu.ps1 beklenen dizgileri boşlukları teke indirerek arar; yalnız kurucu adımları web belgesini beklemez', () => {
+    const metin = oku('misafir-surucu.ps1');
+    expect(metin).toMatch(/^\$PencereIslemleri = @\('ileti', 'metin-oku', 'kimlik-bas'\)$/m);
+    expect(metin).toContain("if ((-not $belgesiz) -and ($null -eq (Belge-Bekle $PencereSn))) { Bitir-Hata 'pencere-yok' }");
+    const sonuc = islevKos(
+      'misafir-surucu.ps1',
+      ['Metin-Normal', 'Parcalar-Eksik'],
+      'ConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { Parcalar-Eksik ([string]$_.metin) $_.parcalar })',
+      [
+        { metin: 'İLK ADIM — Okul\r\n  Yönetim Sistemi', parcalar: ['İLK ADIM — Okul Yönetim'] },
+        { metin: 'abc', parcalar: ['ab', 'x', ''] },
+        { metin: 'a  b\tc', parcalar: ['a b c'] },
+        { metin: 'ABC', parcalar: ['abc'] },
+        { metin: '', parcalar: ['a'] },
+        { metin: 'x', parcalar: null },
+      ],
+    );
+    expect(sonuc).toEqual([0, 1, 0, 1, 1, 0]);
+  });
+
+  it('VB-4 vm-kabul.ps1 program açıkken veri kökünün üst düzey girdileri aynı kalır (ad kümesi, sıra önemsiz)', () => {
+    // Y8-6 kartı K-15 (kullanıcı onayı 2026-12-18): açık program veri kökünde dosya devreder; yalnız üst düzey ad kümesi ölçülür.
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Alan', 'Ust-Duzey-Olcutu'],
+      [
+        '$s = @(@($veri) | ForEach-Object { Ust-Duzey-Olcutu $_[0] $_[1] })',
+        "ConvertTo-Json -Compress -InputObject ([ordered]@{ gecti = @($s | ForEach-Object { $_['gecti'] }); olculen = @($s[0]['olculen'], $s[1]['olculen'], $s[2]['olculen']) })",
+      ].join('\n'),
+      [
+        [{ ustDuzey: ['dosyalar', 'pg', 'yedekler'] }, { ustDuzey: ['yedekler', 'dosyalar', 'pg'] }],
+        [{ ustDuzey: ['dosyalar', 'pg', 'yedekler'] }, { ustDuzey: ['dosyalar', 'pg'] }],
+        [{ ustDuzey: ['dosyalar', 'pg'] }, { ustDuzey: ['dosyalar', 'pg', 'yeni'] }],
+        [{ ustDuzey: [] }, { ustDuzey: [] }],
+        [null, { ustDuzey: ['pg'] }],
+        [{ ustDuzey: ['pg'] }, null],
+      ],
+    );
+    expect(sonuc).toEqual({
+      gecti: [true, false, false, false, false, false],
+      olculen: ['once=3 sonra=3 eksilen= eklenen=', 'once=3 sonra=2 eksilen=yedekler eklenen=', 'once=2 sonra=3 eksilen= eklenen=yeni'],
+    });
+  });
+
+  it('VB-5 kaldir ve kaldir-sessiz kaldırıcıyı kopyalamadan önce önceki adımdan kalan kaldırıcı kopyasını (yalnız o adı) sonlandırır', () => {
+    const metin = oku('misafir-senaryo.ps1');
+    const govde = /\nfunction Komut-KurulumCalistir \{[\s\S]*?\n\}\n/.exec(metin)?.[0] ?? '';
+    const engel = govde.indexOf("if ($engel -ne '')");
+    const durdur = govde.indexOf('Stop-Process');
+    const kopya = govde.indexOf('[System.IO.File]::Copy(');
+    expect([engel > 0, durdur > engel, kopya > durdur]).toEqual([true, true, true]);
+    expect(govde).toContain('Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($KaldiriciKopyasi))');
+    expect(govde.split('\n').filter((s) => s.includes('Stop-Process'))).toHaveLength(1);
+  });
+
+  it('VB-7 misafir-surucu.ps1 dönüş değeri yakalanan işlevler günlüğe yazmaz (çıktı dönüş değerine karışmaz) ve sürücüyü bitirmez', () => {
+    // K-15 sanal makine koşusu (2026-12-18): Ileti-Yurut'un ILETI satırı dönüş değerine karıştı, sürücü basıştan sonra düştü.
+    // Bir işlev çağrısı tek başına deyim değilse (atama, koşul, argüman) dönüş değeri yakalanır; yakalanan işlevin deyim olarak
+    // çağırdığı işlevler de yakalanır. Bu işlevlerin gövdesinde Write-Output ya da Bitir-Hata olmaz.
+    const betik = [
+      '$h = $null; $e = $null',
+      '$ast = [System.Management.Automation.Language.Parser]::ParseFile($args[0], [ref]$h, [ref]$e)',
+      '$islevler = @{}',
+      'foreach ($f in @($ast.FindAll({ param($d) $d -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))) { $islevler[$f.Name] = $f }',
+      '$cagrilar = @($ast.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and $islevler.ContainsKey([string]$d.GetCommandName()) }.GetNewClosure(), $true))',
+      '$yakalanan = New-Object System.Collections.Generic.HashSet[string]',
+      '$icerden = @{}',
+      'foreach ($c in $cagrilar) {',
+      '  $boru = $c.Parent',
+      '  $deyim = ($boru -is [System.Management.Automation.Language.PipelineAst]) -and ($boru.PipelineElements.Count -eq 1) -and (($boru.Parent -is [System.Management.Automation.Language.NamedBlockAst]) -or ($boru.Parent -is [System.Management.Automation.Language.StatementBlockAst]))',
+      '  $ust = $c.Parent; while (($null -ne $ust) -and -not ($ust -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $ust = $ust.Parent }',
+      "  $sahip = ''; if ($null -ne $ust) { $sahip = $ust.Name }",
+      "  if ($deyim) { if ($sahip -ne '') { if (-not $icerden.ContainsKey($sahip)) { $icerden[$sahip] = @() }; $icerden[$sahip] += $c.GetCommandName() } }",
+      '  else { [void]$yakalanan.Add($c.GetCommandName()) }',
+      '}',
+      '$degisti = $true',
+      'while ($degisti) { $degisti = $false; foreach ($y in @($yakalanan)) { foreach ($g in @($icerden[$y])) { if (($null -ne $g) -and $yakalanan.Add($g)) { $degisti = $true } } } }',
+      '$kotu = @()',
+      'foreach ($y in @($yakalanan | Sort-Object)) {',
+      "  $n = @($islevler[$y].Body.FindAll({ param($d) ($d -is [System.Management.Automation.Language.CommandAst]) -and (@('Write-Output', 'Bitir-Hata') -contains [string]$d.GetCommandName()) }, $true)).Count",
+      '  if ($n -gt 0) { $kotu += $y }',
+      '}',
+      "ConvertTo-Json -Compress -InputObject ([ordered]@{ hata = $e.Count; ornek = @(@('Ileti-Yurut', 'Kapat', 'Ekran-Png') | Where-Object { $yakalanan.Contains($_) }); kotu = @($kotu) })",
+    ].join('\n');
+    const cikti = execFileSync('powershell.exe', ['-NoProfile', '-Command', `& { ${betik} }`, path.join(VM, 'misafir-surucu.ps1')], {
+      encoding: 'utf8',
+    }).trim();
+    expect(JSON.parse(cikti)).toEqual({ hata: 0, ornek: ['Ileti-Yurut', 'Kapat', 'Ekran-Png'], kotu: [] });
+  });
+
+  it('VB-7 misafir-surucu.ps1 ekran görüntüsünü yalnız Ekran-Png alır: metin doğrulandıktan sonra, düğmeye basılmadan önce', () => {
+    // Kanıt, ölçüt değil. K-15 koşusu (2026-12-20): tam ekranda ileti kutusu başka pencerenin arkasında kaldı; yalnız ilgili
+    // pencerenin kendi çizimi okunur (PrintWindow). Odak ve pencere sırası değiştirilmez.
+    const metin = oku('misafir-surucu.ps1');
+    const govde = (ad: string): string => new RegExp(`\\nfunction ${ad}\\([\\s\\S]*?\\n\\}\\n`).exec(metin)?.[0] ?? '';
+    const ekran = govde('Ekran-Png');
+    expect(metin).not.toMatch(/CopyFromScreen|SetForegroundWindow|BringWindowToTop|ShowWindow/);
+    const satirlar = metin.split('\n').filter((s) => s.includes('PrintWindow') && !s.trim().startsWith('#'));
+    const tanim = '    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint bayrak);';
+    expect(satirlar.filter((s) => !ekran.includes(s))).toEqual([tanim]);
+    expect(satirlar.filter((s) => s.includes('::PrintWindow('))).toHaveLength(1);
+    expect(ekran).toMatch(/::PrintWindow\(\$Pencere, \$hdc, 2\)/);
+    expect(ekran).toContain('::GetWindowRect($Pencere, ');
+    expect(ekran).toContain("if (-not $cizildi) { return ('EKRAN ad=' + $Ad + ' hata=PrintWindow') }");
+    expect(metin).toMatch(/^\s+\[string\]\$EkranKlasoru = '',$/m);
+    expect(metin).toContain("if ($ekran -cnotmatch '^[a-z0-9-]{1,40}$') { Bitir-Hata 'ekran-adi' }");
+    const ileti = govde('Ileti-Yurut');
+    const sira = ['Parcalar-Eksik', 'Ekran-Png', 'Kimlikle-Bas'].map((s) => ileti.indexOf(s));
+    expect(sira.every((n, i) => n > 0 && (i === 0 || n > sira[i - 1]))).toBe(true);
+    const dalBasi = metin.indexOf("'metin-oku' {");
+    const dal = metin.slice(dalBasi, metin.indexOf('\n            }', dalBasi));
+    expect(dal.indexOf('Ekran-Png')).toBeGreaterThan(dal.indexOf('Parcalar-Eksik'));
+    // Ekran klasörü verilmezse (geliştirme bilgisayarındaki provalar) görüntü alınmaz.
+    expect(metin.match(/\(\$EkranKlasoru -ne ''\)/g)).toHaveLength(2);
+  });
+
+  it('VB-3 vm-kabul.ps1 kurucu ve kaldırıcı sürücü koşularının ekran görüntülerini indirir; indirilemezse senaryo düşmez', () => {
+    const metin = oku('vm-kabul.ps1');
+    const kos = /\nfunction Surucu-Kos\([\s\S]*?\n\}\n/.exec(metin)?.[0] ?? '';
+    expect(kos).toContain("if ($SurecAdi -ne 'IlkAdim') { $komut = $komut + ' -EkranKlasoru ' + $MisafirEkran + '\\' + $Ad }");
+    expect(kos.indexOf('Ekran-Indir $Ad')).toBeGreaterThan(kos.indexOf('Olay-Bekle'));
+    const indir = /\nfunction Ekran-Indir\([\s\S]*?\n\}\n/.exec(metin)?.[0] ?? '';
+    expect(indir).toMatch(/try \{[\s\S]*Dosya-Indir[\s\S]*\} catch \{[\s\S]*Yaz-Satir/);
+    expect(indir).toContain("('ekran-' + $Ad + '-' + $dosya)");
+    expect(metin).toMatch(/^\$MisafirEkran = \$MisafirDurum \+ '\\ekran'$/m);
+    // Dosya-Indir büyük dosyanın yalnız son 4 MiB'ını alır: o boydan büyük PNG bozuk ineceği için indirilmez, günlüğe yazılır.
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Ekran-Indir'],
+      [
+        "$MisafirEkran = 'C:\\d\\ekran'; $inen = New-Object System.Collections.ArrayList; $gunlukte = New-Object System.Collections.ArrayList",
+        'function Klasor-Ozeti($Yol) { return @{ adlar = @($veri | ForEach-Object { ([string]$_).Split([char]124)[0] }); ogeler = @($veri) } }',
+        'function Dosya-Indir($Yol, $Ad) { [void]$inen.Add($Ad) }',
+        'function Yaz-Satir($Metin) { [void]$gunlukte.Add($Metin) }',
+        "Ekran-Indir 'kaldir'",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{ inen = @($inen); gunluk = @($gunlukte) })',
+      ].join('\n'),
+      ['kucuk.png|100|aa', 'sinir.png|4194304|bb', 'buyuk.png|4194305|cc', 'not.txt|5|dd'],
+    );
+    expect(sonuc).toEqual({
+      inen: ['ekran-kaldir-kucuk.png', 'ekran-kaldir-sinir.png'],
+      gunluk: ['ekran indirilmedi (4 MiB ustu): kaldir buyuk.png 4194305'],
+    });
+  });
+
+  it('VB-3 vm-kabul.ps1 Kur ve Surucu-Kos her çağrıda kendi sonuç dosyasını bekler: önceki çağrının dosyası beklemeyi bitiremez', () => {
+    // K-15 koşusu (2026-12-20): ikinci Kur ilk kurulumdan kalan kurulum-kod.txt ile hemen bitti, program kurulmadan açıldı.
+    // Sahte misafirde ilk çağrının dosyası diskte kalır; beklenen dosya komut başlatılırken diskte olmamalıdır.
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Uac-Kosulu', 'Sonuc-Dosyasi', 'Kur', 'Surucu-Kos', 'Surucu-Iletileri'],
+      [
+        "$script:SonucSayaci = 0; $script:SurucuCiktilari = @{}; $MisafirDurum = 'C:\\d'; $MisafirEkran = 'C:\\d\\ekran'; $MisafirBesleme = 'C:\\b'; $MisafirAdim = 'C:\\a'; $KurucuAdi = 'k.exe'",
+        '$diskte = @{}; $eskiydi = New-Object System.Collections.ArrayList; $komutta = New-Object System.Collections.ArrayList; $sonKomut = @{ metin = [string]::Empty }; $okunan = @{ yol = [string]::Empty }',
+        'function Start-Sleep { }',
+        'function Dosya-Indir { }',
+        'function Ekran-Indir { }',
+        "function Dosya-Metni { return 'KOD=0' }",
+        'function Gorev-Kos($Ad, $Satirlar, $Kullanici) { $sonKomut.metin = ($Satirlar -join [char]10) }',
+        "function Misafir($Komut, $Parametre) { $okunan.yol = $Parametre.yol; return [pscustomobject]@{ satirlar = @('SURUCU_OK adim=1') } }",
+        "function Olay-Bekle($Kosullar, $Sn) { $yol = [string]$Kosullar[0].yol; [void]$eskiydi.Add($diskte.ContainsKey($yol)); [void]$komutta.Add($sonKomut.metin.Contains('> ' + $yol + ' ')); $diskte[$yol] = 1; return [pscustomobject]@{ tetiklenen = 'bitti'; gecenMs = 1000 } }",
+        "[void](Kur ''); [void](Kur '')",
+        "[void](Surucu-Kos 'kapat' 'kapat.json' 120); [void](Surucu-Kos 'kapat' 'kapat.json' 120)",
+        '$son = $okunan.yol',
+        "[void](Surucu-Iletileri 'kapat')",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{ eskiydi = @($eskiydi); komutta = @($komutta); iletiAyniDosyadan = ($okunan.yol -eq $son) })',
+      ].join('\n'),
+    );
+    expect(sonuc).toEqual({ eskiydi: [false, false, false, false], komutta: [true, true, true, true], iletiAyniDosyadan: true });
+    // Sabit adlı sonuç dosyası beklenmez; tek istisna süreç örnekleyicisi (misafir-senaryo.ps1 sabit yola yazar; yalnız K-5, bir kez).
+    const metin = oku('vm-kabul.ps1');
+    expect(metin).not.toMatch(/\$MisafirDurum \+ '\\(kurulum-kod|yasak-kod|surucu-)/);
+    expect(metin.match(/^ +Izleyici-Baslat$/gm)).toHaveLength(1);
+  });
+
+  it('VB-7 misafir-surucu.ps1 PostMessage yalnız iki onaylı istisnada geçer: saat adımı (WM_CHAR) ve kurucu düğmesi (WM_COMMAND)', () => {
+    // Kullanıcı onayları 2026-12-16 ve 2026-12-18: tam üç satır (sınıftaki tanım, Saat-Yaz, Kimlikle-Bas); e2e testSonu ile aynı sınır.
+    const govde = (metin: string, ad: string): string => new RegExp(`\\nfunction ${ad}\\([\\s\\S]*?\\n\\}\\n`).exec(metin)?.[0] ?? '';
+    const denetle = (metin: string): { toplam: number; yerinde: number; komut: number } => {
+      const satirlar = metin.split('\n').filter((s) => s.includes('PostMessage'));
+      const sinif = /public static class IlkAdimSaatAlani \{[\s\S]*?\n\}\n/.exec(metin)?.[0] ?? '';
+      const yerler = [sinif, govde(metin, 'Saat-Yaz'), govde(metin, 'Kimlikle-Bas')];
+      const komut = govde(metin, 'Kimlikle-Bas').split('\n').filter((s) => /::PostMessage\(\$ust, \$WmCommand, /.test(s)).length;
+      return { toplam: satirlar.length, yerinde: satirlar.filter((s) => yerler.some((y) => y.includes(s))).length, komut };
+    };
+    const metin = oku('misafir-surucu.ps1');
+    expect(denetle(metin)).toEqual({ toplam: 3, yerinde: 3, komut: 1 });
+    expect(metin).toMatch(/^\$WmCommand = 0x0111$/m);
+    // Kırmızı örnek: başka bir işleve eklenen dördüncü PostMessage satırı sınırı bozar.
+    const bozuk = metin.replace('\nfunction Ogenin-Metni($Oge) {\n', '\nfunction Ogenin-Metni($Oge) {\n    [void][IlkAdimSaatAlani]::PostMessage([IntPtr]::Zero, 0x0100, [IntPtr]13, [IntPtr]0)\n');
+    expect(bozuk).not.toBe(metin);
+    expect(denetle(bozuk)).toEqual({ toplam: 4, yerinde: 3, komut: 1 });
+  });
+
+  it('VB-7 misafir-surucu.ps1 klasik pencerenin düğmesini sınıfıyla tanır, metni desen yoksa ya da boşsa pencere iletisiyle okur', () => {
+    // Lider ölçümü: ileti kutusunun düğmesi UI Automation'da ControlType.Pane gelir ve desen sunmaz; pencere sınıfı Button'dır.
+    const sonuc = islevKos(
+      'misafir-surucu.ps1',
+      ['Dugme-Mi', 'Metin-Sec'],
+      [
+        '$dugme = @(@($veri.dugme) | ForEach-Object { Dugme-Mi ([string]$_[0]) ([bool]$_[1]) })',
+        '$metin = @(@($veri.metin) | ForEach-Object { Metin-Sec $_ })',
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{ dugme = $dugme; metin = $metin })',
+      ].join('\n'),
+      {
+        dugme: [['Button', true], ['Button', false], ['Static', true], ['', true], ['button', true]],
+        metin: [['desen', 'pencere', 'ad'], ['', 'pencere', 'ad'], [null, '  ', 'ad'], [null, null, null]],
+      },
+    );
+    expect(sonuc).toEqual({ dugme: [true, false, false, false, false], metin: ['desen', 'pencere', 'ad', ''] });
+    const metin = oku('misafir-surucu.ps1');
+    const govde = (ad: string): string => new RegExp(`^function ${ad}\\b[\\s\\S]*?^\\}`, 'm').exec(metin)?.[0] ?? '';
+    for (const ad of ['Kimlikli-Oge', 'Ileti-Yurut']) {
+      expect(govde(ad)).toContain('Dugme-Mi');
+      expect(govde(ad)).not.toContain('ControlType');
+    }
+    expect(govde('Ileti-Bekle')).toContain('PencereMetni');
+    expect(govde('Ogenin-Metni')).toContain('PencereMetni');
+    // Yalnız okuma: WM_GETTEXTLENGTH (0x000E) ve WM_GETTEXT (0x000D), en çok 1 MB karakter.
+    expect(metin).toMatch(/public static string PencereMetni\(IntPtr h\)/);
+    expect(metin).toContain('0x000E');
+    expect(metin).toContain('0x000D');
+    expect(metin).toContain('1048576');
+  });
+});

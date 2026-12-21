@@ -1,0 +1,64 @@
+# electron-builder 26.18.1 yapılandırması (D5a-B; D5b-0 ile besleme adresi ve çalıştırma davranışı güncellendi):
+# İMZASIZ NSIS kurulum paketi, MAKİNE BAŞINA kurulum. Kök şema bilinmeyen anahtarı reddeder; her anahtar
+# app-builder-lib/scheme.json'a karşı doğrulanmıştır. Makine başına yapılandırma bu dosyadadır (package.json'da build
+# anahtarı yoktur); kullanıcı başına ikinci kurucu electron-builder.kullanici.yml dosyasından derlenir (K-YW-35).
+# Derleme: node arac/paket-hazirla.mjs derle (npx kullanılmaz).
+#
+# Yollar ASCII'dir (K-YW-20): kurulum C:\Program Files\IlkAdim (makine geneli), veri C:\ProgramData\IlkAdim.
+# Kod imzası YOK (CSC_IDENTITY_AUTO_DISCOVERY=false ile derlenir); win.verifyUpdateCodeSignature kapalıdır.
+appId: tr.ilkadim.deneme
+productName: IlkAdim
+copyright: Ilk Adim Deneme (atilabilir deneme, kod imzasi yok)
+directories:
+  output: dist-kurulum
+  buildResources: build
+# Yalnız uygulama kodu asar'a girer. Test araçları, .bin, veri ve olcum dışarıda kalır. Kullanılmayan bağımlılıklar
+# (pglite, pdf-lib, fontkit: yalnız deneme araçları kullanır) paket dışı bırakılır; electron-updater KALIR.
+files:
+  - electron/uygulama.mjs
+  - electron/uygulama/**
+  - uygulama/**
+  - package.json
+  - "!node_modules/@electric-sql/**"
+  - "!node_modules/pdf-lib/**"
+  - "!node_modules/@pdf-lib/**"
+asar: true
+# Yerel (native) modül yok: yeniden derleme gereksiz ve package-lock.json değişmemeli.
+npmRebuild: false
+# node_modules/electron/dist (45.2.3) kurulu: Electron dağıtımı indirilmez.
+electronDist: node_modules/electron/dist
+# PostgreSQL, PostgREST, SQL ve web build'i asar DIŞINDA kalır: resources\kaynak altında gerçek dosyalardır.
+extraResources:
+  - from: dist-kaynak
+    to: kaynak
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: IlkAdim-Kurulum-${version}.exe
+  requestedExecutionLevel: asInvoker
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: false
+nsis:
+  perMachine: true
+  oneClick: true
+  allowElevation: true
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - tr_TR
+  language: "1055"
+  shortcutName: IlkAdim
+  uninstallDisplayName: IlkAdim (deneme)
+  createDesktopShortcut: true
+# Güncelleme adresi (kurucuya gömülü, resources\app-update.yml): YALNIZ 127.0.0.1, port 54490. D5b'de güncelleme
+# dosyalarını MİSAFİR İÇİNDE arac/vm/misafir-guncelleme-sunucusu.ps1 bu adresten sunar; ana makinede aynı adresi
+# arac/vm/guncelleme-sunucusu.mjs sunar. İkisi de yalnız tek aralık (Range) destekler (çoklu aralık isteği kapalı).
+# Elle kurulum bitince uygulama kendiliğinden açılmaz (runAfterFinish kapalı; ilk çalıştırma ölçüm kipinde ayrıca başlatılır); güncelleme
+# kurucusunu electron-updater --updated --force-run ile çalıştırdığından güncelleme bitince uygulama kendiliğinden açılır (D5b ölçümü).
+publish:
+  - provider: generic
+    url: http://127.0.0.1:54490
+    useMultipleRangeRequest: false
+forceCodeSigning: false

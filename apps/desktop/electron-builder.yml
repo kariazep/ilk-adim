@@ -1,0 +1,85 @@
+# Paketleme ayarı (Y6-3 kartı G13; Y6-8 kartı G1 – G4). Tek ayar dosyasıdır: hedef nsis; yalnız klasör çıktısı
+# gerektiğinde (sigorta okuması) komut satırına --dir verilir (npm run paket -- --dir). Paketli program ve kurucu bu
+# makinede ÇALIŞTIRILMAZ; yalnız sanal makine turunda çalışır. Sigorta değerlerini tests/sigorta-bekcisi.test.ts,
+# ek kaynakları ve kurucu ayarlarını tests/paket-yerlesim-bekcisi.test.ts ölçer.
+# runAsNode: false Y6-4 için bağlayıcıdır: sunucu programlarının kabuğu ELECTRON_RUN_AS_NODE ile başlatılamaz.
+appId: tr.ilkadim.masaustu
+productName: IlkAdim
+# G2: kullanıcı başına tek tık kurulumda electron-builder kurulum klasörünün adını paket adından alır; paket adı
+# `@anaokulu/desktop` olduğundan pakete giren package.json'da ad IlkAdim yapılır (yalnız paketli üründe geçerlidir).
+extraMetadata:
+  name: IlkAdim
+directories:
+  output: .bin/paket
+# Electron ikilisi indir aracının önbelleğinden açılır (ağdan Electron indirilmez). electronDist kullanılmaz: açılmış
+# klasörden kopyalamada electron-builder default_app.asar'ı silmez, önbellekteki zipten açmada siler.
+electronDownload:
+  cache: .bin/electron-onbellek
+files:
+  - dist/**
+  - package.json
+# Paket kaynağı npm run paket-hazirla ile .bin/kaynak altında üretilir; adlar yollariCoz'un paketli yerleşimidir.
+extraResources:
+  - from: .bin/kaynak/goc
+    to: goc
+  - from: .bin/kaynak/nobetci
+    to: nobetci
+  - from: .bin/kaynak/postgresql
+    to: postgresql
+  - from: .bin/kaynak/postgrest
+    to: postgrest
+  - from: .bin/kaynak/taklit
+    to: taklit
+  - from: .bin/kaynak/web
+    to: web
+# Üçüncü taraf lisans notu (Y8-6 kartı L6): npm run paket-hazirla üretir; kurulum klasörünün köküne konur.
+extraFiles:
+  - from: .bin/lisans/UCUNCU-TARAF-LISANSLARI.txt
+    to: UCUNCU-TARAF-LISANSLARI.txt
+  # Programın kendi lisansı (Y8-8b kartı A3): depo kökündeki LICENSE kurulum klasörünün köküne aynı adla konur;
+  # kullanım koşullarının 1. maddesi bu dosyayı gösterir. Kaynak yol apps/desktop'a göredir.
+  - from: ../../LICENSE
+    to: LICENSE
+asar: true
+npmRebuild: false
+win:
+  target: nsis
+  artifactName: IlkAdim-Kurulum-${version}.exe
+  signAndEditExecutable: false
+# G1: asgari kurucu. Kullanıcı başına (yönetici izni istemez), tek tık, Türkçe; kurulum bitince program açılmaz,
+# kaldırırken veri silinmez, masaüstü kısayolu yok, Başlat menüsü kısayolu var. Simge ve imza Y9'un işidir (K-Y8-18).
+# Yönetici izni istenmediği için electron-builder'in yükseltme yardımcısı (resources\elevate.exe) pakete konmaz
+# (packElevateHelper: false).
+# Y8-6 kartı L2, L3: elle kurulumda önce kullanım koşulları (kurucu/lisans.txt; UTF-8 BOM'lu) gösterilir, sessiz
+# kurulumda ve güncellemede gösterilmez. Kaldırma kancaları (program açıkken ret, veri sorusu, önbellek temizliği, son
+# ileti) kurucu/installer.nsh dosyasındadır; kuralları tests/kurucu-betik-bekcisi.test.ts ölçer.
+nsis:
+  perMachine: false
+  oneClick: true
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: false
+  packElevateHelper: false
+  createStartMenuShortcut: true
+  shortcutName: IlkAdim
+  installerLanguages:
+    - tr_TR
+  language: "1055"
+  license: kurucu/lisans.txt
+  include: kurucu/installer.nsh
+# Güncelleme adresi (Y8-5 kartı, K-Y8-23 (a)): electron-builder bu bloktan paketli programa resources\app-update.yml
+# yazar; güncelleyici yeni sürümü buradan arar. Sahip ve depo src/cekirdek/guncelleme/depo.ts ile aynıdır
+# (tests/paket-yerlesim-bekcisi.test.ts). Paketleme yüklemez: paket betiği --publish never taşır; kurucuyu ve
+# latest.yml'i depoya Y8-8'in yayım hattı yükler.
+publish:
+  provider: github
+  owner: kariazep
+  repo: ilk-adim-kurulum
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false

@@ -1,0 +1,200 @@
+{
+    "tarih":  "2026-11-10T10:14:27.540Z",
+    "makine":  {
+                   "os":  "Windows 11 Pro for Workstations",
+                   "surum":  "10.0.26300",
+                   "cpu":  "AMD Ryzen 7 9800X3D 8-Core Processor",
+                   "ramGb":  30.9,
+                   "mantikselIslemci":  16,
+                   "ansiKodSayfasi":  "1254"
+               },
+    "onkosul":  {
+                    "diskYenilendi":  true,
+                    "eskiDiskBayt":  24029167616,
+                    "grupSid":  "S-1-5-32-578",
+                    "grupEtkin":  true,
+                    "yukseltilmis":  false,
+                    "hgsKoruyucu":  {
+                                        "ad":  "UntrustedGuardian",
+                                        "var":  true,
+                                        "neden":  ""
+                                    },
+                    "yerelSertifikaDeposu":  true,
+                    "anahtarVar":  true,
+                    "bosAlanGB":  1817,
+                    "vmVar":  true,
+                    "klasorVar":  true,
+                    "yeniden":  true,
+                    "autounattendIsoBayt":  61440,
+                    "tpmZatenAcik":  true,
+                    "secureBootZatenUygun":  true,
+                    "autounattendDvdYontemi":  "depo-yolu",
+                    "devam":  true,
+                    "devamTarihi":  "2026-11-10T11:57:27.423Z"
+                },
+    "vm":  {
+               "ad":  "IlkAdimDeneme",
+               "nesil":  2,
+               "bellekMB":  8192,
+               "statikBellek":  true,
+               "islemci":  4,
+               "diskGB":  64,
+               "tpm":  true,
+               "secureBoot":  true,
+               "secureBootSablonu":  "MicrosoftWindows",
+               "anahtar":  "Default Switch",
+               "yol":  "E:\\SanalMakineler\\IlkAdimDeneme\\IlkAdimDeneme",
+               "kontrolNoktasiTuru":  "Standard"
+           },
+    "iso":  {
+                "dosya":  "E:\\SanalMakineler\\iso\\Windows11_Client_x64_tr-tr_26300_9457.iso",
+                "bayt":  8691404800,
+                "goruntuIndeksi":  4,
+                "goruntuAdi":  "Windows 11 Pro"
+            },
+    "kurulum":  {
+                    "yontem":  "otomatik",
+                    "tusBasmaSayisi":  92,
+                    "ilkIpMs":  250775,
+                    "heartbeatMs":  250775,
+                    "oobeBittiMs":  463978,
+                    "psDirectMs":  315123,
+                    "toplamMs":  463978,
+                    "ekranKaresi":  10
+                },
+    "hesapGecisi":  {
+                        "geciciHesap":  "ilkadim-kurulum",
+                        "olustu":  true,
+                        "sureMs":  2969,
+                        "hata":  ""
+                    },
+    "yenidenBaslatma":  {
+                            "kapanisDuzgun":  true,
+                            "kapanisMs":  26410,
+                            "acilisMs":  null,
+                            "etkilesimliKullanici":  "ILKADIM-DENEME\\Çağlar Şimşek",
+                            "psDirectIlkMs":  null,
+                            "oturumKaydiMs":  null,
+                            "devamGozlemUptimeMs":  5617528
+                        },
+    "geciciHesap":  {
+                        "ad":  "ilkadim-kurulum",
+                        "silindi":  true,
+                        "profilSilindi":  true,
+                        "hata":  ""
+                    },
+    "misafir":  {
+                    "urun":  "Microsoft Windows 11 Pro",
+                    "urunKayit":  "Windows 10 Pro",
+                    "surum":  "Professional",
+                    "yapi":  "26300",
+                    "yapiRevizyon":  9457,
+                    "gorunenSurum":  "26H2",
+                    "dil":  "tr-TR",
+                    "uiDili":  "tr-TR",
+                    "saatDilimi":  "Turkey Standard Time",
+                    "bilgisayarAdi":  "ILKADIM-DENEME",
+                    "kullanici":  "Çağlar Şimşek",
+                    "etkilesimliKullanici":  "ILKADIM-DENEME\\Çağlar Şimşek",
+                    "profilYolu":  "C:\\Users\\Çağlar Şimşek",
+                    "profilKlasorleri":  [
+                                             "Public",
+                                             "Çağlar Şimşek"
+                                         ],
+                    "yonetici":  true,
+                    "yerelHesaplar":  [
+                                          {
+                                              "ad":  "Administrator",
+                                              "etkin":  false
+                                          },
+                                          {
+                                              "ad":  "Guest",
+                                              "etkin":  false
+                                          },
+                                          {
+                                              "ad":  "VarsayılanHesap",
+                                              "etkin":  false
+                                          },
+                                          {
+                                              "ad":  "WDAGUtilityAccount",
+                                              "etkin":  false
+                                          },
+                                          {
+                                              "ad":  "Çağlar Şimşek",
+                                              "etkin":  true
+                                          }
+                                      ],
+                    "autoLogon":  {
+                                      "etkin":  true,
+                                      "kullanici":  "Çağlar Şimşek"
+                                  },
+                    "vcRuntime":  {
+                                      "kurulu":  false,
+                                      "surum":  null
+                                  },
+                    "sac":  {
+                                "deger":  2,
+                                "durum":  "degerlendirme"
+                            },
+                    "defender":  {
+                                     "gercekZamanli":  true,
+                                     "antivirus":  true,
+                                     "imzaSurumu":  "1.437.1.0"
+                                 },
+                    "smartScreen":  null,
+                    "windowsUpdateOtomatik":  false,
+                    "ilkeler":  {
+                                    "noAutoUpdate":  1,
+                                    "disablePrivacyExperience":  1,
+                                    "localAccountTokenFilterPolicy":  1
+                                },
+                    "ramMB":  8191,
+                    "cpu":  4,
+                    "diskGB":  {
+                                   "toplam":  63,
+                                   "bos":  40.8
+                               },
+                    "ipv4":  "172.17.1.52",
+                    "hatalar":  [
+
+                                ]
+                },
+    "psDirect":  {
+                     "ok":  true,
+                     "denemeSayisi":  7,
+                     "sureMs":  4144,
+                     "kimlikBicimi":  ".\\Çağlar Şimşek"
+                 },
+    "kontrolNoktasi":  {
+                           "ad":  "temiz",
+                           "vmDurumu":  "Off",
+                           "olusturmaMs":  472
+                       },
+    "kapanis":  {
+                    "duzgun":  true,
+                    "sureMs":  7147
+                },
+    "bayraklar":  {
+                      "kurulum":  true,
+                      "psdirect":  true,
+                      "temiz":  true
+                  },
+    "asamalar":  {
+                     "onkosulMs":  853,
+                     "hazirlikMs":  1736,
+                     "olusturMs":  23071,
+                     "kurulumMs":  463979,
+                     "hesapGecisiMs":  47986,
+                     "devamOnkosulMs":  765,
+                     "yenidenBaslatmaMs":  26410,
+                     "temizlikMs":  3677,
+                     "tabanMs":  3387,
+                     "kapanisMs":  7147,
+                     "kontrolNoktasiMs":  515,
+                     "devamMs":  49654
+                 },
+    "notlar":  [
+                   "Devam (K-YW-32): kesilen kosu kaldigi yerden surduruldu (yeniden baslatma yoklamasindan itibaren); acilisMs, psDirectIlkMs ve oturumKaydiMs olculmedi, devamGozlemUptimeMs sanal makine Uptime degeridir."
+               ],
+    "sureMs":  615034
+}

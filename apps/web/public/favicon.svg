@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- G13 — İLK ADIM PORTAL favicon (kullanıcı tasarımının gece/daire sürümü:
+       koyu yeşil daire + açık gövde; küçük boyutta ve koyu sekmede de okunur).
+       Renk kaynağı: apps/web/src/styles/app.css @theme logo-* token'ları —
+       token değişirse burası birlikte güncellenir. -->
+  <circle cx="256" cy="256" r="256" fill="#0E3D2B"/>
+  <g transform="translate(256 256) scale(0.78) translate(-247 -250)">
+    <circle cx="248" cy="134" r="43" fill="#D8992E"/>
+    <rect x="236" y="198" width="34" height="200" rx="17" fill="#C8D3C5"/>
+    <path d="M266 248 C266 208 292 180 358 176 C362 214 332 250 266 248 Z" fill="#77C495"/>
+    <path d="M246 284 C246 240 214 214 148 218 C144 260 178 290 246 284 Z" fill="#1EA24E"/>
+    <path d="M162 396 Q257 356 352 396" stroke="#C8D3C5" stroke-width="26" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+node_modules/
+.bin/
+veri/
+dist-kurulum/
+dist-kurulum-kullanici/
+dist-kaynak/
+*.log

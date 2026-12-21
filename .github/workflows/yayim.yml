@@ -1,0 +1,100 @@
+name: yayim
+# Yayım hattı (Y8-8, K-YW-52, K-Y8-15): kurucu GitHub'ın Windows koşucusunda derlenir ve dağıtım deposunda TASLAK sürüm
+# olarak bekler; yayımlama düğmesine yalnız kullanıcı basar. İki durumda koşar: `main` dalına push (asıl sürüm) ve
+# `deneme-<sürüm>` ya da `deneme-<sürüm>-<sayı>` etiketi (deneme sürümü). Kural ve denetim `apps/desktop/arac/yayim.ts`
+# aracındadır; bu dosyanın kuralları `apps/desktop/tests/yayim-bekcisi.test.ts` ile kilitlidir (Y8-8 kartı A1).
+#
+# Hat testleri yeniden koşmaz (L-5): aynı commit `dev`e push'ta `ci`dan geçmiştir. Önbellek yoktur (L-4): her şey her
+# koşuda indirilir ve özetle doğrulanır. Paketleyici yüklemez, taslağı araç açar (L-7). Adımlar ve işler koşul taşımaz:
+# biri düşerse sonrakiler koşmaz. Eylemler tam commit özetiyle yazılır (L-6).
+#
+# İki iş (L-3'ün düzeltilmiş hâli; kartın koşu kaydı, "Ek paket — yükleme ayrı işte"): `derleme` kurucuyu üretir ve yalnız
+# üç varlığı (`kurucu` adlı çıktı) bırakır; `taslak` başka bir koşucuda o üç dosyayı alır ve taslağı açar. Dağıtım jetonu
+# yalnız iki adımın ortamındadır: `derleme`de `Ön denetim` (taze çıkarılmış depoda, bağımlılık kuran adımlardan ÖNCE) ve
+# `taslak`ta `Taslak sürüm`. Bağımlılık kuran, derleyen ve paketleyen kod jetonu gören adımla aynı diski paylaşmaz:
+# `taslak` işinde paket yöneticisi hiç koşmaz, jetonlu adımdan önce yalnız özetle sabitlenmiş üç eylem koşar.
+on:
+  push:
+    branches: [main]
+    tags: ['deneme-*']
+permissions:
+  contents: read
+concurrency:
+  group: yayim
+  cancel-in-progress: false
+jobs:
+  derleme:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    # pwsh bir satırdaki programın çıkış kodunu yalnız betiğin sonunda denetler; birden çok program çağıran satırlar
+    # `&&` ile bağlanır ki ilk düşen program adımı kırmızı yapsın.
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - name: Kaynak
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Paketlemeden önce durur: jeton, etiket ile sürüm, sürüm notu, dağıtım deposuna erişim, aynı sürümün yokluğu.
+      - name: Ön denetim
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.DAGITIM_JETONU }}
+        run: node arac/yayim.ts on-denetim
+      - name: Arayüz derlemesi
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Masaüstü bağımlılıkları
+        working-directory: apps/desktop
+        run: npm ci
+      - name: İkililer
+        working-directory: apps/desktop
+        run: npm run indir && npm run nobetci-derle
+      - name: Paketleme
+        working-directory: apps/desktop
+        run: npm run derle && npm run paket-hazirla && npm run paket
+      # Yalnız üç varlık yüklenir; açılmış program klasörü ve paketleyicinin ara dosyaları yüklenmez. Üç yolun ortak üst
+      # klasörü çıktının kökü olur: dosyalar çıktının içine klasörsüz girer. Çıktı bir gün saklanır, sıkıştırılmaz.
+      - name: Paket çıktısı
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kurucu
+          path: |
+            apps/desktop/.bin/paket/IlkAdim-Kurulum-*.exe
+            apps/desktop/.bin/paket/IlkAdim-Kurulum-*.exe.blockmap
+            apps/desktop/.bin/paket/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  taslak:
+    # Derlemenin diskini görmez; yalnız üç dosyayı alır. Jetonu gören adımdan önce yalnız üç eylem koşar.
+    needs: derleme
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - name: Kaynak
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Tek çıktı adıyla indirildiği için dosyalar doğrudan hedef klasöre iner; araç onları orada arar.
+      - name: Paket çıktısını al
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kurucu
+          path: apps/desktop/.bin/paket
+      # Üç varlık ve `latest.yml` denetlenir, kurucunun özeti günlüğe yazılır, taslak açılır ve doğrulanır.
+      - name: Taslak sürüm
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.DAGITIM_JETONU }}
+        run: node arac/yayim.ts taslak

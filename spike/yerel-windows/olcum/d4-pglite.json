@@ -1,0 +1,249 @@
+{
+  "tarih": "2026-11-09T14:07:28.071Z",
+  "makine": {
+    "os": "Windows 11 Pro for Workstations",
+    "surum": "10.0.26300",
+    "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "ramGb": 30.9,
+    "ansiKodSayfasi": "1254"
+  },
+  "surum": {
+    "pglite": "0.5.15",
+    "postgres": "PostgreSQL 18.6 (PGlite 0.5.15) on wasm3",
+    "node": "v24.18.0"
+  },
+  "paket": {
+    "bayt": 26328548,
+    "dosya": 330
+  },
+  "baslatma": {
+    "sogukMs": 1111,
+    "sicakMs": 137,
+    "bellekRssMB": 352.6
+  },
+  "taklit": {
+    "dosyalar": [
+      {
+        "ad": "00-roller.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "01-semalar.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "02-pg_cron",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "03-auth-storage.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "03b-realtime.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "04-sahiplik.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "05-acl.sql",
+        "ok": true,
+        "hata": null
+      },
+      {
+        "ad": "pgtap",
+        "ok": true,
+        "hata": null
+      }
+    ],
+    "pgCron": "paket",
+    "pgtapYukleme": "paket",
+    "oturumAyarlari": [
+      "search_path",
+      "app.settings.jwt_secret",
+      "app.settings.jwt_exp",
+      "default_text_search_config"
+    ],
+    "paketDosyalari": {
+      "pg_cron": [
+        "share/postgresql/extension/pg_cron.control",
+        "share/postgresql/extension/pg_cron--1.6.4.sql"
+      ],
+      "pgtap": [
+        "share/postgresql/extension/pgtap.control",
+        "share/postgresql/extension/pgtap--1.3.3.control",
+        "share/postgresql/extension/pgtap--1.3.3.sql"
+      ]
+    }
+  },
+  "migration": {
+    "toplam": 267,
+    "uygulanan": 267,
+    "basarisiz": [],
+    "toplamMs": 1298,
+    "enYavas": [
+      {
+        "dosya": "20261006100000_g105_abonelik_suresi.sql",
+        "ms": 104
+      },
+      {
+        "dosya": "20260812100000_g20_lokasyon_kolonlar.sql",
+        "ms": 74
+      },
+      {
+        "dosya": "20260803110000_kura_sema.sql",
+        "ms": 46
+      },
+      {
+        "dosya": "20260829110000_g41_kura_sema.sql",
+        "ms": 45
+      },
+      {
+        "dosya": "20260813100000_g21_sofor_sema.sql",
+        "ms": 32
+      }
+    ],
+    "tekIslem": true,
+    "yontem": "transaction"
+  },
+  "tohum": {
+    "ok": true,
+    "hata": null,
+    "sureMs": 120
+  },
+  "parite": {
+    "tablolar": {
+      "gomulu": 90,
+      "pglite": 90,
+      "esit": true,
+      "yalnizGomulu": [],
+      "yalnizPglite": []
+    },
+    "islevler": {
+      "gomulu": 303,
+      "pglite": 303,
+      "esit": true,
+      "yalnizGomulu": [],
+      "yalnizPglite": []
+    },
+    "politikalar": {
+      "gomulu": 270,
+      "pglite": 270,
+      "esit": true,
+      "yalnizGomulu": [],
+      "yalnizPglite": []
+    },
+    "tetikleyiciler": {
+      "gomulu": 184,
+      "pglite": 184,
+      "esit": true,
+      "yalnizGomulu": [],
+      "yalnizPglite": []
+    }
+  },
+  "rls": {
+    "sorgular": [
+      {
+        "ad": "owner_children",
+        "pg": "3",
+        "pglite": "3",
+        "esit": true
+      },
+      {
+        "ad": "veli_children",
+        "pg": "3",
+        "pglite": "3",
+        "esit": true
+      },
+      {
+        "ad": "anon_children",
+        "pg": "hata:permission denied for table children",
+        "pglite": "hata:permission denied for table children",
+        "esit": true
+      },
+      {
+        "ad": "owner_current_org_ids",
+        "pg": "1",
+        "pglite": "1",
+        "esit": true
+      },
+      {
+        "ad": "owner_v_dashboard_stats",
+        "pg": "1",
+        "pglite": "1",
+        "esit": true
+      },
+      {
+        "ad": "owner_auth_uid",
+        "pg": "90000000-0000-0000-0000-000000000001",
+        "pglite": "90000000-0000-0000-0000-000000000001",
+        "esit": true
+      }
+    ],
+    "esit": true
+  },
+  "pgtap": {
+    "toplamDosya": 148,
+    "kirilanDosya": [],
+    "toplamIddia": 7140,
+    "gecenIddia": 7135,
+    "basarisizIddia": 5,
+    "planToplami": 7140,
+    "sureMs": 8990,
+    "tamamlandi": true,
+    "kalanDosya": 0,
+    "veriDegisti": false,
+    "basarisizlar": [
+      {
+        "dosya": "110_g60b_operator_araclari.sql",
+        "aciklama": "e: sirala=ad yon=asc tam sira (translate ile Turkce Ii/i duyarsiz)",
+        "sayi": 3
+      },
+      {
+        "dosya": "14_payments_overdue.sql",
+        "aciklama": "mark_overdue_invoices(): 2 fatura overdue işaretlendi",
+        "sayi": 1
+      },
+      {
+        "dosya": "73_g26_haklar.sql",
+        "aciklama": "D-cagri: yalniz kisitlanmamis kontrol fatura overdue ya tasindi -> donus 1",
+        "sayi": 1
+      }
+    ]
+  },
+  "veriDizini": {
+    "bayt": 125091964
+  },
+  "bellek": {
+    "rssSonMB": 372.7
+  },
+  "temizlik": {
+    "silindi": true
+  },
+  "bayraklar": {
+    "migrationTam": true,
+    "tohum": true,
+    "parite": true,
+    "rls": true,
+    "tamamlandi": true
+  },
+  "sureMs": 13273,
+  "yerelAyar": {
+    "saglayici": "c",
+    "harmanlama": "C",
+    "ctype": "C.UTF-8",
+    "harmanlamaSayisi": 11,
+    "trHarmanlama": 0
+  },
+  "gizliTarama": {
+    "sizinti": 0
+  }
+}

@@ -1,0 +1,22 @@
+-- Dalga 3 (sağlık & kayıt) Görev 13 — child_documents grant düzeltmesi.
+-- Kaynak: canlı `functions serve` duman testi (Görev 13 Adım 2) — manage-
+-- child-documents EF'inin finalize'i (child-document scope) service_role
+-- client'la `child_documents`e upsert yaparken 42501 "permission denied for
+-- table child_documents" ile 500 verdi. Postgres ipucu AYNEN: "GRANT INSERT,
+-- UPDATE ON public.child_documents TO service_role;".
+--
+-- KÖK NEDEN (manage-media/Görev 7'nin AYNI hatasıyla BİREBİR — o zaman da
+-- "service_role GRANT'tan muaf" YANLIŞ varsayılmıştı, bkz. 20260805120000_
+-- medya_sema.sql başlık notu): service_role RLS'i bypass eder ama TABLO
+-- GRANT'ından muaf DEĞİLDİR. `20260805210000_evrak_sema.sql` (Görev 12,
+-- ZATEN COMMIT'LENMİŞ) yalnız `grant select ... to authenticated, service_
+-- role;` veriyordu — o migration'ın kendisi DEĞİŞTİRİLMEDİ (commit 309d9db
+-- sonrası migration'lar geriye dönük DÜZENLENMEZ, projedeki yerleşik
+-- kural); bu YENİ migration eksik grant'ı TAMAMLAR.
+--
+-- UPDATE de gerekli: EF'in `delete` aksiyonu (child-document scope) sarkan
+-- referans bırakmamak için `file_path`i null'a ÇEKER (bkz. manage-child-
+-- documents/index.ts handleDelete) — bu da bir UPDATE'tir.
+-- DELETE (satır silme) grant'ı EKLENMEDİ: hiçbir EF aksiyonu child_documents'
+-- tan satır SİLMEZ (yalnız insert/upsert + file_path'i null'a güncelleme).
+grant insert, update on table public.child_documents to service_role;

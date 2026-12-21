@@ -1,0 +1,170 @@
+-- G26 Bölüm 1, Görev 2 — TRUNCATE revoke + grant hijyeni (G08 #14 — aşırı
+-- geniş yetki daraltma). Kaynak: docs/plans/26-kvkk-erisim-kontrolu.md
+-- Görev 2 + karar D4, docs/audit/08-kvkk-envanteri.md bulgu #14.
+--
+-- BULGU: Depoda beş erken migration'daki
+-- "grant all on all tables in schema public to anon, authenticated,
+-- service_role;" satırı TRUNCATE'i de kapsıyordu
+-- (20260727214711_platform.sql:234 · 20260727221226_domain_core.sql:206 ·
+-- 20260727223254_operations.sql:186 · 20260727224120_fees.sql:101 ·
+-- 20260727225357_lottery.sql:107). TRUNCATE bir tabloyu tek komutta
+-- boşaltır ve RLS'İ (satır bazlı erişim kontrolü) HİÇ DİKKATE ALMAZ —
+-- satır bazlı politikalar TRUNCATE'e uygulanmaz. Yani ele geçirilmiş bir
+-- `authenticated` oturum (veya `anon` anahtarı) teoride bütün bir tabloyu
+-- tek komutla silebiliyordu. Bu, aşırı geniş yetkinin en riskli yüzeyiydi.
+--
+-- KAPSAM: yalnız TRUNCATE alınır. `service_role`'a DOKUNULMAZ — yalnız
+-- `anon` ve `authenticated`'tan alınıyor; Edge Function'lar ve DEFINER
+-- RPC'ler (service_role bağlantısıyla çalışanlar) bu migration'dan
+-- ETKİLENMEZ.
+--
+-- KARAR D4 (BAĞLAYICI — kapsam sınırı): 29 tablodaki geniş `anon`
+-- SELECT/INSERT/UPDATE/DELETE katmanının toptan geri alınması BU GÖREVİN
+-- KAPSAMI DIŞINDADIR — ERTELENDİ. Gerekçe: `plans` kataloğu `anon`
+-- SELECT'e BİLİNÇLİ açıktır (20260727214711_platform.sql:206 —
+-- `plans_select` policy'si `is_active` ile herkese açık, fiyatlandırma
+-- sayfası bunu okur). Toptan revoke bir ÜRÜN KARARIDIR, ayrı görev
+-- konusudur. `anon`'un SELECT'i kalsa bile satır erişimi RLS ile
+-- kapalıdır (politikalar auth.uid()/org üyeliği ister) — TRUNCATE ise
+-- RLS'i atladığı için asıl risk ODUR ve bu görevde kapanır.
+--
+-- ALTER DEFAULT PRIVILEGES EKLENMEDİ — gerekçe: şemada AKTİF bir default ACL
+-- zaten var (ölçüm: geri alınmış transaction içinde koşulan kanıt) —
+-- `pg_default_acl`: owner=postgres, şema=public, objtype=r
+-- → postgres=arwdDxtm, anon=Dxtm, authenticated=Dxtm, service_role=Dxtm
+-- ('D'=TRUNCATE, 'x'=REFERENCES, 't'=TRIGGER, 'm'=MAINTAIN). Bu, depo
+-- migration'larının DIŞINDA, Supabase platform bootstrap'ından gelir ve bu
+-- görevle DEĞİŞTİRİLMEDİ. SONUÇ: bu migration'ın `revoke truncate`'i BUGÜN
+-- VAR OLAN tabloların bir ENSTANTANESİDİR — "yeni tablolar otomatik TRUNCATE
+-- almıyor" iddiası YANLIŞTIR; sahibi `postgres` olan HER yeni tablo
+-- anon/authenticated'a TRUNCATE'i (ve REFERENCES/TRIGGER/MAINTAIN'i) yine
+-- otomatik alır. Bunu geri kapatan mekanizma İKİ KATMANLIDIR: (1) numaralı
+-- katman — depo sözleşmesi gereği her yeni tablo kendi migration'ında öncül
+-- `revoke all ... from public, anon` yazar (house-style İKİLİ revoke; örnek:
+-- 20260815100000_g23_sinif_uyelik.sql:69; ölçüm: geri alınmış transaction
+-- içinde koşulan kanıt) — AMA bu YALNIZ `anon`'u kapatır. `authenticated` ayrı bir rol olduğu için bu
+-- revoke'tan HİÇ ETKİLENMEZ; default ACL'den gelen TRUNCATE `authenticated`'da
+-- KALIR. Canlı kanıt (bu migration'ın öncesi/sonrası ACL dökümü,
+-- has_table_privilege ile ölçülmüş): ikili-revoke kalıbını taşıyan 12
+-- sertleştirilmiş tablo (attendance_alert_rules, attendance_alert_templates,
+-- attendance_alerts, bulletin_child_notes, bulletin_photos, bulletin_reads,
+-- bulletin_settings, class_memberships, daily_bulletins, driver_documents,
+-- driver_route_assignments, guardian_court_orders) bu migration'a KADAR
+-- authenticated=r---Dxt (D=TRUNCATE VAR) taşıyordu; bu migration'ın (1)
+-- numaralı `revoke truncate ... from authenticated` satırı her birini
+-- authenticated=r----xt'e düşürdü — yani TRUNCATE'i bu 12 tabloda
+-- `authenticated` için KAPATAN mekanizma öncül revoke DEĞİL, BU migration'ın
+-- kendisidir. Yalnız İKİ tablo authenticated'ı da öncülde kapattı — `drivers`
+-- (üç ayrı satır: 20260813100000_g21_sofor_sema.sql:233-235) ve
+-- `mfa_recovery_codes` (tek satırda üçlü: 20260817100000_g25_mfa_sema.sql:50,
+-- "from public, anon, authenticated") — bu ikisi authenticated=-------
+-- (hiç yetki yok) ile zaten kapalıydı, bu migration'dan ETKİLENMEDİ.
+-- `20260811100000:127-136` aralığında HİÇ revoke yoktur (127-134 yorum
+-- bloğu, 135-136 yalnız iki grant); tam tersine bu, öncül revoke'un
+-- UNUTULDUĞU örnektir (bkz. aşağıdaki "İKİNCİL İŞ" notu,
+-- bu migration'ın kendisi bu eksiği kapatıyor). (2) numaralı katman ise
+-- DEĞİŞMEDİ: TRUNCATE'i `authenticated` için fiilen kapatan mekanizma
+-- sözleşme DEĞİL, bu görevle eklenen pgTAP bekçisidir
+-- (68_g26_erisim_grant.sql, katalog döngülü, assert #2) — bu
+-- bekçi bir sonraki tablo migration'ının satırında hem `revoke all ...
+-- from public, anon` (yalnız anon'u kapatır) HEM DE `authenticated`'ı
+-- kapatan ayrı bir satır (drivers/mfa_recovery_codes kalıbı: `revoke all
+-- ... from authenticated` ya da açık `revoke truncate ... from
+-- authenticated`) beklediğini CI'da ZORUNLU kılar; öncülü yalnız `from
+-- public, anon` yazıp `authenticated`'ı atlayan bir gelecek migration
+-- bekçiyi (`npx supabase test db`,
+-- .github/workflows/saas-ci.yml:44) KIRMIZI yapar. Yani bekçi ÖNLEYİCİ bir
+-- DB kısıtı DEĞİL, bir REGRESYON SİGORTASIDIR (CI'da yakalar; DB'de
+-- engellemez). `alter default privileges
+-- for role postgres in schema public revoke truncate from anon,
+-- authenticated;` kalıcı bir alternatiftir ve DÜŞÜNÜLMEDEN elenmedi —
+-- eklenmemesi bu görevde bilinçli bir kapsam kararıdır (§1 D4 gibi ayrı
+-- onay ister); depo kalıbının "her tablo dar grant'ını açıkça yazar"
+-- gerekçesi hâlâ geçerli, yalnız "yeni tablolar grant almıyor" öncülü
+-- yanlıştı.
+--
+-- İKİNCİL İŞ — G20 grant hijyeni: `locations` ve `user_locations` G20'de
+-- (20260811100000_g20_lokasyon_temel.sql:135-136) dar grant'la açıldı ama
+-- depo kalıbındaki öncül "revoke ... from public, anon;" satırı unutuldu
+-- (doğru kalıp: 20260813100000_g21_sofor_sema.sql:233-235). Bu iki tablo
+-- `grant all` dalgasından SONRA doğdu, yani platformun geniş `grant all`
+-- satırını hiç almadı — DOĞRU. `anon` ise yukarıdaki default ACL'den
+-- TRUNCATE/REFERENCES/TRIGGER/MAINTAIN (D,x,t,m) taşıyordu — ölçüm: revoke
+-- öncesi `locations`/`user_locations` için anon'un relacl'i `----Dxt(+m)` idi.
+-- UYGULAMA DAVRANIŞI pratikte değişmiyor çünkü anon şemada CREATE
+-- yetkisine sahip değil (REFERENCES/TRIGGER/MAINTAIN zaten atıldı) — ama
+-- TRUNCATE gerçekti ve tehlikeliydi (RLS'i atlar), yani bu ikincil iş salt
+-- kozmetik hijyen değil, Bölüm 1'in asıl riskiyle AYNI TÜRDEN bir kapanıştır.
+-- Sözleşme hijyeni olarak: her tablo kendi kapalı başlangıcını açıkça yazar.
+-- `20260811100000` dosyasına DOKUNULMAZ (eski migration'lar geriye dönük
+-- değiştirilmez); öncül satır bu YENİ migration'a yazılır, authenticated/
+-- service_role grant'ları 20260811100000:135-136 ile BİREBİR yeniden verilir.
+--
+-- GERİ ALMA (ters sırada):
+--   grant select, insert, update on table public.locations      to authenticated, service_role;
+--   grant select, insert, delete on table public.user_locations to authenticated, service_role;
+--   -- (yukarıdaki iki satır 20260811100000_g20_lokasyon_temel.sql:135-136'nın AYNISI —
+--   --  aşağıdaki revoke onları da düşürdüğü için geri almada yeniden verilir)
+--   -- ⚠ EKSİK GERİ VERME: locations/user_locations'ta anon'un bu migration'ın
+--   --   revoke'undan ÖNCE default ACL'den taşıdığı REFERENCES/TRIGGER/
+--   --   MAINTAIN (x/t/m) bu geri almada GERİ GELMEZ — yalnız yukarıdaki
+--   --   authenticated/service_role grant'ları geri gelir. Uygulama
+--   --   davranışını etkilemez (anon'un şemada CREATE yetkisi yok) ama geri
+--   --   alma satır-satır BİREBİR değildir.
+--   grant truncate on all tables in schema public to anon, authenticated;
+--   -- ⚠ AŞIRI GENİŞ — gerekçe (canlı ACL ölçümü):
+--   --   bu satır koştuğu andaki TÜM tabloları kapsar. 14 sertleştirilmiş
+--   --   tabloda (drivers, driver_documents, driver_route_assignments,
+--   --   attendance_alerts, attendance_alert_rules, attendance_alert_templates,
+--   --   bulletin_child_notes, bulletin_photos, bulletin_reads,
+--   --   bulletin_settings, class_memberships, daily_bulletins,
+--   --   guardian_court_orders, mfa_recovery_codes) `anon` TRUNCATE'i HİÇ
+--   --   taşımadı (14/14 — ölçüm: anon=------- hem migration öncesi hem
+--   --   sonrası) — bu 14'ünde `anon`'a truncate vermek SAF over-grant'tır.
+--   --   `authenticated` için tablo tablo FARKLI: yalnız İKİ tablo (`drivers`
+--   --   — 20260813100000:233-235 üç ayrı satır; `mfa_recovery_codes` —
+--   --   20260817100000:50 birleşik "from public, anon, authenticated")
+--   --   kendi migration'ında authenticated'ı da öncülde kapattı, ölçüm
+--   --   authenticated=------- (hiç yetki yok) hem öncesi hem sonrası — bu 2
+--   --   tabloda authenticated'a truncate vermek de migration-öncesinden DAHA
+--   --   GENİŞ bir duruma taşır. Diğer 12 tablo yalnız İKİLİ revoke (public,
+--   --   anon) taşıyordu — `authenticated` bu migration'a KADAR default
+--   --   ACL'den TRUNCATE'i FİİLEN taşıyordu (ölçüm: migration öncesi
+--   --   authenticated=r---Dxt, migration'ın (1) numaralı satırından SONRA
+--   --   authenticated=r----xt) — bu 12'sinde authenticated'a truncate geri
+--   --   vermek migration-öncesi duruma SADIKTIR, "aşırı geniş" YALNIZ anon
+--   --   için ve drivers/mfa_recovery_codes'taki authenticated için geçerlidir.
+--   --   Sadık bir geri alma `anon`'u 14 tablonun HİÇBİRİNE dahil etmemeli;
+--   --   `authenticated`'ı yalnız 12'sine (drivers/mfa_recovery_codes hariç)
+--   --   dahil etmeli; ya da en basiti yalnız 5 erken migration'ın kapsadığı
+--   --   29 tabloyu hedeflemelidir.
+--   -- ⚠ Bu geri alma satırı YALNIZ bu migration'ın koştuğu andaki tabloları kapsar;
+--   --   önceki durumun tam kaynağı: grant all on all tables in schema public
+--   --   → 20260727214711_platform.sql:234 · 20260727221226_domain_core.sql:206
+--   --   · 20260727223254_operations.sql:186 · 20260727224120_fees.sql:101
+--   --   · 20260727225357_lottery.sql:107
+
+-- ════════════════════════════════════════════════════════════════════
+-- 1. TRUNCATE'i istemci rollerinden al (service_role KORUNUR).
+-- ════════════════════════════════════════════════════════════════════
+
+revoke truncate on all tables in schema public from anon;
+revoke truncate on all tables in schema public from authenticated;
+
+-- ════════════════════════════════════════════════════════════════════
+-- 2. G20 hijyen eki — unutulan öncül revoke (20260811100000:135-136'nın öncülü;
+--    kalıp: 20260813100000_g21_sofor_sema.sql:233-235).
+-- ════════════════════════════════════════════════════════════════════
+
+revoke all on table public.locations      from public;
+revoke all on table public.locations      from anon;
+revoke all on table public.user_locations from public;
+revoke all on table public.user_locations from anon;
+
+-- ════════════════════════════════════════════════════════════════════
+-- 3. (2)'nin authenticated/service_role grant'larını AYNEN geri koy — revoke
+--    yalnız public/anon'a uygulandı, bu satırlar sözleşmenin açık yazımıdır.
+-- ════════════════════════════════════════════════════════════════════
+
+grant select, insert, update on table public.locations      to authenticated, service_role;
+grant select, insert, delete on table public.user_locations to authenticated, service_role;

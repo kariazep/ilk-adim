@@ -1,0 +1,169 @@
+{
+  "surumler": {
+    "uygulama": "0.1.1",
+    "electron": "45.2.3",
+    "chrome": "156.0.8078.80",
+    "node": "24.22.2",
+    "postgres": "17.11",
+    "postgrest": "16.5"
+  },
+  "yollar": {
+    "kaynakKoku": "E:\\Proje\\Kayıt\\spike\\yerel-windows\\dist-kurulum\\win-unpacked\\resources\\kaynak",
+    "veriKoku": "C:\\Users\\omrko\\AppData\\Local\\Temp\\ilkadim-deneme-veri",
+    "userData": "C:\\Users\\omrko\\AppData\\Local\\Temp\\ilkadim-deneme-veri\\electron"
+  },
+  "portlar": {
+    "pg": 54480,
+    "postgrest": 54481,
+    "gecit": 54403
+  },
+  "anonAnahtar": {
+    "yontem": "bellekte-degistirme",
+    "dosya": 4
+  },
+  "tarih": "2026-11-10T19:43:53.083Z",
+  "sureMs": 40073,
+  "derleme": {
+    "kurucu010": {
+      "dosya": "IlkAdim-Kurulum-0.1.0.exe",
+      "bayt": 155422757,
+      "manifest": "requireAdministrator",
+      "manifestYontemi": "pe-kaynak-dizini"
+    },
+    "sureMs": 64912,
+    "kullaniciBasina": {
+      "kurucu010": {
+        "dosya": "IlkAdim-Kurulum-KullaniciBasina-0.1.0.exe",
+        "bayt": 155415079,
+        "manifest": "asInvoker",
+        "manifestYontemi": "pe-kaynak-dizini"
+      },
+      "sureMs": 64804,
+      "kurucu011": {
+        "dosya": "IlkAdim-Kurulum-KullaniciBasina-0.1.1.exe",
+        "bayt": 155415243,
+        "manifest": "asInvoker",
+        "manifestYontemi": "pe-kaynak-dizini"
+      },
+      "latestYml": {
+        "version": "0.1.1",
+        "path": "IlkAdim-Kurulum-KullaniciBasina-0.1.1.exe",
+        "sha512Var": true,
+        "isAdminRightsRequired": null
+      },
+      "winUnpacked": {
+        "bayt": 527101199,
+        "dosya": 1798,
+        "exeManifest": "asInvoker",
+        "exeManifestYontemi": "pe-kaynak-dizini"
+      }
+    },
+    "kurucu011": {
+      "dosya": "IlkAdim-Kurulum-0.1.1.exe",
+      "bayt": 155422916,
+      "manifest": "requireAdministrator",
+      "manifestYontemi": "pe-kaynak-dizini"
+    },
+    "latestYml": {
+      "version": "0.1.1",
+      "path": "IlkAdim-Kurulum-0.1.1.exe",
+      "sha512Var": true,
+      "isAdminRightsRequired": true
+    },
+    "winUnpacked": {
+      "bayt": 527101199,
+      "dosya": 1798,
+      "exeManifest": "asInvoker",
+      "exeManifestYontemi": "pe-kaynak-dizini"
+    }
+  },
+  "ilkCalistirma": {
+    "initdbMs": 4180,
+    "taklitMs": 664,
+    "migrationMs": 26557,
+    "migrationSayisi": 267,
+    "tohumMs": 189,
+    "pgBaslatMs": 270,
+    "postgrestMs": 350,
+    "gecitMs": 7,
+    "gecitKaynagi": "uygulama/gecit-ince.mjs",
+    "pencereMs": 54,
+    "panelMs": 560,
+    "toplamMs": 33129,
+    "panel": true,
+    "bellek": {
+      "electronMB": 848.6,
+      "postgresMB": 252.8,
+      "postgrestMB": 47.3,
+      "toplamMB": 1148.7
+    },
+    "gizli": {
+      "dosya": 3,
+      "acl": true
+    },
+    "kapanis": {
+      "duzgun": true,
+      "sureMs": 1197
+    },
+    "paylasilanKopya": true,
+    "dis": {
+      "cikisKodu": 0,
+      "zamanAsimi": false,
+      "duvarSuresiMs": 35722,
+      "portlarKapali": true,
+      "surecYok": true,
+      "pidDosyasiYok": true,
+      "gizliDosya": 3,
+      "appDataIlkAdimYok": true,
+      "appDataElectronYok": true
+    }
+  },
+  "ikinciCalistirma": {
+    "initdbMs": 0,
+    "taklitMs": 0,
+    "migrationMs": 0,
+    "migrationSayisi": 0,
+    "tohumMs": 0,
+    "pgBaslatMs": 273,
+    "postgrestMs": 325,
+    "gecitMs": 7,
+    "gecitKaynagi": "uygulama/gecit-ince.mjs",
+    "pencereMs": 55,
+    "panelMs": 554,
+    "toplamMs": 1412,
+    "panel": true,
+    "bellek": {
+      "electronMB": 400,
+      "postgresMB": 251.9,
+      "postgrestMB": 47.1,
+      "toplamMB": 699
+    },
+    "gizli": {
+      "dosya": 3,
+      "acl": true
+    },
+    "kapanis": {
+      "duzgun": true,
+      "sureMs": 201
+    },
+    "paylasilanKopya": false,
+    "dis": {
+      "cikisKodu": 0,
+      "zamanAsimi": false,
+      "duvarSuresiMs": 2950,
+      "portlarKapali": true,
+      "surecYok": true,
+      "pidDosyasiYok": true,
+      "gizliDosya": 3,
+      "appDataIlkAdimYok": true,
+      "appDataElectronYok": true
+    }
+  },
+  "temizlik": {
+    "veriKokuSilindi": true,
+    "appDataIlkAdimYok": true,
+    "appDataElectronYok": true,
+    "portlarKapali": true,
+    "surecYok": true
+  }
+}

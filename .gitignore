@@ -1,0 +1,29 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+
+# Playwright e2e artefaktları
+test-results/
+playwright-report/
+.playwright-mcp/
+
+.superpowers/
+
+# --- SaaS monorepo ---
+apps/web/node_modules/
+apps/web/dist/
+# G47 takip: CI'da yalnız test başarısızlığında üretilen JSON raporu (yerelde de oluşabilir)
+apps/web/vitest-report.json
+# G116 K3 — Vitest 5 rapor / önbellek dizini
+.vitest/
+# graphify (2026-11-25) — bilgi grafiği çıktısı her kurulumda baştan yazılır (18 MB); depoya girmez.
+# Yeniden üretmek için depo kökünde: graphify update .
+graphify-out/
+.claude/settings.json.graphify-bak
+# Y6-1 — masaüstü paketi: bağımlılıklar, derleme çıktısı ve indirilen ikililer (npm run indir) depoya girmez.
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/.bin/

@@ -1,0 +1,1 @@
+ef-kabuk testi: index.js taşımayan klasör program sayılmaz.

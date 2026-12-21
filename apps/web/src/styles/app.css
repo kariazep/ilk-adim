@@ -1,0 +1,846 @@
+@import "tailwindcss";
+
+/* Tasarım sistemi token dosyası — teknik-mimari.md §9.2 TEK DOĞRU KAYNAKTIR;
+   kod onunla çelişirse doküman ya da kod düzeltilir.
+   2026-08-19 / G30 Faz 0 (K1 — kullanıcı kararı, PROTOTİP BİRE-BİR): G28
+   Adım 1'in "Kompozisyon yönü B Patika" paleti (çam/süt/kum/bal) BİLİNÇLİ
+   TERK EDİLDİ — açık palet artık docs/arsiv/design-handoff-tema-v2/TOKENS.css'in v2
+   paleti: zemin #F4FAF6 / kart #FFFFFF / kenarlık #DCEAE0 / metin #16241C /
+   marka yeşili sage #0F8743 (G113 D1 — AA'ya koyulaştırıldı) + accent #047857
+   (G42 K-G42-1 — açık temada AA'ya koyulaştırıldı) / altın #DF9A28.
+   G17'nin bazı AA/arayüz kazanımları da bu kararla BİLİNÇLİ geri alındı —
+   gevşetilen her kontrast assert'i apps/web/tests/kontrast.test.ts'te
+   yorumla işaretli, kapanış raporu docs/audit/30-tema-v2.md'de listelenir.
+   Değer değişikliği apps/web/tests/kontrast.test.ts ölçümü olmadan
+   yapılmaz. */
+
+/* G113 EK7 — yedek yazı tipi (CLS): Inter Variable yüklenene dek metin Arial ile
+   çizilir; ölçek ve satır metrikleri Inter'inkilere yaklaştırıldığı için yazı
+   tipi değişiminde sayfa kayması azalır. Değerler yaygın yayımlanan Inter →
+   Arial metrikleridir (ölçüm kapısı değil; tokens.test.ts yalnız varlığını ve
+   yığındaki yerini — Inter Variable'dan hemen sonra — kilitler). */
+@font-face {
+  font-family: 'Inter Yedek';
+  src: local('Arial');
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+
+@theme {
+  --font-sans: "Inter Variable", "Inter Yedek", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  /* Tipografi — 12px taban, 5 ölçek; 400/600, 700 yalnız title/display */
+  --text-caption: 12px;  --text-caption--line-height: 1.4;
+  --text-body: 15px;     --text-body--line-height: 1.5;
+  --text-subtitle: 18px; --text-subtitle--line-height: 1.4;
+  --text-title: 24px;    --text-title--line-height: 1.3;
+  --text-display: 30px;  --text-display--line-height: 1.2;
+  /* G113 K-G113-10 — dokunmatik metin boyutu (`pointer-coarse:text-dokunmatik`):
+     Input / Textarea / Select tetiği / DatePicker tetiği dokunmatik ekranda
+     16 px olur — iOS Safari 16 px altındaki alana odaklanınca sayfayı
+     yakınlaştırır. Ana 5'li ölçeğin DIŞINDA bilinçli istisna; satır
+     yüksekliği text-body ile aynı. */
+  --text-dokunmatik: 16px; --text-dokunmatik--line-height: 1.5;
+  /* G41 Görev 18 (§9) — sahne tipografisi: YALNIZ `/kura/:kod` sahne modu
+     (`?sahne=1`, tam-bleed projeksiyon görünümü). Ana 5'li ölçekten AYRI
+     bir istisna (h1-parite/design-guard'ın "text-*" tarama alanı DIŞINDA
+     tutulmaz — bu da bir `--text-*` token'ı, üretici sınıf `text-sahne-48`/
+     `text-sahne-64` normal ölçek üyeleriyle AYNI mekanizmayla türer). */
+  --text-sahne-48: 48px; --text-sahne-48--line-height: 1.15;
+  --text-sahne-64: 64px; --text-sahne-64--line-height: 1.08;
+
+  /* G41 Görev 18 (§9) — tören hareket dili. `--ease-toren` BİLEREK
+     `animate-fade-in-up`in ZATEN kurulu eğrisiyle (cubic-bezier(0.22, 1,
+     0.36, 1)) AYNI — yeni bir eğri İCAT edilmedi, mevcut "doğal-sakin"
+     hareket kimliği bir AD alıyor. Süre üçlüsü (kısa/orta/uzun) sahne
+     ADIMLARININ süresi DEĞİL (o süreler `lottery-ceremony.ts#CEREMONY_
+     SABITLER`de, saniyeler mertebesinde) — bir adımın İÇİNDEKİ görsel
+     flörtün (kart açılışı/bilet çekilişi/mühür vurma/karıştırma akışı)
+     süresi, adım süresinden HER ZAMAN kısa kalmalı ki adım biterken
+     animasyon çoktan durmuş olsun. */
+  --ease-toren: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-kisa: 200ms;
+  --duration-orta: 450ms;
+  --duration-uzun: 700ms;
+
+  /* Marka */
+  /* G113 D1 (K-G113-1 C + K-G113-2 AA zorunlu, kullanıcı kararı 2026-10-19 — AA düzeltmesi): eski
+     v2 değeri beyaz kartta 3.37:1 ile AA-altıydı. --color-sidebar İLE AYNI
+     ×0.84 kanal ölçeklemesi (ton korunur, yalnız açıklık düşer): beyazla
+     4.60:1 · nane zeminde (natural-surface) 4.35:1 — nane üstünde METİN
+     natural-accent kullanılır (D7; bu kuralı design-guard T6 zorlar). Koyu
+     tema DEĞİŞMEDİ. Kapı: kontrast.test.ts "G113 §3.2". */
+  --color-natural-sage: #0F8743;
+  --color-natural-sage-light: #46C97D;
+  --color-natural-sage-warm-hover: #687A5D;
+  --color-natural-sage-deep: #4A5A3F;
+  /* G42 (K-G42-1, kullanıcı kararı 2026-08-31) — eski #059669 açık temada
+     metin olarak AA-altıydı (surface 3.56:1). #047857 (aynı zümrüt ailesi)
+     surface 5.2:1 / raised 5.5:1; koyu tema (#10B981) DEĞİŞMEDİ.
+     Yan kazanç: bg-natural-accent + beyaz etiket (öğretmen rol-dolgusu) da
+     AA'ya çıktı. Kapı: tests/kontrast.test.ts "G42 — natural-accent". */
+  --color-natural-accent: #047857;
+  /* G30 Faz 0 (K1) — TOKENS.css --cream: eski #F7F2E8 (G28 sıcak kum tonu)
+     → yeni #FAF8F5 (v2 süt-beyaz). Yeni surface (#F4FAF6) ile 1.00 —
+     kayıt amaçlı, AA/arayüz kapısı yok (kontrast.test.ts). */
+  --color-natural-cream: #FAF8F5;
+
+  /* Yüzey / metin */
+  /* G30 Faz 0 (K1) — TOKENS.css --surface: eski #FBF9F4 (G28 süt) → yeni
+     #F4FAF6 (v2 nane yeşili — G28 ÖNCESİ değere GERİ döner, tesadüfen aynı
+     hex). natural-text ailesiyle ölçüldü (kontrast.test.ts). */
+  --color-natural-surface: #F4FAF6;
+  --color-natural-surface-raised: #FFFFFF;
+  /* G30 Faz 0 (K1) — TOKENS.css --text: eski #1E5B3F (G28 çam) → yeni
+     #16241C (v2 koyu yeşil-siyah). Süt zeminde 15.23:1, beyaz kartta
+     16.11:1 — AA (kontrast.test.ts). */
+  --color-natural-text-strong: #16241C;
+  /* natural-beige: İlkadım'da --color-natural-beige: var(--theme-card-bg)
+     alias'ıydı — MEB rozeti zemini. */
+  --color-natural-beige: #FFFFFF;
+  /* G30 Faz 0 (K1) — TOKENS.css --border/--subtle: eski #E7DFCF (G28 kum)
+     → yeni #DCEAE0 (v2). border VE border-subtle v2'de AYNI hex — G28'in
+     kum>kum-türevi merdiveni bilinçli KAPANIR (K1, prototip bire-bir). */
+  --color-natural-border: #DCEAE0;
+  /* G30 Faz 0 (K1) — TOKENS.css --subtle: border İLE ÖZDEŞ (yukarı bkz). */
+  --color-natural-border-subtle: #DCEAE0;
+  /* G101 — YENİ token (kullanıcı talebi 2026-10-02: üst panel düğmeleri beyaz
+     zeminde fark edilmiyordu). Rol: DÜĞME / ARAÇ ÇUBUĞU kenarlığı (Button
+     secondary, SelectTrigger strong). TÜRETİLDİ: natural-text-muted (#5D6F64)
+     kanallarının ×1.25 ölçeklemesi → rgb(116, 139, 125) = #748B7D; ton (≈143°)
+     BİREBİR korunur, yalnız açıklık artar (G30 Faz 1 ×0.84 kanal-ölçekleme
+     emsaliyle AYNI yöntem). Ölçüm (WCAG 1.4.11 arayüz eşiği ≥ 3:1):
+     natural-surface-raised 3.66 · natural-surface 3.46 · natural-hover 3.20
+     (kontrast.test.ts G101). natural-border / natural-border-subtle (alan,
+     kart, tablo kenarlığı) DEĞİŞMEDİ — beyaz kartta 1.24:1, düğme sınırı için
+     yetersizdi. */
+  --color-natural-border-strong: #748B7D;
+  --color-natural-text: #45534B;
+  --color-natural-text-secondary: #44544A;
+  --color-natural-text-muted: #5D6F64;
+
+  /* G17 T11 — hover/vurgu zemini. G30 Faz 0 (K1) — TÜRETİLDİ: TOKENS.css
+     v2'de bu token YOK; v2 surface (#F4FAF6) ↔ border (#DCEAE0) kanal
+     ortalamasından türetildi: ((244,250,246)+(220,234,224))/2 =
+     rgb(232,242,235) = #E8F2EB. Ölçüm: surface ile 1.08, raised ile 1.15
+     (kontrast.test.ts). Eski G28 değeri (#F3EDE0, sıcak kum ailesi) v2'nin
+     nane zeminiyle ton uyumsuzdu — bilinçli terk edildi. Koyu karşılığı
+     AYRICA türetildi (.dark bloğu, kendi yorumunda). */
+  --color-natural-hover: #E8F2EB;
+
+  /* G17 T19 — karartma (overlay) katmanı. natural-on-accent İLE AYNI kalıp:
+     tema-bağımsız, .dark bloğunda override EDİLMEZ. Karartma her iki temada
+     da KOYU kalmalı; eski bg-natural-text/40 deseni koyu temada tersine
+     dönüyordu (natural-text koyuda açık renge döner → karartma yerine açma).
+     Değer siyaha-yakın yeşil: koyu temanın EN KOYU yüzeyinden (surface) de
+     koyu kalsın diye text-strong yerine bu ton. */
+  --color-natural-overlay: #0A0F0C;
+
+  /* Durum (semantic) — G17 T22: danger-bg artık tanımlı (success/warning/
+     info/neutral aileleriyle simetri; health-card.tsx + personel-form.tsx
+     kullanıyordu ama token yoktu, Tailwind sınıf üretmiyordu). G30 Faz 0
+     düzeltme (Faz 1 incelemesi) — danger-bg v2 değeri o tarihte danger ile
+     AA-altıydı; G113 D1 ile kapandı (bkz. hemen altındaki not). */
+  --color-semantic-success: #1E4620;  --color-semantic-success-bg: #E8F5E9;
+  /* G113 D1 (K-G113-1 C + K-G113-2 AA zorunlu, kullanıcı kararı 2026-10-19 — AA düzeltmesi): danger
+     #C62828'e koyulaştırıldı (ton korunur, yalnız açıklık düşer). TOKENS.css
+     --dangbg #FDECEA (DEĞİŞMEDİ) ile 4.92:1, beyaz kartla 5.62:1 — AA. G30
+     Faz 0'daki K1 gevşetmesi (eski değerle 4.35:1) KAPANDI; kontrast.test.ts
+     eşiği yeniden 4.5. Koyu tema DEĞİŞMEDİ. */
+  --color-semantic-danger: #C62828;   --color-semantic-danger-bg: #FDECEA;
+  /* G17 T27/T28 — danger DOLU zemin (danger butonu, sidebar okunmamış
+     sayacı). Metin token'ı (semantic-danger) koyu temada AÇIK kırmızıya
+     döner; dolu zemin + beyaz (natural-on-accent) etiket ise iki temada da
+     DOYGUN kırmızı kalmalı (G113 D1: beyaz etiketle 5.62:1) — bu yüzden ayrı
+     token, natural-on-accent kalıbı gibi .dark'ta override EDİLMEZ. */
+  --color-semantic-danger-solid: #C62828;
+  /* G30 Faz 1 (K1-istisna b, kullanıcı kararı 2026-08-19 — Faz 0 incelemesi
+     sonrası): v2 --warn #E65100 kendi zemininde yalnız 3.46:1 veriyordu
+     (AA-ALTI, en ağır K1 gerilemesiydi) — K1'e istisna verildi, G17 T32
+     değeri #BF360C KORUNUR (v2 değeri UYGULANMAZ). warning-bg #FFF3E0
+     DEĞİŞMEDİ; warning-bg ile 5.11:1, beyazla 5.60:1 — AA (kontrast.
+     test.ts). Koyu tema DEĞİŞMEDİ (#FFB74D + yarı-saydam -bg v2'de kalır,
+     bu istisna yalnız açık temayı kapsar). */
+  --color-semantic-warning: #BF360C;  --color-semantic-warning-bg: #FFF3E0;
+  /* G41 Görev 18 (kontrolör eki) — warning ailesinde info-border'ın İZLEDİĞİ
+     AYNI merdiven (metin≈900 / zemin≈50 / kenarlık≈700'lük ARA ton, Material
+     shade skalası): warning metni #BF360C fiilen Deep Orange 900, warning-bg
+     #FFF3E0 fiilen Orange 50 — kenarlık Deep Orange 700 (#E64A19), warning-bg
+     ile 3.57:1 / natural-surface-raised (beyaz kart) ile 3.92:1 (3:1 arayüz
+     eşiğini İKİSİNDE de geçer, kontrast.test.ts). Görev 14'ün `aday-karti.
+     tsx:270`/`sinif-talebi-dialog.tsx:247` kullanımı bu token'ı ÖNCEDEN
+     BEKLİYORDU (`border-semantic-warning-border` sınıfı zaten yazılıydı,
+     token TANIMSIZ olduğundan Tailwind hiçbir sınıf ÜRETMİYORDU — sessiz
+     kenarlıksız kart, bu eklenti düzeltir). */
+  --color-semantic-warning-border: #E64A19;
+  --color-semantic-info: #1976D2;     --color-semantic-info-bg: #E3F2FD;
+  --color-semantic-info-text: #1565C0; --color-semantic-info-border: #90CAF9;
+  --color-semantic-neutral: #4B5563;  --color-semantic-neutral-bg: #F3F4F6;
+
+  /* Kategori (accent) — kimlik/kategori etiketleri; DURUM İÇİN DEĞİL */
+  --color-accent-purple: #7e22ce;  --color-accent-purple-bg: #f3e8ff;
+  --color-accent-orange: #c2410c;  --color-accent-orange-bg: #ffedd5;
+  --color-accent-pink: #be185d;    --color-accent-pink-bg: #fce7f3;
+  /* Aşama 16 Dalga 2 Görev 11 — /calendar tip etiketleri (kategori/kimlik,
+     DURUM DEĞİL — §9.4 AYNEN). accent-purple/orange/pink İLE AYNI Tailwind
+     700/100 çift kalıbı; sky→veli_toplantisi, amber→resmi_tatil (brief
+     "tip etiket/renk sözlüğü" AYNEN — features/calendar/messages.ts bu
+     token'ları accent-pill sınıflarına eşler, Badge komponenti KULLANILMAZ). */
+  --color-accent-sky: #0369a1;     --color-accent-sky-bg: #e0f2fe;
+  --color-accent-amber: #b45309;   --color-accent-amber-bg: #fef3c7;
+  /* G03 Faz 2 Görev 8 — accounting (Muhasebe) rol rozeti (kimlik, DURUM
+     DEĞİL — §9.4 AYNEN). accent-sky İLE AYNI Tailwind 700/100 çift kalıbı. */
+  --color-accent-blue: #1d4ed8;    --color-accent-blue-bg: #dbeafe;
+
+  /* Sınıf renkleri — YALNIZ ClassBadge; zemin bg-class-N/10 deseniyle.
+     class-2: G113 D1 (K-G113-1 C + K-G113-2 AA zorunlu, kullanıcı kararı 2026-10-19) — G17 T33
+     değerine (#92400E, amber-800) DÖNÜLDÜ: G30 Faz 0 (K1) v2 değeri #B45309
+     (amber-700) %10 kompozitte 4.39:1 ile AA-altıydı. Bu değerle %10
+     kompozit 6.08:1, beyaz 7.09:1 — AA. Koyu tema DEĞİŞMEDİ. class-2-bg ve
+     hero-grad-1 rgb değerleri DEĞİŞMEDİ (yarı-saydam v2 zeminleri). */
+  --color-class-1: #0F766E;
+  --color-class-2: #92400E;
+  --color-class-3: #1D4ED8;
+  --color-class-4: #A21CAF;
+  --color-class-5: #BE123C;
+  --color-class-6: #6D28D9;
+
+  /* G30 Faz 0 (K1) — v2 yarı-saydam zeminler + hero gradyan (10 token, açık).
+     TOKENS.css'in --accentbg/--goldbg/--c1bg..--c4bg/--heroGrad1/2 birebir
+     çevirisi; c5bg/c6bg v2'de YOK, ton ailesine göre TÜRETİLDİ (c1/c2 sıcak
+     hue → %11, c3/c4 soğuk hue → %9 — aynı desen). Bu adımda HİÇBİR
+     bileşende KULLANILMAZ (G28'deki Patika/Yoklama ailelerinin AYNI
+     "yalnız zemin, henüz tüketici yok" kalıbı) — Faz 1+ işi. */
+  --color-natural-accent-bg: rgb(4 120 87 / 0.10);
+  --color-natural-gold-bg: rgb(223 154 40 / 0.17);
+  --color-class-1-bg: rgb(15 118 110 / 0.11);
+  --color-class-2-bg: rgb(180 83 9 / 0.11);
+  --color-class-3-bg: rgb(29 78 216 / 0.09);
+  --color-class-4-bg: rgb(162 28 175 / 0.09);
+  /* TÜRETİLDİ: v2'de yok; sıcak hue → c1/c2'nin %11'i (aile deseni). */
+  --color-class-5-bg: rgb(190 18 60 / 0.11);
+  /* TÜRETİLDİ: v2'de yok; soğuk hue → c3/c4'ün %9'u (aile deseni). */
+  --color-class-6-bg: rgb(109 40 217 / 0.09);
+  --color-hero-grad-1: rgb(18 161 80 / 0.28);
+  --color-hero-grad-2: rgb(223 154 40 / 0.16);
+
+  /* G28 Adım 1 — Patika ailesi (adım-durum rolleri, Kompozisyon yönü B).
+     Bu adımda HİÇBİR bileşene uygulanmaz — Adım 2+ patika bileşeninin
+     zeminidir (nokta/ayak-izi ilerleme şeridi, docs/audit/10-tasarim-
+     denetimi.md §4 Yön 2 "İmza öğesi"). path-done değeri natural-sage-light
+     ile, path-next natural-gold ile, path-idle natural-border ile AYNI
+     hex'tir — bu bilinçli ROL TAKMA-ADIDIR (referans token ≠ semantik
+     token); rol ayrıştığı için ayrı token, değer şimdilik birlikte hareket
+     eder. path-info ailenin tek gerçekten YENİ rengi (gök, bilgi/veli
+     yüzeyi). G30 Faz 0 (K1) — path-next/path-idle natural-gold/
+     natural-border TAKMA-ADI kuralı KORUNUR, yalnız o token'lar v2'ye göre
+     değiştiği için buradaki hex'ler de birlikte hareket eder. */
+  --color-path-done: #46C97D;
+  --color-path-next: #DF9A28;
+  --color-path-info: #5B9BD0;
+  --color-path-idle: #DCEAE0;
+
+  /* G28 Adım 1 — Yoklama dolu-blok ailesi (Kompozisyon yönü C "Avuç").
+     Ad tabanı DB SÖZLEŞMESİDİR: attendance-toggle.tsx:11 ve migration
+     20260727223254_operations.sql check kısıtı present|absent|late|excused
+     — CLAUDE.md "DB enum değerlerini değiştirme" kuralı gereği token adları
+     bu enum'u birebir izler. present/late denetim raporundaki hex'ten
+     SAPTIRILDI: rapor #1B9E4B (present) beyaz etiketle yalnız 3.48:1,
+     #D98E04 (late) yalnız 2.68:1 verirdi — planın "AA" kalite kapısı bu
+     değerlerle geçilemezdi. G17'nin #E65100→#BF360C emsaliyle AYNI yöntemle,
+     ton ailesi korunarak Tailwind kardeşine koyulaştırıldı: #1B9E4B→#15803D
+     (green-700, 5.02:1), #D98E04→#A16207 (yellow-700, 4.92:1). absent
+     (#C0392B, 5.44:1) ve excused (#2E6FBF, 5.07:1) rapor değeriyle AYNEN
+     kaldı (kontrast.test.ts, on-accent beyaz etiketle). Bu dört token hem
+     açık zeminde (4.65-5.14) hem koyu yüzeyde (3.40-3.76) 3:1 arayüz
+     eşiğinin üstünde — koyu temada da ayrışır.
+     .dark KARŞILIĞI BİLİNÇLİ YOK — natural-on-accent/semantic-danger-solid
+     İLE AYNI tema-bağımsız kalıp: dolu blok + beyaz etiket her iki temada
+     da doygun kalmalı, .dark bloğunda AYRICA override EDİLMEZ. */
+  --color-attendance-present: #15803D;
+  --color-attendance-absent: #C0392B;
+  --color-attendance-late: #A16207;
+  --color-attendance-excused: #2E6FBF;
+
+  /* Köşe / gölge — §9.1: köşe rounded-lg, gölge az.
+     G28 Adım 2 Cephe 1 — açık gölge tonu terk edilen mürekkep rgb(22, 36, 28)
+     (eski #16241C text-strong) yerine YAŞAYAN çam #1E5B3F = rgb(30, 91, 63)
+     kanallarının ×0.42 ölçeklemesinden türetildi → rgb(13, 38, 26). Kanal
+     ölçeklemesi tonu (hue ≈152°) BİREBİR korur, yalnız açıklığı düşürür —
+     alfalar DEĞİŞMEDİ. Algı farkı ölçülü SIFIR: beyaz kart üstünde alfa 0.06
+     kompoziti eski #f1f2f1 → yeni #f0f2f1, alfa 0.12 #e3e5e4 → #e2e5e4,
+     alfa 0.45 #969c99 → #929d98 — üç alfada da eski↔yeni kontrast oranı
+     1.00 (gözle ayırt edilemez). Amaç görsel değil KÖKEN: gölge artık emekli
+     bir mürekkebe değil, yaşayan natural-text-strong çamına dayanır. `.dark`
+     gölgeleri (saf siyah, G17) DOKUNULMADI. */
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  /* G30 Faz 0 (K1) — TOKENS.css --shadow: mürekkep rgb(13 38 26) (G28 Adım 2
+     çam türevi) → rgb(22 36 28) (v2, terk edilen eski text-strong #16241C
+     mürekkebi — natural-text-strong'un yeni v2 değeriyle BİREBİR AYNI hex,
+     tesadüf değil). Geometri/alfalar DEĞİŞMEDİ. */
+  --shadow-card: 0 1px 2px 0 rgb(22 36 28 / 0.06), 0 1px 3px 0 rgb(22 36 28 / 0.04);
+  /* v2'de shadow-popover karşılığı YOK — yalnız mürekkep aynı geçişi izler,
+     geometri/alfa (24px/-4px/.12/.06) DOKUNULMADI (Faz 0 kapsamı: yalnız
+     eşleme tablosundaki DEĞİŞEN token'lar). */
+  --shadow-popover: 0 8px 24px -4px rgb(22 36 28 / 0.12), 0 2px 6px -2px rgb(22 36 28 / 0.06);
+
+  /* İlkadım imza rengi (uyarı/vurgu değil — marka altını).
+     G30 Faz 0 (K1) — TOKENS.css --gold: eski #E3A72F (G28 "bal") → yeni
+     #DF9A28 (v2 — G28-ÖNCESİ değere GERİ döner, tesadüfen aynı hex).
+     natural-text-strong (yeni #16241C) ile 6.75:1 (arayüz/fill eşiği ≥3:1,
+     kontrast.test.ts). */
+  --color-natural-gold: #DF9A28;
+
+  /* Dalga 1 Görev 6 — degrade-üstü metin (veli portalı banner'ı, İlkadım
+     4ff0a4c klonu). Açık+koyu AYNI değer (beyaz): banner her iki temada da
+     natural-accent→natural-sage degradesi üstünde kalır, alttaki yüzey rengi
+     değişse de degradenin kendisi DEĞİŞMEZ — bu yüzden .dark bloğunda AYRICA
+     override EDİLMEZ (diğer tema-bağımsız token'larla — ör. accent-pink —
+     AYNI kalıp). */
+  --color-natural-on-accent: #FFFFFF;
+
+  /* Yastık köşeler — İlkadım kart dili (12px tavanı 24px'e çıkar) */
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+
+  /* Hover'da büyüyen gölge (İlkadım: shadow-xs → hover:shadow-md).
+     G30 Faz 0 (K1) — TOKENS.css --shadowhov: mürekkep rgb(13 38 26) (G28
+     Adım 2 çam türevi) → rgb(22 36 28) (v2, shadow-card'la AYNI türetme);
+     alfalar DEĞİŞMEDİ. */
+  --shadow-card-hover: 0 4px 12px -2px rgb(22 36 28 / 0.10), 0 2px 6px -2px rgb(22 36 28 / 0.06);
+
+  /* Dokunmatik hedef (a11y) — rastgele px yerine token */
+  --spacing-touch: 44px;
+
+  /* Rozet ölçüsü (İlkadım nav sayacı) — rastgele px yerine token */
+  --spacing-badge: 18px;
+
+  /* Sohbet kutusu yüksekliği (Dalga 2 Görev 6 — İlkadım ParentMessaging
+     480px sabit kutusu, `h-chat`) — rastgele px yerine token, spacing-touch/
+     spacing-badge İLE AYNI kalıp. */
+  --spacing-chat: 480px;
+
+  /* Galeri lightbox medya yüksekliği (Dalga 2 Görev 9 düzeltme turu 1 —
+     İlkadım ParentMediaGallery'nin %65 görünüm alanı yükseklik sınırı —
+     rastgele değer yerine token, `max-h-lightbox` sınıfı kullanır;
+     spacing-touch/spacing-badge/spacing-chat İLE AYNI "adlandırılmış @theme
+     değeri" kalıbı). Viewport-bağıl (vh) — px'e sabitlenmez, ekran boyu ne
+     olursa olsun modal içeriği taşırmaz. */
+  --spacing-lightbox: 65vh;
+
+  /* G113 dalga 1 — sayfa içerik azami genişliği (`max-w-icerik`, PageContainer,
+     T9): geniş ekranda satırlar okunur uzunlukta kalır — rastgele px yerine
+     token (spacing-touch İLE AYNI kalıp). */
+  --spacing-icerik: 1320px;
+
+  /* G113 dalga 1 — veri tablosu satır yüksekliği (`h-satir`, VeriTablosu,
+     T4): dokunmatik hedefle aynı 44 px — rastgele px yerine token. */
+  --spacing-satir: 44px;
+
+  /* G113 dalga 1 — diyalog azami yüksekliği (`max-h-diyalog-azami`, Dialog v2,
+     T3; §12 S8): görünüm alanından 2rem kısa — 2rem, diyalogun yan oluğu
+     (inset-x-4, 16 px) × 2; dikey oluk yatay olukla aynı. dvh: mobil adres
+     çubuğu açıkken de taşmaz. */
+  --spacing-diyalog-azami: calc(100dvh - 2rem);
+
+  /* Sidebar — Kaynak (TARİHSEL): canlı ilkadim.netlify.app = git 4ff0a4c
+     (a4ec366~1 DEĞİL — canlı yayın 20 Temmuz'da donmuştu, sonraki sage-deep
+     değişikliği canlıya hiç çıkmadı; kullanıcı geri bildirimi 2026-08-05).
+     Açık temada zemin O TARİHTE parlak marka yeşiliydi (#12A150) — G28
+     Adım 1'de değişti, aşağıdaki yorum güncel değeri açıklar. Koyu temada
+     slate-950 (#020617) HÂLÂ bu kaynaktan, DEĞİŞMEDİ. Ham renk ailesi
+     YAZILMAZ (§9.5). Alt yüzeyler (hover/aktif-pasif/ayraç) TOKEN DEĞİL
+     foreground-opacity ile yazılır — İlkadım'ın kendisi de düz renk değil
+     white/N saydamlık katmanları kullanıyor (bkz. sidebar.tsx/theme-
+     toggle.tsx `sidebar-foreground/N` sınıfları). G113 S5: metin taşıyan
+     alt yüzeyler (tema düğmesi, profil kartı, giriş "nasıl çalışır" kartı)
+     ARTIK saydam değil — zemin sidebar-item-active; aynı satırda metin
+     rengi + aynı token'ın saydam zemini design-guard'da yasaktır
+     (kontrast.test.ts "G113 §3.6"). */
+  /* G30 Faz 1 (K1-istisna a, kullanıcı kararı 2026-08-19 — Faz 0 incelemesi
+     sonrası): v2'nin parlak marka yeşili (#12A150) sidebar-foreground'la
+     yalnız 3.37:1 veriyordu (AA-ALTI) — K1'in "prototip bire-bir" ilkesine
+     BU TEK NOKTADA istisna verildi (metin taşıyan nav etiketleri için AA
+     zorunlu). Değer #0F8743: v2 #12A150 = rgb(18 161 80) kanallarının ×0.84
+     ölçeklemesi (G28 Adım 2'nin ×0.42 kanal-ölçekleme emsaliyle AYNI yöntem
+     — hue/doygunluk BİREBİR korunur, H146.0/S80, yalnız açıklık L35→L29
+     düşer). Aday taraması (k=0.90→4.06 · k=0.87→4.32 · k=0.84→4.60 SEÇİLDİ ·
+     k=0.848→4.54 sınırda · k=0.81→4.84 gereğinden koyu) AA'yı marjla geçen
+     EN AZ koyulaştırmayı seçti. sidebar-foreground (#FFFFFF) ile 4.60:1 —
+     AA (kontrast.test.ts). `theme-init.js`/`index.html` AYNI committe
+     senkronlandı (§9.2 not: bu senkron G28'de bir kez sessizce kaçmıştı —
+     artık tokens.test.ts'te otomatik kapı var). */
+  --color-sidebar: #0F8743;
+  --color-sidebar-foreground: #FFFFFF;
+  /* G30 Faz 0 (K1) — TOKENS.css --sbact: v2 BU DEĞERİ %20-beyaz alfa-karışımı
+     TÜREV KURALIYLA vermiyor — v2 aktif öğeyi opaklık türevi DEĞİL, bağımsız
+     bir zeytin tonu olarak tanımlar; G28'in "türev" kuralı K1 ile TERK
+     EDİLDİ. DEĞİŞMEDİ (Faz 1'de sidebar zemini istisnayla koyulaşınca
+     zeminden ayrımı 1.72→1.26'ya düştü — matematiksel tavan: beyazla 4.5
+     için sidebar luminansı ≤0.1833 olmalı, sbact luminansı 0.1313 olduğundan
+     hiçbir AA-uyumlu yeşil zeminde ayrım 1.29'u geçemez; bu kayıp istisnanın
+     kendisiyle gelir, tonu değiştirmekle çözülmez). Telafi: ~64° hue farkı
+     (zeytin↔yeşil) + `aria-current="page"` + `shadow-md
+     shadow-sidebar-item-active/15` (PortalNavItem / KategoriNavItem) + G113
+     aktif öğenin sol çubuğu (3 px, sidebar-foreground — sidebar'a karşı
+     4.60:1, arayüz eşiği ≥ 3:1; AdminNav aynı kural). Beyaz etiketle
+     (natural-on-accent) 5.79:1 — AA, DEĞİŞMEDİ (zeminden bağımsız çift,
+     kontrast.test.ts). */
+  --color-sidebar-item-active: #586B4D;
+  /* G30 Faz 2 (§3) — YENİ token, sidebar hover zemini. `bg-sidebar-
+     foreground/10` (eski hover katmanı, G28 Adım 3 Kalem 2 T17) beyaz nav
+     metniyle #0F8743 üstünde yalnız 3.89:1 verirdi (AA-ALTI) — Faz 2
+     pasif/aktif için opaklık kademesi TAMAMEN terk edildiğinden (sidebar.tsx
+     PORTAL_PASIF_ITEM/PASIF_ITEM yorumu) hover için de SOLID bir zemin
+     token'ı gerekti. Bu, `tokens.test.ts:336-341`'in "yasak dörtlü"
+     (sidebar-muted/sidebar-item/sidebar-item-hover/sidebar-hairline —
+     G28 Adım 1'de SİLİNEN eski düz-renk yüzey token'ları) bekçisiyle
+     KARIŞTIRILMAMALI: o dörtlü G28'de "alt yüzeyler TOKEN değil foreground-
+     opacity'dir" kararıyla BİLEREK kaldırılmıştı; `sidebar-hover` o kararın
+     GERİ ALINMASI değil, YALNIZ bir istisna — AA-altı kalan TEK katman
+     (hover) için minimum koyulaştırma. Değer #0E7A3C = #0F8743 × 0.90 kanal
+     ölçeklemesi (K1-istisna (a)'nın ×0.84 emsaliyle AYNI yöntem, daha az
+     koyulaştırma yeterli oldu). Beyaz (natural-on-accent) etiketle 5.43:1 —
+     AA; zeminden ayrımı (sidebar'a göre) 1.18 (kontrast.test.ts). */
+  --color-sidebar-hover: #0E7A3C;
+
+  /* G13 — marka logosu (kullanıcının kendi tasarımı, 2026-08-10 dosyaları).
+     Güneş/yapraklar iki temada SABİT (kullanıcının koyu sürümünde de aynı);
+     gövde+toprak koyu temada açılır (.dark override). logo-disc: koyu
+     sürümdeki daire zemin (favicon/uygulama simgesi bağlamları). */
+  --color-logo-sun: #D8992E;
+  --color-logo-leaf: #1EA24E;
+  --color-logo-leaf-light: #77C495;
+  --color-logo-stem: #4A5A3F;
+  --color-logo-disc: #0E3D2B;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-natural-surface);
+    color: var(--color-natural-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* G28 Adım 1 — taban ağırlık 700: Nunito sahiplenilir (denetim §4 Yön 2).
+     449 `font-semibold` tekdüzeliğinin ilacı — başlıklar artık gövdeden
+     ağırlıkla da ayrışır. Bileşenlerdeki açık `font-semibold` utility'si
+     yine kazanır (taban ≠ dayatma) — bu bilinçli. */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: var(--color-natural-text-strong);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@utility animate-fadeIn { animation: fadeIn 0.4s ease-out both; }
+@utility animate-fade-in-up { animation: fadeInUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* G41 Görev 18 (§9) — tören sahnesi (`/kura/:kod` Faz B) dört keyframe'i.
+   `prefers-reduced-motion` genel kill-switch'i (aşağıda, `@media` bloğu)
+   bunları da 0.01ms'e indirir — sahne modunda reduced-motion zaten adımları
+   ANİMASYONSUZ, zamana bağlı otomatik geçişle gösterir (routes/kura.tsx),
+   bu dört @utility yalnız görsel flörtü taşır, İLERLEME MANTIĞINI DEĞİL. */
+
+/* bilet-cek — bir bilet/aday no kartının "çekiliyor" hissi: hafif aşağıdan
+   yukarı + küçükten normal büyüklüğe. `ticket`/`ticket_skipped` adımında. */
+@keyframes bilet-cek {
+  from { opacity: 0; transform: translateY(10px) scale(0.92); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@utility animate-bilet-cek { animation: bilet-cek var(--duration-orta) var(--ease-toren) both; }
+
+/* kart-ac — bir bilgi kartının (grup/katman girişi, doğrudan bloğu) hafif
+   3B "açılma" hissi — zarf/tutanak sayfası çevirir gibi. */
+@keyframes kart-ac {
+  from { opacity: 0; transform: perspective(600px) rotateX(-8deg) scale(0.97); }
+  to   { opacity: 1; transform: perspective(600px) rotateX(0deg) scale(1); }
+}
+@utility animate-kart-ac { animation: kart-ac var(--duration-uzun) var(--ease-toren) both; }
+
+/* muhur-bas — bir sonucun (final özet, sınıf sayfası) "mühürlenme" anı:
+   büyükçe girer, hafifçe küçülüp yerine oturur. `MuhurRozet`in (components/
+   ui/muhur-rozet.tsx) hafif döndürülmüş damga diliyle AYNI −6° eğim —
+   sahne bu imza öğesinin hareketli karşılığı. */
+@keyframes muhur-bas {
+  0%   { opacity: 0; transform: scale(1.35) rotate(-6deg); }
+  60%  { opacity: 1; transform: scale(0.95) rotate(-6deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+}
+@utility animate-muhur-bas { animation: muhur-bas var(--duration-uzun) var(--ease-toren) both; }
+
+/* akis — "karıştırma" adımının sürekli akan/karışan şeridi (gradyan
+   kayması); durağan bir yükleniyor çubuğu yerine kuranın kendi diline
+   ("karma", karıştırma) uygun bir doku. Süresiz döner — adım bittiğinde
+   React tarafı bileşeni kaldırır, `prefers-reduced-motion` genel
+   kill-switch'i AYRICA durdurur. */
+@keyframes akis {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@utility animate-akis {
+  animation: akis 2.4s linear infinite;
+  background-size: 200% 100%;
+}
+/* akis-gradyan — `animate-akis`in kaydığı gradyan zemini, marka token'larıyla
+   (`marka-doku-yan` utility'siyle AYNI ilke: rastgele/ham renk yerine `var(--color-
+   *)`) — karıştırma adımının şeridi bu ikisini BİRLİKTE kullanır. */
+@utility akis-gradyan {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-natural-sage-light),
+    var(--color-natural-accent),
+    var(--color-natural-sage-light)
+  );
+}
+
+/* G30 Faz 0 — global taban (docs/arsiv/design-handoff-tema-v2/TOKENS.css'in <style>
+   yorum bloğundan birebir çıkarıldı). Bu bölümdeki kurallar KATMANSIZDIR
+   (herhangi bir @layer İÇİNE KONMADI) — Tailwind v4'te katmansız CSS tüm
+   layer'ları yener; odak halkası kuralı bu yüzden BİLEREK burada. */
+@keyframes nabiz {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+/* Reduced-motion için AYRI bir kural YAZILMADI: aşağıdaki
+   `@media (prefers-reduced-motion: reduce)` bloğu `*` seçicisiyle
+   animation-duration'ı 0.01ms'e indirip iteration-count'u 1'e sabitler —
+   sonsuz nabız da bu genel kill-switch ile söner. */
+@utility animate-nabiz {
+  animation: nabiz 1.6s ease-in-out infinite;
+}
+
+/* TOKENS.css: `::selection{background:rgba(5,150,105,.22)}` — natural-accent
+   renginin (o zamanki #059669) tam %22'si. color-mix() koyu temada accent
+   token'ıyla birlikte döner (prototip koyu karşılığını hiç tanımlamamıştı —
+   bilinçli iyileştirme, prototipten sapma).
+   G42 (K-G42-1) — açık natural-accent #047857'ye koyulaştı; bu kural
+   `var(--color-natural-accent)` ÜZERİNDEN geçtiği için TOKENS.css'in eski
+   #059669 literaliyle artık BİREBİR ÖRTÜŞMÜYOR (davranış otomatik izledi,
+   kod değişmedi) — yorum yalnız kaynak kaydı olarak kalır. */
+::selection {
+  background: color-mix(in srgb, var(--color-natural-accent) 22%, transparent);
+}
+
+/* Odak halkası — KATMANSIZ yazılır, @layer base İÇİNE KONMAZ: Tailwind
+   v4'te katmansız CSS tüm layer'ları yener, prototipin `!important`'ına
+   gerek kalmaz.
+   G30 Faz 4d (D2) — ÇİFT HALKA DÜZELTİLDİ: input.tsx/textarea.tsx (ve
+   native <select> render eden yerler) `focus-visible:outline-2
+   outline-offset-2 outline-natural-accent` TAŞIR — bu blok ONUNLA
+   ÇAKIŞIYORDU (iki halka birlikte görünüyordu). Çözüm kart §3/D2 AYNEN:
+   outline KALIR (WCAG 2.4.11/2.4.13 için güçlü, tek sinyal); buradan
+   YALNIZ box-shadow satırı kaldırıldı — border-color (v2 kimlik rengi)
+   KORUNDU. */
+input:focus, select:focus, textarea:focus {
+  border-color: var(--color-natural-accent);
+}
+
+/* Kaydırma çubuğu — TOKENS.css ile birebir; Firefox (`scrollbar-width`/
+   `scrollbar-color`) kuralı EKLENMEDİ (prototipte de yok). */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: var(--color-natural-border); border-radius: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Sayı input'u okları gizli (native spinner yerine bileşenin kendi arayüzü). */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] { appearance: textfield; }
+
+/* G113 C05 (K-G113-9, P16 D1) — placeholder natural-text-secondary + tam
+   opaklık: beyaz kartta 8.04:1 (eski natural-text-muted + opaklık .9 ile
+   4.34:1, AA-altı). Girilen metin natural-text ile ayrışır (Input/Textarea
+   placeholder sınıfı da aynı token'ı kullanır). Kapı: kontrast.test.ts
+   "G113 §3.2". */
+::placeholder {
+  color: var(--color-natural-text-secondary);
+  opacity: 1;
+}
+
+@utility hover-lift {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease-in-out,
+    background-color 200ms ease-in-out, border-color 200ms ease-in-out, color 200ms ease-in-out;
+  &:hover { transform: translateY(-2px); }
+}
+
+/* G28 Adım 1 — Yön 1 "Mühürlü Defter"in mono-rakam disiplininin zemini:
+   JetBrains Mono + tabular-nums (sabit genişlikli rakam, tablo kolonlarında
+   hizalanır). Yalnız yazı tipi + rakam varyantı — hizalama/boyut/ağırlık
+   YOK, onlar tüketici bileşenin işi. Bu adımda HİÇBİR bileşende KULLANILMAZ;
+   tutar/tarih/TC/telefon kolonları için Adım 2+. */
+@utility tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* G30 Faz 1 (B3) / G52 — sidebar (AppShell Sidebar nav) marka dokusu.
+   Dört katman: (1)(2) iki radial-gradient marka lekesi (hero-grad-1/2
+   token'ları), (3) 26px grain noktaları, (4) 150px döşeli yaprak deseni.
+   Ham ölçü/renk BİLEŞENE girmez, tek utility'de toplanır; SVG data-URI'de
+   `%23RRGGBB` biçiminde KODLANMIŞ HEX YOK (design-guard'ı atlatmaz).
+   G52 düzeltme turu 1 (Seçenek B, kullanıcı kararı 2026-09-05) — giriş
+   ekranının `marka-doku` tarifinin AA-güvenli kardeşi (Y7-7: giriş ekranı ve
+   `marka-doku` kalktı). Sidebar zemini beyaz metinle 4.60:1 verir — sınırda;
+   o tarifteki BEYAZ katmanlar (ışıma + grain + yaprak) zemini AÇIP menü metnini AA altına
+   (en kötü 3.68:1, ölçüm Opus incelemesi) düşürüyordu. G52 düzeltme turu 2
+   (Fable kararı 2026-09-05) — açık temada yaprak + grain MÜREKKEP tonunda
+   (koyulaştırır, metni açmaz), iki ışıma color-mix ile kısılmış (yeşil %20,
+   altın %23). Yaprak deseni döşemenin yalnız ~%13'ünü kaplar; bu yüzden
+   ölçüm yaprağın OLMADIĞI en kötü noktadan alınır: yeşil ışıma tepesi
+   4.52:1, altın ışıma tepesi 4.55:1, yaprak üstü ≥4.97:1 (ışıma yaprağın
+   üstünde boyanır; yalnız yaprak 5.10) (taban 4.60). Alt
+   bloktaki kullanıcı kartı (`bg-sidebar-foreground/5`, caption metin) G52
+   ÖNCESİNDE de 4.23:1 ile AA altındaydı (kapsam dışı borç, kapanış
+   raporunda kayıtlı); altın ışıma altında 4.17:1. Koyu temada dosyanın
+   SONUNDAKİ `.dark` override'ı beyaz tarifi BİREBİR uygular (koyu zeminde
+   en kötü 6.7:1).
+   `rgba(0, 0, 0, …)` ve `fill='black'` ham hex DEĞİLDİR — `.dark`
+   override'ındaki `rgba(255, 255, 255, …)` / `fill='white'` kalıbının aynasıdır; color-mix
+   emsali app.css'in ::selection kuralında zaten var. */
+@utility marka-doku-yan {
+  background-image:
+    radial-gradient(circle at 12% 16%, color-mix(in srgb, var(--color-hero-grad-1) 20%, transparent), transparent 46%),
+    radial-gradient(circle at 88% 84%, color-mix(in srgb, var(--color-hero-grad-2) 23%, transparent), transparent 45%),
+    radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1.4px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'%3E%3Cpath d='M20 90 C20 55 50 30 95 28 C98 65 68 95 20 90 Z' fill='black' opacity='.06'/%3E%3C/svg%3E");
+  background-size: auto, auto, 26px 26px, 150px 150px;
+}
+
+/* G52 düzeltme turu 1 — sidebar'ın sağ-alt dekoratif filizi: açık temada
+   SİYAH siluet (zemini koyulaştırır — alt bloktaki kullanıcı kartı metnini
+   AÇMAZ), koyu temada renkli logo (dosya sonundaki .dark
+   override'ı). Opaklık ARTIK bileşende değil burada — tek kaynak. */
+@utility filiz-yan {
+  filter: brightness(0);
+  opacity: 0.08;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Koyu tema — token override. Bileşenler `dark:` öneki YAZMAZ (design-guard
+   yasağı korunur); yalnız bu değerler değişir, ekranlar kendiliğinden koyulaşır.
+   G30 Faz 0 (K1, PROTOTİP BİRE-BİR) — docs/arsiv/design-handoff-tema-v2/TOKENS.css
+   `.t-koyu` bloğu koyu paletin YENİ tek kaynağı. G28'in koyu 7 token
+   BİLİNÇLİ KORUNDU kararı bu planla SONA ERDİ — surface-raised/cream/
+   border/border-subtle değişti (sage/accent/gold/sidebar/sidebar-item-active
+   DEĞİŞMEDİ, TOKENS.css'le ÖZDEŞ kaldı). Gevşetilen kontrast assert'leri
+   apps/web/tests/kontrast.test.ts'te yorumla işaretli, kapanış raporu
+   docs/audit/30-tema-v2.md. */
+.dark {
+  /* G30 Faz 0 (K1) — TOKENS.css --raised: eski #1D2822 → yeni #16211B;
+     --cream: eski #2A362E → yeni #1B2721; --border: eski #5E7467 (G17 T12,
+     3:1 arayüz kapısı) → yeni #22302A — kapı ARTIK KARŞILANMIYOR (1.20:1,
+     BİLİNÇLİ geri alındı, K1); --subtle: eski #44554B → yeni #1E2A24.
+     G113 D16 kayıt: kart/tablo ayracı dekoratif; kontrol sınırı K-G113-9 ile
+     natural-border-strong'a taşındı (aşağıda, 3.54:1). */
+  --color-natural-surface: #0E1512;
+  --color-natural-surface-raised: #16211B;
+  --color-natural-cream: #1B2721;
+  /* TÜRETİLDİ: TOKENS.css'te yok; v2 koyu cream (#1B2721) ↔ border (#22302A)
+     kanal ortalamasından: rgb(27,39,33)+rgb(34,48,42) / 2 = rgb(31,44,38) =
+     #1F2C26. Ölçüm: raised ile 1.14; merdiven raised 1.00 → cream 1.07 →
+     subtle 1.11 → hover 1.14 → border 1.20 (kontrast.test.ts). */
+  --color-natural-hover: #1F2C26;
+  --color-natural-text: #C6D2CA;
+  --color-natural-text-secondary: #B3C2B8;
+  --color-natural-text-muted: #8AA090;
+  --color-natural-border: #22302A;
+  --color-natural-border-subtle: #1E2A24;
+  /* G101 — koyu karşılığı (rol + gerekçe: açık tema bildirimindeki yorum).
+     TÜRETİLDİ: koyu natural-text-muted (#8AA090) kanallarının ×0.75
+     ölçeklemesi → rgb(104, 120, 108) = #68786C; ton korunur, yalnız açıklık
+     düşer. Ölçüm (≥ 3:1): natural-surface-raised 3.54 · natural-surface 3.96 ·
+     natural-hover 3.11 (kontrast.test.ts G101 — üçü kapılı);
+     natural-cream 3.31 yalnız ölçüm kaydı, testte DEĞİL. Koyu
+     natural-border (1.20:1) DEĞİŞMEDİ. */
+  --color-natural-border-strong: #68786C;
+  --color-natural-sage: #34D399;
+  --color-natural-sage-light: #6EE7B7;
+  --color-natural-accent: #10B981;
+  --color-natural-gold: #F0B553;
+  --color-natural-text-strong: #E9F1EB;
+  /* natural-beige raised'ı İZLER (yukarıdaki yeni --color-natural-surface-raised). */
+  --color-natural-beige: #16211B;
+
+  /* G30 Faz 0 (K1) — TOKENS.css --shadow: `0 1px 2px rgba(0,0,0,.30),
+     0 1px 3px rgba(0,0,0,.20)` (eski G17 alfaları .45/.35'ten DÜŞÜRÜLDÜ);
+     --shadowhov: v2 TEK katman `0 4px 14px -2px rgba(0,0,0,.40)` (eski iki
+     katman terk edildi). shadow-popover v2'de YOK — DOKUNULMADI. */
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.30), 0 1px 3px 0 rgb(0 0 0 / 0.20);
+  --shadow-popover: 0 8px 24px -4px rgb(0 0 0 / 0.65), 0 2px 6px -2px rgb(0 0 0 / 0.5);
+  --shadow-card-hover: 0 4px 14px -2px rgb(0 0 0 / 0.40);
+
+  /* G30 Faz 0 (K1) — TOKENS.css koyu semantic çiftleri: success #81C995 /
+     succbg rgba(30,70,32,.40) yarı-saydam (eski #052E16 DÜZ renk YERİNE —
+     kart zemini üstünde ölçülür, kontrastOranı zemin olarak
+     natural-surface-raised alır); danger #EF9A9A / dangbg
+     rgba(211,47,47,.16); warning #FFB74D / warnbg rgba(230,81,0,.16); info
+     #64B5F6 / infobg rgba(25,118,210,.16). danger-solid/info-text/
+     info-border/neutral(-bg) BİLİNÇLİ override EDİLMEZ (DEĞİŞMEDİ — G17
+     kalıbı aynen sürer). */
+  --color-semantic-success: #81C995;
+  --color-semantic-success-bg: rgb(30 70 32 / 0.40);
+  --color-semantic-danger: #EF9A9A;
+  --color-semantic-danger-bg: rgb(211 47 47 / 0.16);
+  --color-semantic-warning: #FFB74D;
+  --color-semantic-warning-bg: rgb(230 81 0 / 0.16);
+  /* G41 Görev 18 — koyu kenarlık, açık taraftakinden BİR TON DAHA DOYGUN
+     (info-border'ın açık #90CAF9/koyu #1D4ED8 arasındaki "koyuda daha
+     doygun" ilişkisiyle AYNI ilke): Deep Orange 600 (#F4511E),
+     natural-surface-raised (koyu kart) ile 4.77:1 — AA-üstü, warning-bg'nin
+     koyu yarı-saydam kompozitiyle 4.05:1 (kontrast.test.ts). */
+  --color-semantic-warning-border: #F4511E;
+  --color-semantic-info: #64B5F6;
+  --color-semantic-info-bg: rgb(25 118 210 / 0.16);
+  --color-semantic-info-text: #93C5FD;
+  --color-semantic-info-border: #1D4ED8;
+  --color-semantic-neutral: #D1D5DB;
+  --color-semantic-neutral-bg: #1F2937;
+
+  /* G30 Faz 0 (K1) — TOKENS.css koyu sınıf renkleri: class-1 eski #5EEAD4 →
+     yeni #2DD4BF; class-2 eski #FCD34D → yeni #FCA95C; class-4 eski
+     #F0ABFC → yeni #E879F9. class-3/5/6 v2 ile ÖZDEŞ, DEĞİŞMEDİ. */
+  --color-class-1: #2DD4BF;
+  --color-class-2: #FCA95C;
+  --color-class-3: #93C5FD;
+  --color-class-4: #E879F9;
+  --color-class-5: #FDA4AF;
+  --color-class-6: #C4B5FD;
+
+  /* G30 Faz 0 (K1) — v2 yarı-saydam zeminler + hero gradyan (10 token, koyu).
+     Açık dilimin AYNI "hiçbir bileşende KULLANILMAZ" kalıbı — bkz. @theme
+     bloğundaki açık karşılığının yorumu. */
+  --color-natural-accent-bg: rgb(16 185 129 / 0.14);
+  --color-natural-gold-bg: rgb(240 181 83 / 0.19);
+  --color-class-1-bg: rgb(45 212 191 / 0.14);
+  --color-class-2-bg: rgb(252 169 92 / 0.14);
+  --color-class-3-bg: rgb(93 140 255 / 0.15);
+  --color-class-4-bg: rgb(232 121 249 / 0.14);
+  --color-class-5-bg: rgb(253 164 175 / 0.14);
+  --color-class-6-bg: rgb(196 181 253 / 0.14);
+  --color-hero-grad-1: rgb(52 211 153 / 0.34);
+  --color-hero-grad-2: rgb(240 181 83 / 0.24);
+
+  --color-sidebar: #020617;
+  --color-sidebar-foreground: #E9F1EB;
+  /* G30 Faz 2 (§3) — koyu tema YENİ TOKEN GEREKTİRMEDİ demek yanlıştı:
+     `--sidebar-hover` açık temada YENİ, koyu temada TOKENS.css `.t-koyu
+     --sbhov` değeriyle BİREBİR aynı geliyor (v2 kaynağı — G30 Faz 0'ın
+     "prototip bire-bir" ilkesi burada da geçerli). Mevcut opaklık
+     sınıflarının (fg/5≈#0F172A, fg/10≈#16211B, fg/20≈#1E293B) #020617
+     zemini üstündeki kompozitleri v2 solid hedefleriyle ölçüm gürültüsünde
+     ZATEN örtüşüyordu — bu yüzden koyu tema DAVRANIŞ olarak DEĞİŞMEDİ,
+     yalnız artık AÇIK bir token'a bağlandı (opaklık sınıfı DEĞİL). sidebar
+     (#020617) ile ayrımı 1.22 (kontrast.test.ts, kayıt amaçlı — AA kapısı
+     YOK, hover zaten dekoratif zemin). */
+  --color-sidebar-hover: #16211B;
+
+  /* G13 — logo gövde+toprak koyu temada açık tona döner (kullanıcının koyu
+     sürümü); güneş/yaprak token'ları bilinçli override EDİLMEZ.
+     G30 Faz 0 (K1) — TOKENS.css --logostem koyu: eski #C8D3C5 → yeni
+     #C6D2CA. */
+  --color-logo-stem: #C6D2CA;
+  /* sidebar-item-active koyu: canlı İlkadım `bg-emerald-600/30` — emerald-600
+     (#059669) %30 opaklık ⊕ slate-950 (#020617) zemin kompoziti, düz
+     alfa-karışımı ile hesaplandı: 0.3×rgb(emerald-600) + 0.7×rgb(slate-950)
+     ≈ rgb(3,49,48) = #033130 (task-8-brief.md tablosu). */
+  --color-sidebar-item-active: #033130;
+
+  /* v1.1 G12 — kategori (accent) koyu çiftleri: metin Tailwind-300 / zemin
+     Tailwind-950 tonu; ampirik kapı apps/web/tests/kontrast.test.ts (AA). */
+  --color-accent-purple: #d8b4fe;  --color-accent-purple-bg: #3b0764;
+  --color-accent-orange: #fdba74;  --color-accent-orange-bg: #431407;
+  --color-accent-pink: #f9a8d4;    --color-accent-pink-bg: #500724;
+  --color-accent-sky: #7dd3fc;     --color-accent-sky-bg: #082f49;
+  --color-accent-amber: #fcd34d;   --color-accent-amber-bg: #451a03;
+  --color-accent-blue: #93c5fd;    --color-accent-blue-bg: #172554;
+
+  /* G28 Adım 1 — Patika ailesi koyu karşılıkları. done/next sage-light/gold
+     koyu kardeşleriyle hizalı — G30 Faz 0'da zemin (natural-surface-raised)
+     değişince oranlar da güncellendi: kartta 10.87:1 / 9.03:1 — AA. info
+     YENİ renk, kendi koyu tonu türetildi (8.63:1 — AA). idle artık G30 Faz 0
+     (K1) ile natural-border TAKMA-ADI (#22302A, eski kum-türevi #524B40
+     DEĞİL) — PASİF RAY, metin DEĞİL: kartta 1.20:1, border-subtle'ın koyu
+     rungu (1.11:1) ile AYNI mertebe; AA kapısı EKLENMEZ, ölçüm burada
+     kayıtlı (kontrast.test.ts yalnız varlık + açık≠koyu doğrular). */
+  --color-path-done: #6EE7B7;
+  --color-path-next: #F0B553;
+  --color-path-info: #8FC1E6;
+  /* G30 Faz 0 (K1) — path-idle koyu natural-border TAKMA-ADI: eski #524B40
+     (G28 kum-türevi koyu) → yeni #22302A (yukarıdaki natural-border ile
+     AYNI hex — açık temadaki idle≙border ilişkisi iki temada da tutar). */
+  --color-path-idle: #22302A;
+}
+
+/* G52 düzeltme turu 1 — koyu temada sidebar dokusu giriş ekranının eski
+   marka dokusu tarifiyle BİREBİR aynı (beyaz katmanlar, TAM güç ışıma; koyu zeminde en
+   kötü 6.7:1 — AA rahat), filiz de renkli logoya döner (%10). Bu iki kural
+   @layer DIŞINDA ve utility'lerden SONRA geldiği için onları ezer (Tailwind
+   v4'te katmansız CSS tüm layer'ları yener — app.css'in odak-halkası kuralı
+   AYNI kalıbı kullanır). Yalnız background-image ezilir; `background-size`
+   utility'den miras kalır (değerler zaten aynı). `dark:` öneki YOK — tema
+   `.dark` seçicisiyle CSS'te yaşar (design-guard yasağı korunur). */
+.dark .marka-doku-yan {
+  background-image:
+    radial-gradient(circle at 12% 16%, var(--color-hero-grad-1), transparent 46%),
+    radial-gradient(circle at 88% 84%, var(--color-hero-grad-2), transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.4px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' viewBox='0 0 150 150'%3E%3Cpath d='M20 90 C20 55 50 30 95 28 C98 65 68 95 20 90 Z' fill='white' opacity='.05'/%3E%3C/svg%3E");
+}
+
+.dark .filiz-yan {
+  filter: none;
+  opacity: 0.1;
+}
+
+/* G113 D28 (§12 S14) — Windows yüksek karşıtlık / zorlu renk kipi: tarayıcı
+   arka plan renklerini kaldırır, yalnız sistem renkleri kalır. Renkle
+   gösterilen "seçili / geçerli" durumlar bu kipte kaybolmasın diye dört
+   durum çerçeveyle belirtilir: seçili sekme, işaretli radyo, geçerli sayfa
+   bağlantısı ve açık anahtar. Rozet (Badge) köküne T3'te eklenen
+   `.rozet-kenarlik` sınıfı bu kipte 1 px çerçeve alır. Blok katmansızdır ve
+   koyu bloktan SONRA gelir (katmansız CSS tüm katmanları yener; odak halkası
+   kuralıyla aynı kalıp). design-guard bu kipi ölçemez — tokens.test.ts
+   bloğun varlığını ve dört seçiciyi statik kilitler. Sistem renklerini
+   kapatan bildirim KULLANILMAZ: kullanıcının seçtiği zorlu renk teması
+   korunur. */
+@media (forced-colors: active) {
+  [role="tab"][aria-selected="true"],
+  [role="radio"][data-state="checked"],
+  [aria-current="page"],
+  [role="switch"][data-state="checked"] {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  .rozet-kenarlik {
+    border: 1px solid CanvasText;
+  }
+}

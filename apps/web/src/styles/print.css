@@ -1,0 +1,131 @@
+/* apps/web/src/styles/print.css
+ * teknik-mimari.md §9.2 "küçük zorunlular" — @media print İSKELETİ.
+ * İlk kullanıcılar (yoklama geçmişi dökümü, kura tutanağının ekran sürümü —
+ * asıl tutanak PDF'i Edge'de üretilir, §7.2b) sonraki aşamalarda bu temel
+ * üzerine kurar; bugün yalnız navigasyon/aksiyon gizleme + sayfa boyutu +
+ * arkaplan sabitleme var.
+ *
+ * Component class'larına DEĞİL, özniteliğe/elemente dayanır: Sidebar (`nav`)
+ * ve Topbar (`header`) kök öğelerine `data-print-hidden` eklendi (bkz.
+ * components/layout/sidebar.tsx, components/layout/topbar.tsx); butonlar
+ * native `<button>` elemanı üzerinden (components/ui/button.tsx) gizlenir.
+ *
+ * G93-E — yazdırma katmanı sözleşmesi (öznitelik tabanlı, dört terim):
+ * `[data-print-baslik]` yalnız `PageHeader`ın kökünde; `[data-print-govde]`
+ * bir ekranın kendi içeriği (bir yazdırma alanı `data-print-area` mount
+ * OLMADIĞINDA düz Ctrl+P'de BASILIR, mount olduğunda gizlenir — aşağıdaki
+ * `:has()` kuralı); `[data-print-hidden]` araç/filtre şeridi, HER ZAMAN
+ * (yazdırma alanı olsun olmasın) gizli; `[data-print-yazi="serif"]` resmî
+ * yazı/sözleşme/hatırlatma gövdesi için yazı ailesi kuralı. Ortak antet
+ * bileşeni `components/ui/yazdirma-anteti.tsx`.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  [data-print-hidden],
+  button {
+    display: none !important;
+  }
+
+  /* G93-E Görev A1 — bir yazdırma alanı (`data-print-area`, ör. "Listeyi
+   * Yazdır" tıklanınca mount olan rapor) DOM'dayken sayfanın kendi başlığı
+   * (`PageHeader`, `data-print-baslik`) VE ekran içeriği (`data-print-govde`)
+   * kağıda karışmasın; yazdırma alanı YOKKEN (düz Ctrl+P) ikisi de NORMAL
+   * basılır — önceki koşulsuz `print:hidden` düz Ctrl+P'yi başlıksız/boş
+   * bırakıyordu (İnceleme Odağı 1).
+   */
+  body:has([data-print-area]) [data-print-baslik],
+  body:has([data-print-area]) [data-print-govde] {
+    display: none !important;
+  }
+
+  /* G93-E — resmî yazı/sözleşme/eksik evrak yazısı/hatırlatma gövdesi serif;
+   * liste/rapor varsayılanı (bu kural uygulanmayan alanlar) sans kalır. */
+  [data-print-yazi='serif'] {
+    font-family: ui-serif, Georgia, 'Times New Roman', serif;
+  }
+
+  /* G93-E — yazdırma alanı gövdesi/tablosu punto kuralı (11pt gövde,
+   * 10.5pt tablo — A4 sayfada okunabilir yoğunluk). */
+  [data-print-area] {
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  [data-print-area] table {
+    font-size: 10.5pt;
+  }
+
+  /* G93-E — tarayıcının bağlantı URL'sini parantez içinde eklemesi
+   * (Chrome/Firefox varsayılanı) yazdırma alanındaki bağlantıları
+   * (ör. kura doğrulama URL'si) okunmaz hâle getiriyordu. */
+  a[href]::after {
+    content: none;
+  }
+
+  body {
+    background: white;
+    color: black;
+  }
+
+  /* G17 T21 — data-print-area TAŞIMAYAN sayfalar: koyu temada .dark sınıfı
+   * yazdırma sırasında DOM'da kalır; zemin beyaza dönerken metin koyu temanın
+   * açık grisinde kalıyordu (gövde 1.56:1, başlık 1.15:1 — kağıt boş çıkar).
+   * Tema NE OLURSA OLSUN: beyaz zemin, siyah metin. `background: transparent`
+   * (shorthand) koyu kart/rozet zeminlerini VE degradeleri (background-image)
+   * birlikte kapatır; [data-print-area] kuralları daha yüksek özgüllükle
+   * (öznitelik seçicisi > element seçicisi) beyaz zemini korumaya devam eder.
+   * SVG grafikler etkilenmez (fill/stroke sunum özniteliği, background değil).
+   */
+  body * {
+    background: transparent !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
+
+  /* Aşama 16 Dalga 2 Görev 13 — /announcements İncele sekmesi
+   * (features/announcements/components/yazdir-onizleme.tsx). Ekranın geri
+   * kalanı (sekme çubuğu, sayfa başlığı) ayrı mekanizmalarla gizlenir
+   * (yukarıdaki `button` kuralı + `data-print-baslik`/`:has()` kuralı — G93-E);
+   * bu kural yalnız BASILAN önizleme kartının koyu temada (.dark token
+   * override'ları) SİYAH zemin/AÇIK metinle çıkmasını engeller — yazdırma her
+   * zaman kağıda-doğal beyaz-zemin/siyah-metin varsayar, aktif tema NE OLURSA
+   * OLSUN.
+   */
+  [data-print-area],
+  [data-print-area] * {
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
+
+  /* G19 Görev 5 (B4) — çok sayfalı tablolar: satır sayfa sınırında
+   * bölünmesin, başlık her sayfada tekrar etsin (tarayıcı varsayılanına
+   * emanet edilmez). */
+  [data-print-area] tr {
+    break-inside: avoid;
+  }
+  [data-print-area] thead {
+    display: table-header-group;
+  }
+  /* G19 Görev 5 (A6) — koyu tema kenarlık rengi (#1E2A24 vb.) kağıda
+   * taşınmasın; nötr gri. */
+  [data-print-area],
+  [data-print-area] * {
+    border-color: gray !important;
+  }
+
+  /* G41 Görev 14 — Aday Kartı TOPLU (A4×4) yazdırma görünümü
+   * (features/lottery/components/aday-karti.tsx). Kart, satır sınırında
+   * bölünmesin (break-inside: avoid — [data-print-area] tr kuralının kart
+   * eşdeğeri); her 4. karttan sonra yeni sayfa (.aday-karti-sayfa-sonu,
+   * bileşende (index+1)%4===0 satırlarına eklenir). */
+  .aday-karti-izgara > * {
+    break-inside: avoid;
+  }
+  .aday-karti-sayfa-sonu {
+    break-after: page;
+  }
+}

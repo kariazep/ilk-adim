@@ -1,0 +1,44 @@
+-- Aşama 13 Görev 9 — KRİTİK bulgu (E2E'de canlı yakalandı, task-9-report.md'de
+-- ayrıntılı): `subscriptions_select` (20260727214711_platform.sql) kurulduğu
+-- günden beri owner/admin İLE SINIRLIYDI:
+--   for select using ( organization_id in (select current_org_ids())
+--                       and current_role(organization_id) in ('owner','admin') )
+-- Bu, iki tüketiciyi FARKINDA OLUNMADAN BOZUYORDU (ikisi de teacher/parent
+-- rolünde ÇAĞRILIYOR):
+--   1. guards.tsx#RequireActiveSubscription (Aşama 13 Görev 2) — TÜM
+--      korumalı ağacı sarar, HER role (owner/admin/teacher/parent) için
+--      çalışır. fetchSubscription teacher/parent olarak çağrılınca RLS
+--      satırı SESSİZCE filtreler (`.maybeSingle()` → null, HATA DEĞİL) →
+--      isExpired(null) fail-closed → true → teacher/parent HER ZAMAN
+--      /subscription-expired'a düşer, aboneliğin GERÇEK durumundan BAĞIMSIZ.
+--      Sonuç: teacher/parent rolündeki HİÇBİR hesap uygulamayı KULLANAMIYOR
+--      (davet-giris.spec.ts E2E'sinde canlı kanıtlandı — "Aboneliğin sona
+--      erdi" ekranı, bir dakika önce açılmış trial'ı olan taze bir okulda).
+--   2. features/fees/api.ts#fetchOrgFeatures (Aşama 12) — fees/lottery/ai
+--      ekranlarının BEŞ tüketicisi (routes/fees/index.tsx, fees/plans.tsx,
+--      children/detail.tsx, dashboard.tsx, lottery/applications.tsx) AYNI
+--      tabloyu AYNI şekilde okur. teacher/parent için AYNI RLS filtrelemesi
+--      → NO_SUBSCRIPTION_FEATURES (fees/lottery/ai HEPSİ false) → bu
+--      ekranlar teacher/parent'a planın GERÇEK özelliklerinden BAĞIMSIZ
+--      "özellik yok" gösteriyordu.
+--
+-- KÖK NEDEN: subscriptions_select tasarlandığında (Görev 1, MVP'nin en
+-- başı) "abonelik/faturalama bilgisi owner/admin işi" varsayımı MANTIKLI
+-- görünüyordu — ama sonraki aşamalar (12/13) bu tabloyu app-geneli erişim
+-- kapısı VE özellik-bayrağı kaynağı olarak TÜM rollere açık tüketicilerden
+-- okumaya başladı, RLS hiç GENİŞLETİLMEDİ.
+--
+-- ÇÖZÜM: organizations_select İLE AYNI kalıba (20260727221226_domain_core.sql
+-- YOK — organizations_select zaten platform.sql'de role-kapısız, yalnız
+-- current_org_ids()) hizalanır — rol koşulu KALDIRILIR, yalnız org üyeliği
+-- (current_org_ids() zaten status='active' filtreler — askıya alınmış üye
+-- hâlâ HİÇBİR ŞEY göremez) kalır. `note`/`seats`/`feature_overrides`
+-- kolonları teacher/parent'a da açılır (mahremiyet notu: `note` platform
+-- admin'in serbest metin alanı — ör. "manuel uzatıldı, ödeme telefonda
+-- teyit edildi" — hassasiyeti DÜŞÜK, ekranda hiçbir yerde teacher/parent'a
+-- GÖSTERİLMİYOR, yalnız ham REST erişimi teorik olarak mümkün; bu risk,
+-- ÜRÜNÜN TAMAMEN KULLANILAMAZ OLMASI riskinden KIYASLANAMAYACAK KADAR
+-- küçük — kontrolör kararı gerekmeden ilerlenebilecek net bir düzeltme).
+drop policy "subscriptions_select" on subscriptions;
+create policy "subscriptions_select" on subscriptions
+  for select using ( organization_id in (select public.current_org_ids()) );

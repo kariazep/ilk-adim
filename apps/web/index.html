@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Hex, app.css @theme --color-sidebar token'ının AÇIK tema değeri —
+         G17 T41: theme-init.js (ilk boyama) ve lib/theme.ts uygulaTema
+         (canlı değişim) bu meta'yı aktif temaya göre günceller. -->
+    <meta name="theme-color" content="#0F8743" />
+    <!-- G13 — marka: başlık lib/brand.ts metinleriyle AYNI tutulur;
+         favicon varlıkları public/ altında (kullanıcı tasarımı logo). -->
+    <title>İLK ADIM PORTAL — Okul Yönetim Sistemi</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- FOUC önleyici: koyu tema tercihini ilk boyamadan ÖNCE uygular.
+         Satır-içi DEĞİL — masaüstünün içerik güvenlik kuralında
+         'unsafe-inline' yok (apps/desktop/src/ana/kurallar/icerik-guvenligi.ts),
+         bu yüzden ayrı dosya + 'self' kaynağı (bkz. public/theme-init.js). -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

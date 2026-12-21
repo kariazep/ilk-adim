@@ -1,0 +1,6 @@
+default_version = '1.3.3'
+# pgTAP extension
+comment = 'Unit testing for PostgreSQL'
+requires = 'plpgsql'
+relocatable = true
+superuser = false

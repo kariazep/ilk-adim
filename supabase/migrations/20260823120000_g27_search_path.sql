@@ -1,0 +1,73 @@
+-- G27 ORTA turu — Faz 1: search_path sabitlemesi (bulgu #10 + kullanıcı
+-- kararı K3). Kaynak: docs/audit/09-guvenlik-denetimi.md §1 bulgu #10, ORTA.
+--
+-- KÖK NEDEN: prod advisor `function_search_path_mutable` iki fonksiyonu
+-- listeliyor — `set_updated_at()` (`20260727214711_platform.sql:129-131`)
+-- ve `lottery_shuffle(uuid[], bytea)` (`20260803120000_kura_shuffle.sql:
+-- 52-110`). `search_path` şema-arama yolu sabitlenmemiş fonksiyonlar,
+-- çağrıldıkları oturumun `search_path` ayarına göre farklı bir şemadaki
+-- aynı adlı bir nesneyi çözebilir (şema-gölgeleme). Standart sertleştirme
+-- eksiğidir.
+--
+-- #10 yalnız `set_updated_at` içindi. `lottery_shuffle` İÇİN rapor §6
+-- ("Yöntem notu — çürütülen iddialar") "kura bütünlüğü açısından riskli"
+-- iddiasını AÇIKÇA ÇÜRÜTMÜŞTÜ: fonksiyon `SECURITY DEFINER` DEĞİL ve
+-- `anon`/`authenticated` rollerinin HİÇBİRİNİN çalıştırma yetkisi yok
+-- (`:111`'deki `revoke ... from public, anon, authenticated` zaten kapalı
+-- tutuyor) — bu çürütme GEÇERLİLİĞİNİ KORUYOR, bu migration onu YENİDEN
+-- AÇMIYOR. Buna rağmen prod advisor `lottery_shuffle`'ı da WARN listesine
+-- alıyor (advisor `SECURITY DEFINER` ayrımı yapmadan TÜM search_path'i
+-- sabit olmayan fonksiyonları işaretler). KULLANICI KARARI K3 (2026-08-18):
+-- `lottery_shuffle` bu migration'a DAHİL edildi — `alter function ... set
+-- search_path` davranışsız bir sertleştirmedir (kura karıştırma mantığına,
+-- ACL'ine dokunmaz), advisor tamamen temizlenir.
+--
+-- YÖNTEM: yalnız `alter function ... set search_path` — `create or replace`
+-- KULLANILMAZ. `alter ... set` fonksiyon GÖVDESİNE ve ACL'ine (grant/revoke
+-- durumuna) dokunmaz, yalnız `proconfig` meta-verisini yazar. `create or
+-- replace` ise gövdeyi yeniden yazar ve G27 KRİTİK turunun kök nedenini
+-- (hosted Supabase'de yeni/yeniden-tanımlanan fonksiyona `anon` doğrudan
+-- grant'ı basılması) YENİDEN TETİKLEME riski taşırdı — bu yüzden bilinçli
+-- olarak kaçınılıyor.
+--
+-- İmzalar birebir: `set_updated_at()` argümansız (`20260727214711_
+-- platform.sql:129`), `lottery_shuffle(uuid[], bytea)` (`20260803120000_
+-- kura_shuffle.sql:52`). `lottery_shuffle`'ın `:111`'deki
+-- `revoke ... from public, anon, authenticated` satırına DOKUNULMADI —
+-- zaten kapalı.
+--
+-- DÜZELTME TURU 1 — `lottery_shuffle` İÇİN `pgcrypto` İSTİSNASI: bu
+-- fonksiyonun gövdesi `digest(...)` çağırıyor (`20260803120000_kura_
+-- shuffle.sql:71` ve `:88`); `pgcrypto` bu kod tabanında `extensions`
+-- şemasında kurulu (`20260803110000_kura_sema.sql:23` — şema belirtilmeden
+-- `create extension`, Supabase'in hosted varsayılanı `extensions`'a
+-- yerleştirir, `public`'e DEĞİL). `search_path`'i yalnız `public` ile
+-- sabitlemek `digest()` çağrısını "function does not exist" ile kırar.
+-- Repo emsalleri AYNI istisnayı zaten uyguluyor: `20260803130000_kura_
+-- rpc.sql:70` (gerekçe yorumu) + `:92` (`lottery_lock_draw` — tam olarak
+-- `lottery_shuffle`'ı ÇAĞIRAN fonksiyon, `set search_path = public,
+-- extensions` kullanıyor), ayrıca `20260808140000_merkez_rpc_kura.sql:43`
+-- ve `20260812140000_g20_lokasyon_yetki.sql:162`. `docs/audit/09-guvenlik-
+-- denetimi.md` Alan 2 de "tek istisna gerekçesi kodda belgeli: pgcrypto
+-- için `public, extensions`" diyerek bu deseni doğruluyor. Bu yüzden
+-- `lottery_shuffle` `public, extensions` alır, `set_updated_at()` (dış
+-- şema bağımlılığı yok) yalnız `public` alır.
+--
+-- Bu fark VARSAYIMLA değil, yerel `npx supabase test db` koşumunda
+-- `lottery_shuffle`'ı yalnız `public`'e sabitleyen ilk sürümün
+-- `16_kura_shuffle.sql`/`17_kura_rpc.sql`/`18_kura_islem.sql`'i
+-- `function digest(bytea, unknown) does not exist` hatasıyla KIRDIĞI
+-- GÖRÜLEREK tespit edildi (G27 ORTA turu Kart A, Opus'un onayladığı düzeltme
+-- turu 1).
+--
+-- İDEMPOTENT: `alter function ... set search_path = ...` aynı değere
+-- tekrar tekrar uygulanabilir, hata FIRLATMAZ.
+--
+-- GERİ ALMA (bu turun etkisini geri alır — advisor uyarısını YENİDEN AÇAR;
+-- yalnız bilinçli bir geri alma senaryosunda çalıştırın):
+--   alter function public.set_updated_at() reset search_path;
+--   alter function public.lottery_shuffle(uuid[], bytea) reset search_path;
+
+alter function public.set_updated_at() set search_path = public;
+
+alter function public.lottery_shuffle(uuid[], bytea) set search_path = public, extensions;

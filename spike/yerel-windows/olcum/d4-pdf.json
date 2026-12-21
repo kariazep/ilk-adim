@@ -1,0 +1,60 @@
+{
+  "tarih": "2026-11-09T14:06:38.885Z",
+  "makine": {
+    "os": "Windows 11 Pro for Workstations",
+    "surum": "10.0.26300",
+    "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "ramGb": 30.9,
+    "ansiKodSayfasi": "1254"
+  },
+  "surumler": {
+    "pdfLib": "1.17.1",
+    "fontkit": "1.1.1",
+    "node": "v24.18.0"
+  },
+  "iceAktarim": {
+    "adliDisaAktarim": true,
+    "fontkitDefault": true,
+    "ms": 161
+  },
+  "font": {
+    "kaynak": "supabase/functions/_shared/inter-base64.ts (INTER_REGULAR_BASE64)",
+    "bayt": 27472
+  },
+  "subsetFalse": {
+    "ok": true,
+    "sayfa": 2,
+    "bayt": 25129,
+    "embedMs": 2,
+    "cizimMs": 12,
+    "saveMs": 15,
+    "baslik": "%PDF-",
+    "fontAdiInter": true,
+    "hata": null
+  },
+  "subsetTrue": {
+    "ok": true,
+    "sayfa": 2,
+    "bayt": 9822,
+    "embedMs": 1,
+    "cizimMs": 7,
+    "saveMs": 7,
+    "baslik": "%PDF-",
+    "fontAdiInter": true,
+    "hata": null
+  },
+  "turkce": {
+    "metin": "Çocuğumuzun öğle yemeğinde şeker, süt ve ıspanak yoktur; üşüyen öğrencilere İstanbul yolundan gelen şal verilir. Bitişik harf denemesi: ğüşıöçİĞÜŞÖÇ. Çalışkan ÖĞRENCİ, ŞÜKRÜ ve ÇAĞLA için ğ, ü, ş, ı, ö, ç, İ, Ğ, Ü, Ş, Ö ve Ç harflerinin hepsi çizilir.",
+    "cizildi": true,
+    "glifEksik": []
+  },
+  "dosyalar": [
+    "spike/yerel-windows/veri/pdf-deneme/ornek-subset-false.pdf",
+    "spike/yerel-windows/veri/pdf-deneme/ornek-subset-true.pdf"
+  ],
+  "bellek": {
+    "rssOnceMB": 71.6,
+    "rssSonraMB": 133.5
+  },
+  "sureMs": 214
+}

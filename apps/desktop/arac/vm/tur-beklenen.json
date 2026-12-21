@@ -1,0 +1,157 @@
+[
+  {
+    "adres": "/",
+    "baslik": "Genel Durum",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/help",
+    "baslik": "Yardım Merkezi",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/attendance",
+    "baslik": "Yoklama",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/reports/new",
+    "baslik": "Günlük Rapor",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/children",
+    "baslik": "Öğrenciler",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/guardians",
+    "baslik": "Veliler",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/classes",
+    "baslik": "Sınıflar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/health",
+    "baslik": "Sağlık",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/documents",
+    "baslik": "Evrak",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/announcements",
+    "baslik": "Duyurular",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/daily-flow",
+    "baslik": "Günlük Akış",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/meeting-notes",
+    "baslik": "Görüşme Notları",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/gallery",
+    "baslik": "Galeri",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/calendar",
+    "baslik": "Takvim",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/fees",
+    "baslik": "Aidatlar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/finance/analytics",
+    "baslik": "Gelir-Gider",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/staff",
+    "baslik": "Personel",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/transport",
+    "baslik": "Servis",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/lottery/applications",
+    "baslik": "Kayıt ve Kura",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/reports/analytics",
+    "baslik": "Raporlar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings",
+    "baslik": "Ayarlar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/okul/bilgiler",
+    "baslik": "Okul",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/okul/kampusler",
+    "baslik": "Okul",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/okul/egitim-yili",
+    "baslik": "Okul",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/okul/yedekleme",
+    "baslik": "Okul",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/okul/guncelleme",
+    "baslik": "Okul",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/kayit/evrak",
+    "baslik": "Kayıt ve Onaylar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/kayit/kvkk",
+    "baslik": "Kayıt ve Onaylar",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/isleyis/gunluk-akis",
+    "baslik": "Günlük İşleyiş",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/isleyis/devamsizlik",
+    "baslik": "Günlük İşleyiş",
+    "hataDurumu": false
+  },
+  {
+    "adres": "/settings/hesabim",
+    "baslik": "Hesabım",
+    "hataDurumu": false
+  }
+]

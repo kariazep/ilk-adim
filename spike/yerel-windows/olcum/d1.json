@@ -1,0 +1,97 @@
+{
+  "tarih": "2026-11-09T04:11:57.548Z",
+  "makine": {
+    "os": "Windows 11 Pro for Workstations",
+    "surum": "10.0.26300",
+    "cpu": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "ramGb": 30.9,
+    "ansiKodSayfasi": "1254"
+  },
+  "indirmeler": [
+    {
+      "ad": "theseus-postgresql",
+      "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.11.1/postgresql-17.11.1-x86_64-pc-windows-msvc.zip",
+      "boyutBayt": 48338921,
+      "sha256": "4dee656719d4182055219765c29c9e692993d14ba0d1b4344dd24a8ff7296782",
+      "sha256Kaynak": "resmi .sha256"
+    },
+    {
+      "ad": "postgrest",
+      "url": "https://github.com/PostgREST/postgrest/releases/download/v16.5/postgrest-v16.5-windows-x86-64.zip",
+      "boyutBayt": 15077008,
+      "sha256": "17f595b0d8dd37473d0231417dea07c5ac9f791282ff5b017fae51ff29e5de2f",
+      "sha256Kaynak": "ilk indirme 2026-11-09"
+    }
+  ],
+  "acilmis": {
+    "postgresqlBayt": 123893488,
+    "binExeSayisi": 39,
+    "binDllSayisi": 23,
+    "pythonTclPerlDosyaSayisi": 31,
+    "icuVar": true,
+    "postgrestBayt": 120567232
+  },
+  "postgrest": {
+    "cikisKodu": 0,
+    "ilkSatir": "Usage: postgrest.exe [-v|--version] [-e|--example] ",
+    "zamanAsimi": false,
+    "kopyalananDll": [
+      "charset-1.dll",
+      "iconv-2.dll",
+      "icudt78.dll",
+      "icuin78.dll",
+      "icuio78.dll",
+      "icutu78.dll",
+      "icuuc78.dll",
+      "legacy.dll",
+      "libcrypto-3-x64.dll",
+      "libecpg.dll",
+      "libecpg_compat.dll",
+      "libexslt.dll",
+      "libpgtypes.dll",
+      "libpq.dll",
+      "libssl-3-x64.dll",
+      "libxml2.dll",
+      "libxslt.dll",
+      "lz4.dll",
+      "pkgconf-8.dll",
+      "python3.dll",
+      "python314.dll",
+      "z.dll",
+      "zstd.dll"
+    ]
+  },
+  "npm": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.1",
+    "electron-updater": "6.8.12"
+  },
+  "postgresql": {
+    "initdbMs": 4251,
+    "asciiPaylasilanDizinKullanildi": true,
+    "baslatMs": 270,
+    "durdurMs": 144,
+    "surum": "PostgreSQL 17.11 on x86_64-windows, compiled by msvc-19.51.36260, 64-bit",
+    "locale": {
+      "saglayici": "icu",
+      "datcollate": "en-US",
+      "datlocale": "en-US",
+      "encoding": "UTF8",
+      "collversion": "153.136"
+    },
+    "timezone": "UTC",
+    "siralama": {
+      "gomulu": "Adem,Âdem,ali,Ali,Çağla,Cem,Ceren,Ece,Elif,Ğ-test,Gül,Güneş,Ilgaz,İrem,Irmak,Işık,Işıl,ışık,Oğuz,Ömer,Onur,Oya,Öykü,Selin,Sevgi,Şule,Ufuk,Ülkü,Umut,Zeynep",
+      "dev": "Adem,Âdem,ali,Ali,Çağla,Cem,Ceren,Ece,Elif,Ğ-test,Gül,Güneş,Ilgaz,İrem,Irmak,Işık,Işıl,ışık,Oğuz,Ömer,Onur,Oya,Öykü,Selin,Sevgi,Şule,Ufuk,Ülkü,Umut,Zeynep",
+      "esit": true,
+      "fark": null
+    },
+    "kumeBoyutBayt": 41363439
+  },
+  "electron": {
+    "electron": "45.2.3",
+    "chrome": "156.0.8078.80",
+    "node": "24.22.2",
+    "acilisMs": 102
+  }
+}

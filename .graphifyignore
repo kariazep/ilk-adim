@@ -1,0 +1,10 @@
+# graphify kapsamı — kullanıcı kararı 2026-11-25: bilgi grafiği yalnız ürün kodunu kapsar
+# (apps + supabase + packages). Belgeler, eski deneme kodu ve depo araçları taranmaz.
+docs/
+spike/
+.claude/
+.github/
+legal/
+# Y6-1 — masaüstü paketinin indirilen ikilileri ve derleme çıktısı ürün kodu değildir.
+apps/desktop/.bin/
+apps/desktop/dist/
