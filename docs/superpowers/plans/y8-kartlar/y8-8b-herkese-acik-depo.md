@@ -1,6 +1,7 @@
 # Y8-8b — herkese açık depo ve lisans (ek kart)
 
-> **DURUM:** KOD VE BELGELER TAMAM 2026-12-21 — üç paket kabul edildi, kapılar yeşil; commit onayı bekliyor. Onay: kullanıcı
+> **DURUM:** AKTARILDI 2026-12-21 — kaynak `kariazep/ilk-adim` deposunda (geçmişsiz tek commit, yalnız `dev`); sırada 🔒
+> adımlar 3 – 5, `ci` sonucu ve kural commit'i (ayrıntı "Koşu kaydı"nda). Önceki durum: üç paket kabul edildi. Onay: kullanıcı
 > "Onaylıyorum" (üç paket; K-Y8-35 … K-Y8-39 hepsinde (a); K-YW-53 kurucu cümlesi önerilen metinle). Yeni depo adı
 > `kariazep/ilk-adim`. Commit, yeni depoya gönderim ve kural değişikliği için ayrı ayrı onay istenir; 🔒 adımlar kullanıcıda.
 
@@ -260,5 +261,35 @@ değiştirilmez.
   Kullanıcı: "Ben yaptım" (işçi pini Opus 5.5 → Opus 5.6). Lider kimliği model belgesinden doğruladı ve sürüm kuralının
   istediği öbür üç yeri güncelledi (ayar dosyası, teknik-mimari §13.2 ve §19, hafıza); ayrı commit, ayrı onay. Bu kartın üç
   işçisi Opus 5.5 ile koştu.
+- **🔒 adımlar 1 – 2 (2026-12-21).** Kullanıcı GitHub'ın gizli e-posta adresini bildirdi ve boş, herkese açık
+  `kariazep/ilk-adim` deposunu açtı. Lider ölçtü: görünürlük herkese açık, depo boş, dal yok.
+- **Aktarım öncesi tarama (özel depo `dev` ucu `017f0982`, ağaç özeti `4170ef99…`, 2 433 dosya).** Jeton kalıbı (GitHub,
+  Google, Supabase gizli anahtarı, özel anahtar bloğu) 0 dosya; yerel kısmı dolu kişisel posta adresi yalnız
+  `apps/web/src/lib/destek.ts` (K-Y8-39 (a)); açık depo bekçisi 8/8; `.gitattributes`te `export-ignore` yok.
+- **Aktarım (kullanıcı: "Evet, aktar").** Karttan sapma, onayda söylendi: ağaç geçici klasöre çıkarılmadı; aynı ağaca
+  `git commit-tree` ile geçmişsiz tek commit yazıldı. Yeni commit `5753bd29`: ebeveyn 0, ulaşılabilir commit 1, ağaç özeti
+  özel depodaki uçla aynı, yazar ve işleyen GitHub'ın gizli adresi, commit nesnesinde kişisel adres yok. Yalnız `dev`
+  gönderildi; yeni depoda varsayılan dal `dev`, `main` ve etiket yok. Çalışma klasöründe `origin` yeni depo, eski depo
+  `ozel-arsiv`; klasörün git e-postası gizli adrese çevrildi (yalnız bu klasör).
+- **Eski depoya gönderim reddedildi.** `57b51d01` ve `017f0982` kişisel adresle atılmıştı; GitHub'ın e-posta koruması
+  ("Block command line pushes that expose my email") gönderimi geri çevirdi. Koruma kullanıcının ayarıdır, etrafından
+  dolanılmadı. Sonuç: yerel `dev` yeni tek commit'e TAŞINMADI (eski geçmişte, `ozel-arsiv/dev`den 2 commit ileride); karar
+  kullanıcıda. Karar gelene dek yeni commit atılmaz ve eski depo arşivlenmez.
+- **Karar ve kapanış (kullanıcı: "Evet, yeniden yaz").** İki commit aynı ağaç, aynı mesaj ve aynı tarihle, GitHub'ın gizli
+  adresiyle yeniden yazıldı: `57b51d01` → `9d903602`, `017f0982` → `af69d4ce` (ağaç özetleri çift çift aynı, mesaj gövdeleri
+  aynı). Eski depoya gönderildi (`169c7069..af69d4ce`); bu kartta ve hafızada geçen eski iki kimlik artık yalnız bu
+  bilgisayarın yerel kaydındadır. Yerel `dev` yeni depodaki `5753bd29`a taşındı (`git reset --soft`; hazırlanmış fark boş)
+  ve `origin/dev`i izliyor; eski geçmiş `ozel-arsiv/dev` altında (2 310 commit). Yerel `main` dalı eski geçmişi taşır: yeni
+  depoya ASLA gönderilmez.
+- **Yeni depoda `ci` 1. koşusu YEŞİL.** 50890336090, commit `5753bd29`: `web` işi başarılı (yaklaşık 8,5 dakika), `masaustu`
+  işi başarılı (yaklaşık 26 dakika). Herkese açık depo, standart koşucular: ücret yok.
+- **🔒 adım 3 – 4 (2026-12-21).** Kullanıcı yeni jeton üretip `DAGITIM_JETONU` adıyla yeni depoya yazdı (eskisinin değeri
+  bulunamadı; GitHub değeri yalnız bir kez gösterir). Lider yalnız kaydın adını okudu; jetonun çalıştığı ilk yayım koşusunun
+  `Ön denetim` adımında görülecek. İş akışı izni salt okuma; dış katkıcı onayı GitHub varsayılanında (ilk kez katkı verenler
+  onay ister; iki iş akışında çekme isteği tetikleyicisi yok). "Private vulnerability reporting" kullanıcının onayıyla
+  ("Evet, aç") lider tarafından açıldı ve geri okundu.
+- **🔒 adım 5 (2026-12-22).** Kullanıcı eski depoyu arşivledi. Lider okudu: arşivli, özel; salt okunur — oraya artık
+  gönderim yapılamaz. Beş 🔒 adımın hepsi kapandı. Kalan: lider adımı 8'in devamı (Y8-8'in `deneme-0.9.0` etiketi, ayrı
+  onay) ve lider adımı 9 (kural commit'i, ayrı onay).
 - **Kart notu.** Eski depo adı canlı belgelerden yalnız `CLAUDE.md` (lider) ve `docs/runbooks/yayimlama.md`de geçiyor; rehber
   P1'in dosya listesinde değil ve taşıma bitene dek eski ad doğrudur: lider adımı 9'da ayrı onayla güncellenir.
