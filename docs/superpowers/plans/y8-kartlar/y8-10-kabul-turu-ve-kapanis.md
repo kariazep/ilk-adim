@@ -547,3 +547,31 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
   - Not: Y8-10'da `apps/web`, `packages` ve `supabase` altında değişen dosya yok (`git diff --name-only 2ea77da9..HEAD` bu üç
     klasörde 0 satır); `ui:dugme` raporunun not bölümleri (duyuru ekranında altı sekmenin tıklanamaması, üç "bulunamadı"
     tıklaması, bir etkisiz tıklama) bu kartın değişikliğinden gelmez — kapsam dışı bulgu olarak kullanıcıya bildirildi.
+- **Evre C adım 2 – 3 — commit ve gönderim (2026-12-22; kullanıcı: "Evet, commit ve gönder"):** kapı kaydı commit `1774cbfa`
+  (öncesinde `acik-depo-bekcisi` 8 / 8); `git log --format=%ae origin/dev..dev` üç commit'te de GitHub'ın gizli adresi;
+  `git push origin dev` → `2ea77da9..1774cbfa`; gönderim sonrası yerel `dev` = `origin/dev`, çalışma ağacı temiz.
+- **Evre C adım 4 — `ci` koşusu 51090557509 (`1774cbfa`): KIRMIZI.** `web` işi yeşil (8,5 dk). `masaustu` işi kırmızı
+  (29 dk): tür denetimi, lint, gömülü pgTAP ve duman adımları yeşil; "Birim testleri" adımı `1 failed | 107 passed (108)`.
+  - Düşen dosya `tests/yedek-yonetici.test.ts`, üç test. Kök düşüş tektir: "YG-3 — okuma ve yedek sonrası false; tek satır
+    yazılınca true; parola ya da kurtarma anahtarı değişince true" testinde, kurtarma anahtarı yenilendikten ve elle yedek
+    alındıktan sonraki `kapanistaGerekliMi()` iddiası `false` beklerken `true` aldı. Öbür ikisi ardıl düşüştür: test, parolayı
+    eski değerine döndüren satıra varmadan kesildiği için sonraki iki testte kilit açma `hata: 'yanlis'` verdi
+    (`kalanDeneme` 4, sonra 3).
+  - Bu kartla ilgisi: Y8-10 `apps/desktop/src` altında dosya değiştirmedi (`git diff --name-only 2ea77da9..HEAD --
+    apps/desktop/src` 0 satır) ve bu test dosyasına dokunmadı (değişen dört test dosyası `paket-deneme`, `paket-kurallari`,
+    `vm-adim-uret`, `vm-betik-bekcisi`). Aynı test aynı kaynakla yerelde bugün iki tam koşuda geçti (2139 ve 2161 test) ve
+    önceki iki `ci` koşusunda (50890336090, 51010776716) yeşildi.
+  - Kaynaktan ölçülen düzenek: `yedekYoneticisi` değişikliği veritabanının işlem numarasından okur (`izOku`:
+    `pg_current_snapshot()` alt ve üst sınırı; `degistiMi`: numara son yedeğin izinden farklıysa "değişti"). Kümenin ayar
+    dosyasına `autovacuum` yazılmıyor (`postgres.ts` `kumeKur` yalnız beş satır ekler), yani PostgreSQL'in kendi bakım işi
+    açıktır. **Varsayım (kanıtlanmadı):** yedek ile iddia arasına düşen bir bakım işlemi (otomatik `analyze`) işlem numarası
+    harcadı ve iddia `true` döndü; koşucunun yavaşlığı (dosya 195 sn sürdü) pencereyi büyütür. Koşucunun PostgreSQL günlüğü
+    elde olmadığı için doğrudan kanıt yok.
+  - Sonuç: düşüş bu kartın değişikliğinden gelmiyor; zamanlamaya bağlı bir test iddiası (ve üründe aynı düzeneğin
+    "değişiklik yokken kapanışta bir yedek daha alma" yan etkisi) kapsam dışı bulgudur. Lider düzeltme yapmadı; karar
+    kullanıcıya taşındı.
+  - **Yeniden koşu (kullanıcı: "Evet, yeniden koştur"; `gh run rerun --failed`, 2. deneme): YEŞİL.** `masaustu` işi 25,5 dk;
+    birim testleri `108 passed (108)`, `tests/yedek-yonetici.test.ts` 16 / 16 (dosya 82 sn; ilk denemede 195 sn), düşen YG-3
+    testi geçti; gömülü pgTAP `dosya=116 … toplam=4957 gecen=4957 basarisiz=0`; `DUMAN_OK`. Kaynak iki denemede aynıdır
+    (`1774cbfa`): düşüş zamanlamaya bağlıdır. Koşu GitHub'da yeşil görünür (2. deneme); ilk denemenin kırmızı kaydı durur.
+    Testin sağlamlaştırılması bu kartta yapılmadı — ayrı küçük paket, ayrı onay (kapsam dışı bulgu).
