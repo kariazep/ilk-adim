@@ -462,3 +462,74 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
     `surucu-y7.spec.ts`); koşu sonunda `electron.exe` / `postgres.exe` / `postgrest.exe` süreci 0.
   - **Evre A KABUL EDİLDİ (P1 ve P2; K1-1 … K1-7, K2-1 … K2-7).** Koşulmayanlar: tam pencere testleri, gömülü pgTAP, duman,
     `ui:tara`, `ui:dugme`, `apps/web` tam testleri (ürün kodu değişmedi; hepsi Evre C adım 1'de koşulur).
+- **2026-12-22 — Evre A commit'i:** `a45c1989` (19 dosya; kullanıcı onayı "Evet, commit at"; yalnız yerel).
+- **2026-12-22 — Evre B: P3 açıldı ve raporladı** (`y8-10-p3`, `claude-opus-5-6`, efor `high`, doğrulandı). Lider denetimi
+  (sanal makine öncesi):
+  - **Sahiplik:** `git status --short` beş dosya (`vm-kabul.ps1`, `misafir-senaryo.ps1`, `adim-uret.ts`, iki test dosyası);
+    hepsi paket listesinde. `misafir-surucu.ps1` ve `vm-durum.ps1` değişmedi. +1406 / −30 satır.
+  - **K3-1 … K3-4 (lider ölçtü):** iki test dosyası 239 / 239 · `npm run typecheck` çıkış 0 · `npm run lint` çıkış 0 ·
+    `AYRISTIRMA hata=0` · ana makine betiklerinde şifreleme komutu araması `0` · yeni satırlarda CR 0 · `apps/web` bekçileri
+    (açık depo, satır atıf, yerel anlatım, bulut) 148 / 148.
+  - **Güvenlik sınırları (lider okudu):** şifrelemeyi açan komut depoda TEK yerde, `misafir-senaryo.ps1` `Komut-DiskSifrele`
+    içinde; işlevin ilk iki satırı `Misafir-Engeli` korumasıdır (engel doluysa komuta ulaşılmaz). `okul-gecici` yalnız
+    `Gecici-Nokta-Al` ile alınır (K-21), yalnız `Gecici-Nokta-Sil` ile silinir: `Senaryo-Kos`un `finally` bloğunda (`K-21`
+    için) ve her koşunun başında; silmeden önce `temiz`e dönülür, açık makineye dokunulmaz, `temiz` hiçbir yerde silinmez.
+    K-22'de kurulum diski makine kapalıyken çıkarılır; `temiz`e dönüş geri takar.
+  - **Karttan sapma (kabul edildi; lider hatası):** kart K-21'in okul bacağına "Başka dosya seç → parola" yazmıştı. Üründe ve
+    rehberde (`acil-durum-provasi.md` "Okula dönüş" 3. adım) ev yedeği listede "Kopya kapatılırken alındı" adıyla durur ve
+    parola sorulmaz. Senaryo ürüne ve rehbere göre yazıldı.
+  - **P3'ün sanal makine notları:** K-23 sınırı (25 dakika) dar olabilir (tahmin 18 – 22 dakika) · K-23 (ii)'de geri yükleme
+    kesintiden önce biterse `kesinti-geri-yukleme-icinde` düşer (ürün kusuru değil, kesinti geç kalmıştır) · K-24'te "Denetle"
+    programın kendi denetimiyle çakışırsa `denetim-sonucu-guncel` düşebilir.
+  - **Kapsam dışı bulgular (P4'e ve kapanışa):** `apps/desktop/README.md` hâlâ K-1 … K-17 ve 180 dakika yazıyor; `CLAUDE.md`
+    kabul turunu "on yedi senaryo, yaklaşık 85 dakika" diye anlatıyor (tam turda ölçülüp kapanışta güncellenecek).
+  - **Koşulmayanlar:** K3-5 (sanal makine), tam `vitest`, pencere testleri.
+- **2026-12-22 — K3-5 ilk koşu (lider, sanal makine): K-21 ve K-23 GEÇTİ, K-22 KALDI.** Kullanıcı onayı "Evet, başlat".
+  Bellek 10,8 GB ölçülünce koşu başlatılmadı; kullanıcı onayıyla ("Evet, arşivle") işi bitmiş beş işçi oturumu arşivlendi,
+  boş bellek 12,3 GB oldu. Koşu 15:32 – 16:18 (bağımsız süreç; kurucular yerel üretim). Lider hatası: ilk başlatmada senaryo
+  adları başlatıcıya tek dize olarak gitti, koşu `KABUL_HATA bilinmeyen-senaryo` ile sanal makineye dokunmadan durdu;
+  başlatıcı düzeltilip yeniden başlatıldı.
+  - `KABUL senaryo=K-21 sonuc=gecti sureSn=606` — 31 / 31 ölçüt. `ev-kopya-kullanilamaz` `kopyaKapali=+1 arkaUcBasliyor=+0`
+    · `guvenlik-yedegi-once` `once=0 sonra=1 sira=yedek,yukleme` · `geri-yukleme-tamam` `1` · `okulda-iki-ogrenci` geçti ·
+    `dosyalar-ayni` `dosya=2/2 ozetAyni=True` · günlükte `gecici kontrol noktasi silindi: okul-gecici`.
+  - `KABUL senaryo=K-23 sonuc=gecti sureSn=554` — 26 / 26 ölçüt. (i) `kesinti-goc-icinde` `hazir=1/1` · `goc-uygulandi`
+    `kurulum=mevcut uygulanan=1` · `goc-sonrasi-dosyalar-ayni` `dosya=2/2 ozetAyni=True`. (ii) `kesinti-geri-yukleme-icinde`
+    `0` · `kesinti-sonrasi-acildi` `dogrudan` (hata ekranı gelmedi) · `veri-karismadi` `durum=eski ikiOgrenci=True
+    eskiDosyalar=True` (program kesintiden önceki veriyle TAM açıldı) · `yarim-klasor-yok` `artik=` boş.
+  - `KABUL senaryo=K-22 sonuc=kaldi sureSn=1556` — tek ölçüt: `disk-sifrelendi`
+    `birim=FullyEncrypted koruma=Off yuzde=100 sureSn=1511 hata=`. Şifreleme komutu hata vermedi, birim tam şifreli, ama
+    koruma 1500 saniyede açılmadı; kurulum ve sağlık adımlarına gelinmedi. Ürün kusuru değil (program hiç açılmadı): senaryonun
+    misafir adımı eksik. P3'e geri gönderildi (1. geri gönderim).
+  - Her koşunun sonunda ve en sonda `VM_DURUM … durum=Off kontrolNoktalari=temiz`.
+- **2026-12-22 — P3 geri gönderim 1'in raporu ve lider denetimi (sanal makine öncesi).**
+  - **Neden (P3; dayanak Y6-0 kartının "Misafirde taban durum" ölçümü ve Microsoft belgeleri):** `temiz` makinede Windows
+    diski kurulumda kendiliğinden şifrelemiş, anahtarı açıkta bırakmış (`FullyEncrypted`, koruma `Off`, koruyucu yok).
+    `Enable-BitLocker` böyle birimde korumayı açmaz; koruyucu eklenip koruma ayrıca açılmalıdır. İkinci koşunun `once=` alanı
+    bunu kesinleştirecek.
+  - **Düzeltme:** `disk-sifrele` önce durumu okur; birim tam şifreliyse yalnız TPM koruyucusu ekler, şifresizse şifrelemeyi
+    başlatır. Yeni `disk-korumasi-ac` komutu birim tam şifreliyken korumayı açar. `disk-sifrelendi` ölçütü komuttan önceki ve
+    sonraki durumu, koruyucu türlerini ve tam şifreleme süresini taşır; reddedilen komutta ya da koruma 120 saniyede açılmazsa
+    bekleme biter.
+  - **Lider ölçtü:** `git status --short` P3'ün beş dosyası ve kart · iki test dosyası 241 / 241 · `npm run typecheck` 0 ·
+    `npm run lint` 0 · `AYRISTIRMA hata=0` · CR 0 · `apps/web` açık depo ve satır atıf bekçileri 129 / 129.
+  - **Güvenlik sınırı (lider okudu):** durumu değiştiren üç komut (`Enable-BitLocker`, `Add-BitLockerKeyProtector`,
+    `Resume-BitLocker`) depoda yalnız `misafir-senaryo.ps1` içinde; üç işlevin de (`Komut-DiskSifrele`,
+    `Komut-DiskKorumasiAc`, `Komut-DiskSifrelemeDurumu`) ilk iki deyimi `Misafir-Engeli` korumasıdır. `apps/desktop/arac`,
+    `apps/desktop/src` ve `.claude/araclar` altında başka hiçbir dosyada `…-BitLocker…`, `manage-bde` ya da
+    `Win32_EncryptableVolume` geçmiyor. Koruyucuların yalnız tür adları çıktıya yazılır.
+- **2026-12-22 — K-22 ikinci koşu (lider, sanal makine) GEÇTİ.** Kullanıcı onayı "Evet, başlat"; 16:27 – 16:31, boş bellek
+  12,3 GB.
+  - `KABUL senaryo=K-22 sonuc=gecti sureSn=225` — 9 / 9 ölçüt.
+  - `disk-sifrelendi`: `birim=FullyEncrypted koruma=On yuzde=100 koruyucu=Tpm sureSn=7 tamSn=0 once=FullyEncrypted/Off/100/yok
+    islem=koruyucu-ekle sonra=FullyEncrypted/Off/100/Tpm acma=tamam`. Neden kesinleşti: `temiz` makinede birim önceden tam
+    şifreli, koruma kapalı, koruyucu yok. **Şifreleme süresi: 0 saniye** (birim zaten şifreliydi); korumanın açılması 7 saniye.
+  - `windows-degeri` `1` · `saglik-gir` geçti (sağlık kaydı girildi) · `saglik-sayfalari-kilitsiz` 17 adım geçti (Sağlık
+    sayfasının iki sekmesi ve öğrenci sayfası; hiçbirinde "kilitli" durumu çizilmedi) · `gunluk-disk-durumu` `acik/1`.
+  - Bitişte `VM_DURUM … durum=Off kontrolNoktalari=temiz`.
+  - **Evre B KABUL EDİLDİ (P3; K3-1 … K3-5; bir geri gönderim).** K-24 sanal makinede henüz koşulmadı (Evre C adım 7 – 8:
+    iki sürüm yayımlandıktan sonra). K-21 ve K-23, K-22 düzeltmesinden önceki betikle koşuldu (P3 o iki senaryoya dokunmadı;
+    tam turda yeniden koşacak).
+  - **Rehber ↔ senaryo (L-7), ikinci bölüm:** `acil-durum-provasi.md` "Ev bilgisayarında" 1 – 8. adımlar ve "Okula dönüş"
+    adımları K-21 ile aynı sırada geçti (yedekten kurulum → yedek klasörü → kayıt ekleme → "Yedek al ve bu kopyayı kapat" →
+    kapalı kopya ekranı → okulda "Kopya kapatılırken alındı" yedeğinin geri yüklenmesi). Teslim kapısı 5'in "disk şifrelemesi
+    açıkken sağlık sayfaları açılır" yarısı K-22 ile, "kapalıyken kilitlenir" yarısı mevcut senaryolarla ölçülüyor.

@@ -8,6 +8,7 @@ import path from 'node:path';
 import {
   ADIM_DOSYALARI,
   GIRDI_DOSYALARI,
+  IKINCI_OGRENCI,
   ISLEMLER,
   KIMLIK,
   KURA,
@@ -15,6 +16,7 @@ import {
   MISAFIR_KLASORLERI,
   OGRENCI,
   OKUL,
+  SAGLIK_NOTU,
   adimSatiri,
   diskOkuyucu,
   dosyaAcAdimlari,
@@ -23,11 +25,17 @@ import {
   elimdeYedekAdimlari,
   elimdeYedekKilitAdimlari,
   elimdeYedekKurAdimlari,
+  elleYedekYukleAdimlari,
+  evKilitKlasorAdimlari,
+  evYedegiYukleAdimlari,
   evrakUret,
   fotoUret,
   geriYukleAdimlari,
+  guncellemeGuncelAdimlari,
+  guncellemeKurAdimlari,
   hataEkraniAdimlari,
   hataTanilamaAdimlari,
+  ikiOgrenciDenetimAdimlari,
   ilkAcilisAdimlari,
   imhaOnayAdimlari,
   isMetinleriniOku,
@@ -36,6 +44,8 @@ import {
   kaldirVeriKalsinAdimlari,
   kaldirVeriSilAdimlari,
   kapatmaAdimlari,
+  kopyaKapaliAdimlari,
+  kopyaKapatAdimlari,
   kurucuMetinleriniOku,
   lisansAdimlari,
   nsisParcalari,
@@ -48,13 +58,17 @@ import {
   kuraKurAdimlari,
   metinleriOku,
   ogrenciKurAdimlari,
+  oncekiVeriyeDonAdimlari,
   panelDenetimAdimlari,
   pdfKaydetAdimlari,
   pdfUretAdimlari,
   rastgeleParola,
+  saglikGezAdimlari,
+  saglikGirAdimlari,
   sahneAcAdimlari,
   saklamaKurAdimlari,
   tanilamaAdimlari,
+  tekOgrenciDenetimAdimlari,
   torenCevrimdisiAdimlari,
   torenCevrimiciAdimlari,
   torenSalonAdimlari,
@@ -287,6 +301,7 @@ describe('parola ve günlük', () => {
       ADIM_DOSYALARI.kilitPanel,
       ADIM_DOSYALARI.elimdeYedekKur,
       ADIM_DOSYALARI.elimdeYedekKilit,
+      ADIM_DOSYALARI.evKilitKlasor,
     ]);
     for (const dosya of Object.values(ADIM_DOSYALARI)) {
       const metin = fs.readFileSync(path.join(klasor, dosya), 'utf8');
@@ -926,5 +941,138 @@ describe('Y8-10 adım dosyaları (K-19, K-20)', () => {
     expect(adlar("goc: 'Yeni sürüm açılmadan önce alındı',", "goc: 'Neden Sahte',", geriYukleAdimlari)).toContain('Neden Sahte');
     expect(adlar("simdiYedekle: 'Şimdi yedekle',", "simdiYedekle: 'Yedekle Sahte',", (i) => yedekAlAdimlari(i))).toContain('Yedekle Sahte');
     expect(adlar("baslik: 'İLK ADIM açılamadı',", "baslik: 'Hata Sahte',", hataEkraniAdimlari)).toContain('Hata Sahte');
+  });
+});
+
+// ---- Y8-10 kartı P3: acil durum zinciri (K-21), sağlık sayfaları (K-22), elektrik kesintisi (K-23), güncelleme (K-24) ----
+
+describe('Y8-10 adım dosyaları (K-21 … K-24)', () => {
+  const METIN = metinleriOku();
+  /** "işlem|ad|tür", değer varsa "=değer". */
+  const akis = (adimlar: Adim[]): string[] =>
+    adimlar.map((a) => `${a.islem}|${a.ad}|${a.tur ?? ''}${a.deger === undefined ? '' : `=${a.deger}`}`);
+  const GERI_YUKLEME = (neden: string): string[] => [
+    'git|Ayarlar|baglanti',
+    'git|Yedekleme|baglanti',
+    'bas|Yedekten geri yükle|dugme',
+    'bekle|Yedekten geri yükle|baslik',
+    `bas|${neden}|secenek`,
+    'bas|Devam|dugme',
+    'bekle|Geri yüklemeden önce okuyun|baslik',
+    'bas|Geri yükle|dugme',
+  ];
+
+  it('K-21 ev-kilit-klasor: kilit açılır, sorulan yedek klasörü seçilir, panel gelir', () => {
+    expect(akis(evKilitKlasorAdimlari(METIN, IS, 'parola-ornegi-8'))).toEqual([
+      `bekle|${METIN.kilit.baslik}|baslik`,
+      `yaz|${METIN.kilit.parola}|alan=parola-ornegi-8`,
+      `bas|${METIN.kilit.ac}|dugme`,
+      'bekle|Yedekler nereye kopyalansın?|baslik',
+      'bas|Klasör seç|dugme',
+      'dosya-ac||=C:\\IlkAdimDeneme\\yedek',
+      'bekle|Seçilen klasör|metin',
+      'bas|Devam|dugme',
+      `bekle|${METIN.panelBasligi}|baslik`,
+    ]);
+  });
+
+  it('K-21 kopya-kapat ve kopya-kapali: yedek alınıp kopya kapatılır; yeniden açılışta kilit, panel ve menü yoktur', () => {
+    expect(akis(kopyaKapatAdimlari(IS))).toEqual([
+      'git|Ayarlar|baglanti',
+      'git|Yedekleme|baglanti',
+      'bas|Yedek al ve bu kopyayı kapat|dugme',
+      'bekle|Bu kopya kapatılsın mı?|baslik',
+      'bas|Yedek al ve kapat|dugme',
+      'bekle|Bu kopya kapatıldı|baslik',
+    ]);
+    expect(akis(kopyaKapaliAdimlari(METIN, IS))).toEqual([
+      'bekle|Bu kopya kapatıldı|baslik',
+      `yok|${METIN.kilit.baslik}|baslik`,
+      `yok|${METIN.panelBasligi}|baslik`,
+      'yok|Öğrenciler|baglanti',
+    ]);
+  });
+
+  it('K-21 ev-yedegi-yukle: evden gelen yedek Ayarlar’dan, parola adımı olmadan geri yüklenir', () => {
+    const adimlar = evYedegiYukleAdimlari(IS);
+    expect(akis(adimlar)).toEqual([
+      ...GERI_YUKLEME('Kopya kapatılırken alındı'),
+      'bekle|Geri yükleme tamamlandı|baslik',
+      'bas|Devam|dugme',
+    ]);
+    expect(adimlar.some((a) => a.islem === 'yaz')).toBe(false);
+  });
+
+  it('K-23 elle-yedek-yukle "Geri yükle"ye basınca biter: kesintiyi koşucu yapar', () => {
+    expect(akis(elleYedekYukleAdimlari(IS))).toEqual(GERI_YUKLEME('Elle alındı'));
+  });
+
+  it('K-23 onceki-veriye-don: hata ekranından önceki verilere dönülür', () => {
+    expect(akis(oncekiVeriyeDonAdimlari(IS))).toEqual([
+      'bekle|İLK ADIM açılamadı|baslik',
+      'bas|Önceki verilere dön|dugme',
+      'bekle|Önceki verilere dönülsün mü?|baslik',
+      'bas|Önceki verilere dön|dugme',
+      'yok|İLK ADIM açılamadı|baslik',
+    ]);
+  });
+
+  it('K-21, K-23 ikinci öğrenci ilkinden başka ad ve telefonla eklenir; iki denetim ikincinin varlığında ayrılır', () => {
+    const kur = akis(ogrenciKurAdimlari(IS, IKINCI_OGRENCI));
+    expect(kur.filter((s) => s.startsWith('yaz|')).join('\n')).toContain(`=${IKINCI_OGRENCI.telefon}`);
+    expect(kur.join('\n')).not.toContain(`=${OGRENCI.ad}\n`);
+    expect(IKINCI_OGRENCI.telefon).not.toBe(OGRENCI.telefon);
+    expect(kur.length).toBe(ogrenciKurAdimlari(IS).length);
+    const ortak = ['git|Öğrenciler|baglanti', 'bekle|Ada Deneme|baglanti'];
+    expect(akis(ikiOgrenciDenetimAdimlari(IS))).toEqual([...ortak, 'bekle|Efe Deneme|baglanti']);
+    expect(akis(tekOgrenciDenetimAdimlari(IS))).toEqual([...ortak, 'yok|Efe Deneme|baglanti']);
+  });
+
+  it('K-22 saglik-gir ve saglik-gez: her "kilitli yok" denetiminden hemen önce yalnız kilitsizken çizilen öğe beklenir', () => {
+    const gir = akis(saglikGirAdimlari(IS));
+    expect(gir.slice(-5)).toEqual([
+      'bas|Sağlık verisi (alerji, kan grubu, ilaç, acil durum notu) işlenmesi için açık rıza veriyorum.|dugme',
+      'bekle|Sağlık verisi rızası kaydedildi.|metin',
+      `yaz|Beslenme Notu|alan=${SAGLIK_NOTU}`,
+      'bas|Sağlık Bilgilerini Kaydet|dugme',
+      'bekle|Sağlık bilgileri kaydedildi.|metin',
+    ]);
+    const gez = akis(saglikGezAdimlari(IS));
+    const KILITLI = 'yok|Bu bölüm kilitli|metin';
+    for (const [liste, sayi] of [[gir, 1], [gez, 5]] as const) {
+      const yerler = liste.flatMap((s, n) => (s === KILITLI ? [n] : []));
+      expect(yerler.length).toBe(sayi);
+      for (const n of yerler) expect(liste[n - 1]).toMatch(/^bekle\|/);
+    }
+    // Kayıt hem Sağlık sayfasında hem öğrencinin sayfasında okunur.
+    expect(gez.filter((s) => s === `bekle|${SAGLIK_NOTU}|metin`).length).toBe(2);
+    expect(gez).toEqual(expect.arrayContaining(['git|Sağlık|baglanti', 'bas|İlaç Kayıtları|metin', 'bekle|İlaç Takibi|metin', 'bekle|Henüz not yok|metin']));
+  });
+
+  it('K-24 guncelleme-guncel ve guncelleme-kur: beklenen sürüm üreticiye verilir, onay penceresinde aynı adlı düğmeye basılır', () => {
+    const denetle = ['git|Ayarlar|baglanti', 'git|Güncelleme|baglanti', 'bas|Denetle|dugme'];
+    expect(akis(guncellemeGuncelAdimlari(IS))).toEqual([...denetle, 'bekle|Program güncel.|metin']);
+    const hedefli = isMetinleriniOku(diskOkuyucu, new Date(), '1.2.3');
+    expect(akis(guncellemeKurAdimlari(hedefli))).toEqual([
+      ...denetle,
+      'bekle|Yeni sürüm hazır: 1.2.3|metin',
+      'bas|Güncelle ve yeniden başlat|dugme',
+      'bekle|Yeni sürüm kurulsun mu?|baslik',
+      'bas|Güncelle ve yeniden başlat|dugme',
+    ]);
+    const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'adim-uret-'));
+    geciciler.push(klasor);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    uret(klasor, { hedefSurum: '1.2.3' });
+    expect(fs.readFileSync(path.join(klasor, ADIM_DOSYALARI.guncellemeKur), 'utf8')).toContain('Yeni sürüm hazır: 1.2.3');
+  });
+
+  it('metin kaynakta değişince adım adı değişir', () => {
+    const adlar = (dosya: string, eski: string, yeni: string, liste: (i: ReturnType<typeof isMetinleriniOku>) => Adim[]): string[] =>
+      liste(isMetinleriniOku(degistirenOkuyucu(dosya, eski, yeni))).map((a) => a.ad);
+    expect(adlar('features/masaustu/messages.ts', "'Yedek al ve kapat'", "'Kapat Sahte'", kopyaKapatAdimlari)).toContain('Kapat Sahte');
+    expect(adlar('features/masaustu/messages.ts', "'Program güncel.'", "'Güncel Sahte'", guncellemeGuncelAdimlari)).toContain('Güncel Sahte');
+    expect(adlar('features/health/messages.ts', "'Sağlık Bilgilerini Kaydet'", "'Kaydet Sahte'", saglikGirAdimlari)).toContain('Kaydet Sahte');
+    expect(adlar('components/ui/messages.ts', "'Bu bölüm kilitli'", "'Kilit Sahte'", saglikGezAdimlari)).toContain('Kilit Sahte');
   });
 });

@@ -3,7 +3,7 @@
 // ana süreç mesajları. Web kaynakları uzantısız ithal ve `@shared` takma adı kullandığından düz Node ile ithal edilemez: her
 // dosya TypeScript derleyicisiyle CommonJS'e çevrilip yalıtılmış bağlamda koşulur (dış paketler metin taşımaz, sahte nesne).
 //
-// Kullanım (apps/desktop içinde): node arac/vm/adim-uret.ts <çıkış klasörü>
+// Kullanım (apps/desktop içinde): node arac/vm/adim-uret.ts <çıkış klasörü> [beklenen yeni sürüm; yalnız K-24]
 // Son satır: ADIM_OK dosya=<n>. Uygulama parolası her koşuda rastgeledir ve YALNIZ onu taşıyan adım dosyalarına yazılır;
 // hiçbir çıktıya ve günlüğe yazılmaz (G10). Adım dosyalarını koşucu (vm-kabul.ps1) koşu sonunda siler.
 //
@@ -87,6 +87,8 @@ const KAYNAK = {
   sinif: `${WEB}/features/classes/messages.ts`,
   kura: `${WEB}/features/lottery/messages.ts`,
   sahne: `${WEB}/features/lottery/sahne/messages.ts`,
+  saglik: `${WEB}/features/health/messages.ts`,
+  ilac: `${WEB}/features/medication/messages.ts`,
   lisans: 'apps/desktop/kurucu/lisans.txt',
   kaldirma: 'apps/desktop/kurucu/installer.nsh',
 } as const;
@@ -102,6 +104,15 @@ export const OGRENCI = {
   veli: 'Ayla Deneme',
   telefon: '05550000001',
 } as const;
+
+/**
+ * İkinci test öğrencisi (Y8-10 kartı P3): K-21'de evdeki kopyada, K-23'te yedekten sonra eklenir. Doğum günü, sınıfı ve
+ * KVKK onayı `OGRENCI` ile aynıdır.
+ */
+export const IKINCI_OGRENCI = { ad: 'Efe', soyad: 'Deneme', veli: 'Elif Deneme', telefon: '05550000003' } as const;
+
+/** K-22'de girilip okunan sağlık kaydı (beslenme notu; test verisi). */
+export const SAGLIK_NOTU = 'Deneme beslenme notu';
 
 /**
  * Kura akışının test verisi: kuranın sınıfı, başlığı, tek kura adayı ve velisi, salon girişinin sayısı. Tören, saat
@@ -157,6 +168,19 @@ export const ADIM_DOSYALARI = {
   elimdeYedek: 'elimde-yedek.json',
   elimdeYedekKur: 'elimde-yedek-kur.json',
   elimdeYedekKilit: 'elimde-yedek-kilit.json',
+  evKilitKlasor: 'ev-kilit-klasor.json',
+  ikinciOgrenciKur: 'ikinci-ogrenci-kur.json',
+  ikiOgrenciDenetim: 'iki-ogrenci-denetim.json',
+  tekOgrenciDenetim: 'tek-ogrenci-denetim.json',
+  kopyaKapat: 'kopya-kapat.json',
+  kopyaKapali: 'kopya-kapali.json',
+  evYedegiYukle: 'ev-yedegi-yukle.json',
+  saglikGir: 'saglik-gir.json',
+  saglikGez: 'saglik-gez.json',
+  elleYedekYukle: 'elle-yedek-yukle.json',
+  oncekiVeriyeDon: 'onceki-veriye-don.json',
+  guncellemeGuncel: 'guncelleme-guncel.json',
+  guncellemeKur: 'guncelleme-kur.json',
 } as const;
 
 /** `uret`in adım dosyalarının yanına yazdığı girdi dosyaları. */
@@ -183,6 +207,7 @@ export type SeritNedeni = 'etkin-degil' | 'kapali';
 // `kurucu`: kurucunun lisans sayfasının açılması; `ileti`: kaldırıcının ileti kutusu (veri silme sonrası son ileti dahil).
 // Y8-10 kartı P2: `yedek`: yedek alma (elle ve pencere kapanırken); `hataEkrani`: göç öncesi yedek ile düşen göç bu
 // beklemenin içindedir; `geriYukleme`: sihirbazın yeni veri kümesini kurması.
+// Y8-10 kartı P3: `indirme`: yeni sürümün internetten inmesi (K-24).
 const SURE = {
   adim: 30,
   ilkAcilis: 900,
@@ -195,6 +220,7 @@ const SURE = {
   yedek: 180,
   hataEkrani: 300,
   geriYukleme: 900,
+  indirme: 600,
 } as const;
 
 // ---- Kaynak yükleyici ----
@@ -358,15 +384,40 @@ export function metinleriOku(oku: KaynakOkuyucu = diskOkuyucu): Metinler {
 
 /** Y7-10 akışlarının metinleri (fonksiyon metinleri test öğrencisiyle çözülmüş). */
 export interface IsMetinleri {
-  menu: { ogrenciler: string; evrak: string; ayarlar: string; siniflar: string; kayitKura: string };
-  ayar: { kvkk: string; profil: string; yedekleme: string };
+  menu: { ogrenciler: string; evrak: string; ayarlar: string; siniflar: string; kayitKura: string; saglik: string };
+  ayar: { kvkk: string; profil: string; yedekleme: string; guncelleme: string };
   /** Y8-10 kartı P2: açılış hatası ekranı (göç düştü). `guncellemeNotu` "önceki sürümü" yeniden kurmayı anlatır. */
   acilisHatasi: { baslik: string; neden: string; guncellemeNotu: string; kaydet: string };
   yedek: { klasorSec: string; klasorSecildi: string; simdiYedekle: string; alindi: string };
+  /** Y8-10 kartı P3: kilitten sonraki "Yedekler nereye kopyalansın?" kapısı (K-21, evdeki kopya). */
+  klasorKapisi: { klasorSec: string; secilen: string; devam: string };
+  /** Y8-10 kartı P3: "Bu kopyayı kapat" kartı, onayı ve kapatılmış kopyanın ekranı (K-21). */
+  kopya: { dugme: string; onayBasligi: string; onayla: string; kapandi: string };
+  /** Y8-10 kartı P3: geri yüklenen veri açılamayınca hata ekranındaki dönüş (K-23). */
+  oncekiVeri: { dugme: string; onayBasligi: string; onayla: string };
+  /** Y8-10 kartı P3: Ayarlar'daki güncelleme sayfası (K-24). `hazir`: "Yeni sürüm hazır: <sürüm>". */
+  guncelleme: { denetle: string; guncel: string; hazir: string; guncelle: string; onayBasligi: string };
+  /** Y8-10 kartı P3: sağlık bilgisi gösteren sayfalar (K-22). `kilitli`: disk şifrelemesi kapalıyken çizilen başlık. */
+  saglik: {
+    kilitli: string;
+    duzenle: string;
+    beslenmeNotu: string;
+    riza: string;
+    rizaVerildi: string;
+    kaydet: string;
+    kaydedildi: string;
+    tabloBasligi: string;
+    ilacSekmesi: string;
+    ilacBasligi: string;
+    notlarSekmesi: string;
+    notlarBos: string;
+  };
   geriYukleme: {
     dugme: string;
     kurulumDugmesi: string;
     gocNedeni: string;
+    elleNedeni: string;
+    kopyaKapatNedeni: string;
     secBasligi: string;
     secBasligiKurulum: string;
     listeBos: string;
@@ -396,6 +447,7 @@ export interface IsMetinleri {
     kaydet: string;
     olusturuldu: string;
     tamAd: string;
+    ikinciTamAd: string;
     fotoYukle: string;
     fotoYuklendi: string;
     fotoBaslik: string;
@@ -509,8 +561,11 @@ export function kuraAdayiDogumu(donem: string): Date {
   return new Date(Number(donem.slice(0, 4)) - 5, 2, 15);
 }
 
-/** Y7-10 akışlarının metinlerini kaynaktan okur (varsayılan: depodaki dosyalar). */
-export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date = new Date()): IsMetinleri {
+/**
+ * Y7-10 akışlarının metinlerini kaynaktan okur (varsayılan: depodaki dosyalar). `hedefSurum` (K-24): beklenen yeni sürüm;
+ * verilmezse iletinin sürümden önceki kısmı aranır.
+ */
+export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date = new Date(), hedefSurum = ''): IsMetinleri {
   const onbellek = new Map<string, Modul>();
   const yukle = (gorece: string): Modul => modulYukle(gorece, oku, onbellek);
   const m = metinleriOku(oku);
@@ -525,7 +580,11 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
     return sayfa.ad;
   };
 
-  type UiMetni = { label: { zorunlu: string }; disaAktar: { tetik: string; pdfKaydet: string; pdfKaydedildi: string } };
+  type UiMetni = {
+    label: { zorunlu: string };
+    disaAktar: { tetik: string; pdfKaydet: string; pdfKaydedildi: string };
+    kilitli: { baslik: string };
+  };
   const ui = al(yukle(KAYNAK.ui), 'UI_METIN') as UiMetni;
   const zorunlu = (etiket: string): string => `${etiket} ${ui.label.zorunlu}`;
   type CocukMetni = {
@@ -538,7 +597,7 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
     };
     veliler: { alanlar: Record<'fullName' | 'phone' | 'isLegalRepresentative', { etiket: string }> };
     foto: { baslik: string; yukle: string; kaldir: string; basariliYukleme: string; basariliKaldirma: string };
-    detay: { sil: string };
+    detay: { sil: string; duzenle: string; sekmeler: { notlar: string }; notlarBos: { baslik: string } };
     silOnay: { onayla: string; basarili: string };
   };
   const c = al(yukle(KAYNAK.cocuk), 'CHILDREN_METIN') as CocukMetni;
@@ -558,12 +617,24 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
     tanilama: { kaydet: string; kaydedildi: string };
     imha: { seritEtiketi: string; incele: string; onayaGec: string; onayla: string; basari: (n: number) => string };
     acilisHatasi: { baslik: string; nedenler: { veritabani: string }; kaydet: string };
-    yedek: { klasorSec: string; klasorSonuc: { secildi: string }; sayfa: { simdiYedekle: string; alindi: string } };
+    yedek: {
+      klasorSec: string;
+      klasorSonuc: { secildi: string };
+      sayfa: { simdiYedekle: string; alindi: string };
+      adim: { klasorSec: string; secilen: string; devam: string };
+    };
+    kopyaKapatma: { kart: { dugme: string; onayBaslik: string; onayla: string }; kapali: { baslik: string } };
+    guncelleme: {
+      guncelle: string;
+      onay: { baslik: string };
+      sayfa: { denetle: string; durumlar: { guncel: string; hazir: (surum: string) => string } };
+    };
     geriYukleme: {
       dugme: string;
       kurulumDugmesi: string;
       guncellemeNotu: string;
-      nedenler: { goc: string };
+      onceki: { dugme: string; onayBaslik: string; onayla: string };
+      nedenler: { goc: string; elle: string; 'kopya-kapat': string };
       sec: { baslik: string; baslikKurulum: string; bosBaslik: string; devam: string; baskaDosya: string };
       anahtar: { baslik: string; parolaAlani: string; devam: string };
       ozet: { baslik: string; baslikKurulum: string; geriYukle: string; kur: string };
@@ -572,6 +643,17 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
   };
   const ms = al(yukle(KAYNAK.masaustu), 'MASAUSTU_METIN') as MasaustuMetni;
   const tamAd = `${OGRENCI.ad} ${OGRENCI.soyad}`;
+  type SaglikMetni = {
+    alanlar: { dietNotes: { etiket: string } };
+    riza: { etiket: string; basariliVerildi: string };
+    kaydet: string;
+    basariliKaydet: string;
+    sekmeler: { ilac: string };
+    tablo: { baslik: string };
+  };
+  const sg = al(yukle(KAYNAK.saglik), 'HEALTH_METIN') as SaglikMetni;
+  type IlacMetni = { ogrenciListesi: { baslik: string } };
+  const il = al(yukle(KAYNAK.ilac), 'MEDICATION_METIN') as IlacMetni;
   type SekmeMetni = { sekme: { kura: string } };
   const sk = al(yukle(KAYNAK.sekme), 'NAV_METIN') as SekmeMetni;
   type SinifMetni = {
@@ -643,11 +725,13 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
         ayarlar: menuAdi('/settings'),
         siniflar: menuAdi('/classes'),
         kayitKura: menuAdi('/lottery/applications'),
+        saglik: menuAdi('/health'),
       },
       ayar: {
         kvkk: ayarAdi('/settings/kayit/kvkk'),
         profil: ayarAdi('/settings/hesabim'),
         yedekleme: ayarAdi('/settings/okul/yedekleme'),
+        guncelleme: ayarAdi('/settings/okul/guncelleme'),
       },
       acilisHatasi: {
         baslik: ms.acilisHatasi.baslik,
@@ -661,10 +745,45 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
         simdiYedekle: ms.yedek.sayfa.simdiYedekle,
         alindi: ms.yedek.sayfa.alindi,
       },
+      klasorKapisi: { klasorSec: ms.yedek.adim.klasorSec, secilen: ms.yedek.adim.secilen, devam: ms.yedek.adim.devam },
+      kopya: {
+        dugme: ms.kopyaKapatma.kart.dugme,
+        onayBasligi: ms.kopyaKapatma.kart.onayBaslik,
+        onayla: ms.kopyaKapatma.kart.onayla,
+        kapandi: ms.kopyaKapatma.kapali.baslik,
+      },
+      oncekiVeri: {
+        dugme: ms.geriYukleme.onceki.dugme,
+        onayBasligi: ms.geriYukleme.onceki.onayBaslik,
+        onayla: ms.geriYukleme.onceki.onayla,
+      },
+      guncelleme: {
+        denetle: ms.guncelleme.sayfa.denetle,
+        guncel: ms.guncelleme.sayfa.durumlar.guncel,
+        hazir: ms.guncelleme.sayfa.durumlar.hazir(hedefSurum).trim(),
+        guncelle: ms.guncelleme.guncelle,
+        onayBasligi: ms.guncelleme.onay.baslik,
+      },
+      saglik: {
+        kilitli: ui.kilitli.baslik,
+        duzenle: c.detay.duzenle,
+        beslenmeNotu: sg.alanlar.dietNotes.etiket,
+        riza: sg.riza.etiket,
+        rizaVerildi: sg.riza.basariliVerildi,
+        kaydet: sg.kaydet,
+        kaydedildi: sg.basariliKaydet,
+        tabloBasligi: sg.tablo.baslik,
+        ilacSekmesi: sg.sekmeler.ilac,
+        ilacBasligi: il.ogrenciListesi.baslik,
+        notlarSekmesi: c.detay.sekmeler.notlar,
+        notlarBos: c.detay.notlarBos.baslik,
+      },
       geriYukleme: {
         dugme: ms.geriYukleme.dugme,
         kurulumDugmesi: ms.geriYukleme.kurulumDugmesi,
         gocNedeni: ms.geriYukleme.nedenler.goc,
+        elleNedeni: ms.geriYukleme.nedenler.elle,
+        kopyaKapatNedeni: ms.geriYukleme.nedenler['kopya-kapat'],
         secBasligi: ms.geriYukleme.sec.baslik,
         secBasligiKurulum: ms.geriYukleme.sec.baslikKurulum,
         listeBos: ms.geriYukleme.sec.bosBaslik,
@@ -694,6 +813,7 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
         kaydet: c.form.kaydet,
         olusturuldu: c.form.basariliOlustur,
         tamAd,
+        ikinciTamAd: `${IKINCI_OGRENCI.ad} ${IKINCI_OGRENCI.soyad}`,
         fotoYukle: c.foto.yukle,
         fotoYuklendi: c.foto.basariliYukleme,
         fotoBaslik: c.foto.baslik,
@@ -949,23 +1069,26 @@ function ogrenciSayfasi(i: IsMetinleri): Adim[] {
 }
 
 /** Öğrenci ve velisi "Öğrenci Ekle" formundan; kayıt sonrası öğrencinin sayfası açılır. */
-export function ogrenciKurAdimlari(i: IsMetinleri): Adim[] {
+export function ogrenciKurAdimlari(
+  i: IsMetinleri,
+  kisi: { ad: string; soyad: string; veli: string; telefon: string } = OGRENCI,
+): Adim[] {
   const o = i.ogrenci;
   const t = i.takvim;
   return [
     adim('git', i.menu.ogrenciler, 'baglanti'),
     adim('bas', o.yeni, 'dugme'),
     adim('bekle', o.baslik, 'baslik'),
-    yaz(o.ad, OGRENCI.ad),
-    yaz(o.soyad, OGRENCI.soyad),
+    yaz(o.ad, kisi.ad),
+    yaz(o.soyad, kisi.soyad),
     adim('bas', o.dogum, 'dugme'),
     sec(t.yil, String(OGRENCI.dogum.yil)),
     sec(t.ay, t.ayAdi),
     adim('bas', t.gun, 'dugme'),
     sec(o.sinif, OKUL.sinif),
     adim('bas', o.kvkkOnay, 'dugme'),
-    yaz(o.veliAdSoyad, OGRENCI.veli),
-    yaz(o.veliTelefon, OGRENCI.telefon),
+    yaz(o.veliAdSoyad, kisi.veli),
+    yaz(o.veliTelefon, kisi.telefon),
     adim('bas', o.yasalTemsilci, 'dugme'),
     adim('bas', o.kaydet, 'dugme'),
     adim('bekle', o.olusturuldu, 'metin'),
@@ -1334,6 +1457,175 @@ export function elimdeYedekKilitAdimlari(m: Metinler, parola: string): Adim[] {
   ];
 }
 
+// ---- Y8-10 kartı P3: acil durum zinciri (K-21), sağlık sayfaları (K-22), elektrik kesintisi (K-23), güncelleme (K-24) ----
+
+/** Ayarlar → Okul → Yedekleme. */
+function yedeklemeSayfasi(i: IsMetinleri): Adim[] {
+  return [adim('git', i.menu.ayarlar, 'baglanti'), adim('git', i.ayar.yedekleme, 'baglanti')];
+}
+
+/** Ayarlar'dan başlayan geri yükleme, özet sayfasındaki "Geri yükle"ye dek. Yedek bu kopyada açılabildiği için parola sorulmaz. */
+function ayarlardanGeriYukle(i: IsMetinleri, neden: string): Adim[] {
+  const g = i.geriYukleme;
+  return [
+    ...yedeklemeSayfasi(i),
+    adim('bas', g.dugme, 'dugme'),
+    adim('bekle', g.secBasligi, 'baslik', SURE.panel),
+    // Aynı yedek hem bilgisayarda hem klasörde listelenebilir (içerik aynıdır): ilki seçilir.
+    adim('bas', neden, 'secenek', SURE.panel),
+    adim('bas', g.secDevam, 'dugme'),
+    adim('bekle', g.ozetBasligi, 'baslik', SURE.yedek),
+    adim('bas', g.geriYukle, 'dugme'),
+  ];
+}
+
+/**
+ * K-21, ev: okul yedeğiyle kurulan kopyada kilit açılır, yedek klasörü sorulur ve seçilir. Klasör seçilmeden "Yedek al ve
+ * bu kopyayı kapat" düğmesi kapalıdır.
+ */
+export function evKilitKlasorAdimlari(m: Metinler, i: IsMetinleri, parola: string): Adim[] {
+  const k = i.klasorKapisi;
+  return [
+    adim('bekle', m.kilit.baslik, 'baslik', SURE.kilit),
+    yaz(m.kilit.parola, parola),
+    adim('bas', m.kilit.ac, 'dugme'),
+    adim('bekle', m.yedekKlasoru.baslik, 'baslik', SURE.panel),
+    adim('bas', k.klasorSec, 'dugme'),
+    dosya('dosya-ac', MISAFIR_YEDEK.klasor),
+    adim('bekle', k.secilen, 'metin'),
+    adim('bas', k.devam, 'dugme'),
+    adim('bekle', m.panelBasligi, 'baslik', SURE.panel),
+  ];
+}
+
+/** K-21, K-23: iki öğrenci de Öğrenciler sayfasında. */
+export function ikiOgrenciDenetimAdimlari(i: IsMetinleri): Adim[] {
+  return [...ogrenciDenetimAdimlari(i), adim('bekle', i.ogrenci.ikinciTamAd, 'baglanti')];
+}
+
+/** K-23: birinci öğrenci var, ikincisi yok (yedeğin alındığı andaki veri). */
+export function tekOgrenciDenetimAdimlari(i: IsMetinleri): Adim[] {
+  return [...ogrenciDenetimAdimlari(i), adim('yok', i.ogrenci.ikinciTamAd, 'baglanti')];
+}
+
+/** K-21, ev: "Yedek al ve bu kopyayı kapat" → "Yedek al ve kapat" → kapatılmış kopyanın ekranı. */
+export function kopyaKapatAdimlari(i: IsMetinleri): Adim[] {
+  const k = i.kopya;
+  return [
+    ...yedeklemeSayfasi(i),
+    adim('bas', k.dugme, 'dugme', SURE.yedek),
+    adim('bekle', k.onayBasligi, 'baslik'),
+    adim('bas', k.onayla, 'dugme'),
+    adim('bekle', k.kapandi, 'baslik', SURE.yedek),
+  ];
+}
+
+/** K-21, ev: program yeniden açılınca yalnız kapatılmış kopyanın ekranı gelir; kilit ve panel yoktur. */
+export function kopyaKapaliAdimlari(m: Metinler, i: IsMetinleri): Adim[] {
+  return [
+    adim('bekle', i.kopya.kapandi, 'baslik', SURE.kilit),
+    adim('yok', m.kilit.baslik, 'baslik'),
+    adim('yok', m.panelBasligi, 'baslik'),
+    adim('yok', i.menu.ogrenciler, 'baglanti'),
+  ];
+}
+
+/** K-21, okul: evden gelen yedek ("Kopya kapatılırken alındı") Ayarlar'dan geri yüklenir. */
+export function evYedegiYukleAdimlari(i: IsMetinleri): Adim[] {
+  const g = i.geriYukleme;
+  return [
+    ...ayarlardanGeriYukle(i, g.kopyaKapatNedeni),
+    adim('bekle', g.tamam, 'baslik', SURE.geriYukleme),
+    adim('bas', g.devam, 'dugme'),
+  ];
+}
+
+/** K-23: elle alınan yedeğin geri yüklenmesi başlatılır; liste "Geri yükle"ye basınca biter, makineyi koşucu keser. */
+export function elleYedekYukleAdimlari(i: IsMetinleri): Adim[] {
+  return ayarlardanGeriYukle(i, i.geriYukleme.elleNedeni);
+}
+
+/** K-23: geri yüklenen veri açılamadıysa hata ekranından önceki veriye dönülür. */
+export function oncekiVeriyeDonAdimlari(i: IsMetinleri): Adim[] {
+  const o = i.oncekiVeri;
+  return [
+    adim('bekle', i.acilisHatasi.baslik, 'baslik', SURE.panel),
+    adim('bas', o.dugme, 'dugme'),
+    adim('bekle', o.onayBasligi, 'baslik'),
+    // Onay penceresi açıkken arkadaki aynı adlı düğme erişilebilirlik ağacında yoktur.
+    adim('bas', o.onayla, 'dugme'),
+    adim('yok', i.acilisHatasi.baslik, 'baslik', SURE.panel),
+  ];
+}
+
+/**
+ * K-22'de "kilitli" durumunun yokluğu: önce yalnız kilitsizken çizilen öğe beklenir, sonra kilitli başlığın bulunmadığı
+ * görülür (yüklenmekte olan sayfada başlık henüz çizilmemiş olabilir).
+ */
+const kilitsiz = (i: IsMetinleri, ad: string, tur: Tur): Adim[] => [
+  adim('bekle', ad, tur, SURE.panel),
+  adim('yok', i.saglik.kilitli, 'metin'),
+];
+
+/** K-22: öğrencinin sağlık kaydı düzenleme formundan girilir (rıza alanları açar, kendisi hemen kaydedilir). */
+export function saglikGirAdimlari(i: IsMetinleri): Adim[] {
+  const s = i.saglik;
+  return [
+    ...ogrenciSayfasi(i),
+    ...kilitsiz(i, s.beslenmeNotu, 'metin'),
+    adim('bas', s.duzenle, 'dugme'),
+    adim('bas', s.riza, 'dugme'),
+    adim('bekle', s.rizaVerildi, 'metin'),
+    yaz(s.beslenmeNotu, SAGLIK_NOTU),
+    adim('bas', s.kaydet, 'dugme'),
+    adim('bekle', s.kaydedildi, 'metin'),
+  ];
+}
+
+/** K-22: girilen kayıt Sağlık sayfasında ve öğrenci sayfasında okunur; gezilen hiçbir yerde kilitli durumu yoktur. */
+export function saglikGezAdimlari(i: IsMetinleri): Adim[] {
+  const s = i.saglik;
+  return [
+    adim('git', i.menu.saglik, 'baglanti'),
+    ...kilitsiz(i, s.tabloBasligi, 'metin'),
+    adim('bekle', SAGLIK_NOTU, 'metin'),
+    adim('bas', s.ilacSekmesi, 'metin'),
+    ...kilitsiz(i, s.ilacBasligi, 'metin'),
+    ...ogrenciSayfasi(i),
+    ...kilitsiz(i, SAGLIK_NOTU, 'metin'),
+    adim('bas', i.evrak.sekme, 'metin'),
+    ...kilitsiz(i, i.evrak.formuHazirla, 'dugme'),
+    adim('bas', s.notlarSekmesi, 'metin'),
+    ...kilitsiz(i, s.notlarBos, 'metin'),
+  ];
+}
+
+/** K-24: Ayarlar → güncelleme sayfası → "Denetle". Kendiliğinden denetim ya da indirme sürerken düğme kapalıdır. */
+function guncellemeDenetle(i: IsMetinleri): Adim[] {
+  return [
+    adim('git', i.menu.ayarlar, 'baglanti'),
+    adim('git', i.ayar.guncelleme, 'baglanti'),
+    adim('bas', i.guncelleme.denetle, 'dugme', SURE.indirme),
+  ];
+}
+
+/** K-24: yeni sürüm yok. Metin denetimden önce de görünür: denetimin sonucunu koşucu günlükten okur. */
+export function guncellemeGuncelAdimlari(i: IsMetinleri): Adim[] {
+  return [...guncellemeDenetle(i), adim('bekle', i.guncelleme.guncel, 'metin', SURE.panel)];
+}
+
+/** K-24: yeni sürüm iner, "Güncelle ve yeniden başlat" → onay penceresinde aynı adlı düğme → program kapanır. */
+export function guncellemeKurAdimlari(i: IsMetinleri): Adim[] {
+  const g = i.guncelleme;
+  return [
+    ...guncellemeDenetle(i),
+    adim('bekle', g.hazir, 'metin', SURE.indirme),
+    adim('bas', g.guncelle, 'dugme'),
+    adim('bekle', g.onayBasligi, 'baslik'),
+    adim('bas', g.guncelle, 'dugme'),
+  ];
+}
+
 // ---- Y8-6 kartı P2: kurucu ve kaldırıcı (K-14 … K-17) ----
 // Beklenen metinler kurucunun kendi dosyalarından okunur: lisans sayfası `kurucu/lisans.txt`, kaldırma iletileri
 // `kurucu/installer.nsh` içindeki Türkçe `LangString`ler (M2). Düğmeler ve lisans metni adla değil denetim kimliğiyle
@@ -1572,14 +1864,21 @@ export function evrakUret(): Buffer {
 /**
  * Adım dosyalarını ve girdi dosyalarını klasöre yazar; özet satırını döndürür. Parola dışarıdan verilmezse rastgele
  * üretilir; şerit nedeni verilmezse sanal makinenin nedeni (`etkin-degil`) kullanılır. Adımlardaki dosya yolları
- * verilmezse misafirin klasörleridir (`MISAFIR_KLASORLERI`).
+ * verilmezse misafirin klasörleridir (`MISAFIR_KLASORLERI`). `hedefSurum`: K-24'te beklenen yeni sürüm.
  */
 export function uret(
   klasor: string,
-  secenek: { parola?: string; oku?: KaynakOkuyucu; seritNedeni?: SeritNedeni; klasorler?: IsKlasorleri; bugun?: Date } = {},
+  secenek: {
+    parola?: string;
+    oku?: KaynakOkuyucu;
+    seritNedeni?: SeritNedeni;
+    klasorler?: IsKlasorleri;
+    bugun?: Date;
+    hedefSurum?: string;
+  } = {},
 ): string {
   const m = metinleriOku(secenek.oku);
-  const i = isMetinleriniOku(secenek.oku, secenek.bugun);
+  const i = isMetinleriniOku(secenek.oku, secenek.bugun, secenek.hedefSurum);
   const kurucu = kurucuMetinleriniOku(secenek.oku);
   const k = secenek.klasorler ?? MISAFIR_KLASORLERI;
   const parola = secenek.parola ?? rastgeleParola();
@@ -1616,7 +1915,20 @@ export function uret(
     elimdeYedek: elimdeYedekAdimlari(m, i),
     elimdeYedekKur: elimdeYedekKurAdimlari(i, parola),
     elimdeYedekKilit: elimdeYedekKilitAdimlari(m, parola),
-    lisans:lisansAdimlari(kurucu),
+    evKilitKlasor: evKilitKlasorAdimlari(m, i, parola),
+    ikinciOgrenciKur: ogrenciKurAdimlari(i, IKINCI_OGRENCI),
+    ikiOgrenciDenetim: ikiOgrenciDenetimAdimlari(i),
+    tekOgrenciDenetim: tekOgrenciDenetimAdimlari(i),
+    kopyaKapat: kopyaKapatAdimlari(i),
+    kopyaKapali: kopyaKapaliAdimlari(m, i),
+    evYedegiYukle: evYedegiYukleAdimlari(i),
+    saglikGir: saglikGirAdimlari(i),
+    saglikGez: saglikGezAdimlari(i),
+    elleYedekYukle: elleYedekYukleAdimlari(i),
+    oncekiVeriyeDon: oncekiVeriyeDonAdimlari(i),
+    guncellemeGuncel: guncellemeGuncelAdimlari(i),
+    guncellemeKur: guncellemeKurAdimlari(i),
+    lisans: lisansAdimlari(kurucu),
     kaldirAcik: kaldirAcikAdimlari(kurucu),
     kaldirVeriKalsin: kaldirVeriKalsinAdimlari(kurucu),
     kaldirVeriSil: kaldirVeriSilAdimlari(kurucu),
@@ -1640,7 +1952,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     process.exit(1);
   }
   try {
-    console.log(uret(path.resolve(klasor)));
+    console.log(uret(path.resolve(klasor), { hedefSurum: process.argv[3] }));
   } catch (hata) {
     console.log(`ADIM_HATA ${hata instanceof Error ? hata.message : 'bilinmeyen'}`);
     process.exit(1);

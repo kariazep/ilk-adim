@@ -51,6 +51,13 @@
 #                       (Y7-10 kartı G4; temiz kontrol noktasına dönüş geri alır)
 #   ag                  acik (true | false): YALNIZ MİSAFİRDE (Misafir-Engeli). Misafirin görünür ağ bağdaştırıcılarını açar ya da
 #                       kapatır; yanıt: acikSayisi (Up), kapaliSayisi (Disabled), toplam (Y7-10 kartı G4)
+#   disk-sifrele        YALNIZ MİSAFİRDE (Misafir-Engeli). C: birimine TPM koruyucusu ekler; birim şifresizse şifrelemeyi de başlatır,
+#                       bitmesini beklemez (K-22); yanıt: islem (koruyucu-ekle | sifrele), once ve sonra (disk-sifreleme-durumu
+#                       alanları), hata (Y8-10 kartı P3; temiz kontrol noktasına dönüş geri alır)
+#   disk-korumasi-ac    YALNIZ MİSAFİRDE (Misafir-Engeli). Tam şifrelenmiş C: biriminin korumasını açar (K-22); yanıt: hata
+#   disk-sifreleme-durumu  YALNIZ MİSAFİRDE. C: biriminin durumu, yalnız okur: birim (FullyEncrypted ...), koruma (On, Off), yuzde,
+#                       koruyucu (yalnız tür adları: Tpm ...; yok)
+#   disk-degeri         programın okuduğu Windows değeri (System.Volume.BitLockerProtection), yalnız okur: deger (1: koruma açık)
 #   gunluk-satirlari    yol, desen, enFazla: desene uyan satırlar (uzun belirteçler *** ile maskelenir)
 #   veri-olcum          C:\ProgramData\IlkAdim bayt ve dosya sayısı, pg/PG_VERSION zamanı, postmaster.pid ve ilk çalıştırma işareti
 #   kume-durumu         pgControldata, kume, pgLog, nobetciLog (hepsi isteğe bağlı; varsayılan kurulu ürünün yerleri): kumeDurumu (pg_controldata
@@ -1306,6 +1313,74 @@ function Komut-Ag {
     return $sonuc
 }
 
+function Komut-DiskSifrele {
+    # YALNIZ MİSAFİRDE (Y8-10 kartı P3, K-22): C: biriminin şifrelenmesi ve TPM koruyucusu. Windows temiz kurulumda diski kendiliğinden
+    # şifreler, anahtarı açıkta bırakır (FullyEncrypted, Off, koruyucu yok; Y6-0 kartı "Misafirde taban durum"): böyle birimde
+    # yalnız koruyucu eklenir. Şifresiz birimde şifreleme başlatılır (yalnız kullanılan alan, donanım sınaması için yeniden başlatma
+    # istenmez). Bitmesini BEKLEMEZ ve korumayı açmaz: durumu disk-sifreleme-durumu okur, korumayı disk-korumasi-ac açar.
+    # Geliştirme bilgisayarında hiçbir koşulda çalışmaz; temiz kontrol noktasına dönüş birimi ve TPM durumunu geri alır.
+    $engel = Misafir-Engeli
+    if ($engel -ne '') { return [ordered]@{ islem = ''; once = $null; sonra = $null; hata = $engel } }
+    $sonuc = [ordered]@{ islem = ''; once = (Komut-DiskSifrelemeDurumu); sonra = $null; hata = '' }
+    if ($sonuc['once']['hata'] -ne '') { $sonuc['hata'] = $sonuc['once']['hata']; return $sonuc }
+    try {
+        if ($sonuc['once']['birim'] -eq 'FullyDecrypted') {
+            $sonuc['islem'] = 'sifrele'
+            [void](Enable-BitLocker -MountPoint 'C:' -EncryptionMethod XtsAes128 -UsedSpaceOnly -TpmProtector -SkipHardwareTest -Confirm:$false -ErrorAction Stop)
+        } else {
+            $sonuc['islem'] = 'koruyucu-ekle'
+            [void](Add-BitLockerKeyProtector -MountPoint 'C:' -TpmProtector -Confirm:$false -ErrorAction Stop)
+        }
+    } catch {
+        $sonuc['hata'] = $sonuc['islem'] + ': ' + (Metin-Kisalt $_.Exception.Message 200)
+    }
+    $sonuc['sonra'] = Komut-DiskSifrelemeDurumu
+    return $sonuc
+}
+
+function Komut-DiskKorumasiAc {
+    # YALNIZ MİSAFİRDE (Y8-10 kartı P3, K-22): tam şifrelenmiş C: biriminin koruması açılır (açıkta duran anahtar kalkar). Koruyucu
+    # eklemek korumayı kendiliğinden açmaz.
+    $engel = Misafir-Engeli
+    if ($engel -ne '') { return [ordered]@{ hata = $engel } }
+    $sonuc = [ordered]@{ hata = '' }
+    try {
+        [void](Resume-BitLocker -MountPoint 'C:' -Confirm:$false -ErrorAction Stop)
+    } catch {
+        $sonuc['hata'] = 'koruma-acilmadi: ' + (Metin-Kisalt $_.Exception.Message 200)
+    }
+    return $sonuc
+}
+
+function Komut-DiskSifrelemeDurumu {
+    # YALNIZ MİSAFİRDE (Y8-10 kartı P3, K-22): C: biriminin şifreleme ve koruma durumu; yalnız okur. Koruyucuların yalnız TÜR adları
+    # döner (Tpm, RecoveryPassword ...; "yok": hiç yok); kimlikleri ve kurtarma parolası hiçbir çıktıya yazılmaz.
+    $engel = Misafir-Engeli
+    if ($engel -ne '') { return [ordered]@{ birim = ''; koruma = ''; yuzde = -1; koruyucu = ''; hata = $engel } }
+    $sonuc = [ordered]@{ birim = ''; koruma = ''; yuzde = -1; koruyucu = ''; hata = '' }
+    try {
+        $birim = Get-BitLockerVolume -MountPoint 'C:' -ErrorAction Stop
+        $sonuc['birim'] = [string]$birim.VolumeStatus
+        $sonuc['koruma'] = [string]$birim.ProtectionStatus
+        $sonuc['yuzde'] = [int]$birim.EncryptionPercentage
+        $turler = @($birim.KeyProtector | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.KeyProtectorType })
+        $sonuc['koruyucu'] = 'yok'
+        if ($turler.Count -gt 0) { $sonuc['koruyucu'] = ($turler -join '+') }
+    } catch {
+        $sonuc['hata'] = 'durum-okunamadi: ' + (Metin-Kisalt $_.Exception.Message 200)
+    }
+    return $sonuc
+}
+
+function Komut-DiskDegeri {
+    # K-22: programın okuduğu Windows değeri (src/cekirdek/disk-sifreleme/oku.ts, System.Volume.BitLockerProtection; 1: koruma açık).
+    # Yalnız okur; vm-kabul.ps1 onu etkileşimli oturumdaki bir görevden çalıştırır (program da o oturumda okur).
+    $sonuc = [ordered]@{ deger = '' }
+    $okunan = Dene 'disk-degeri' { (New-Object -ComObject Shell.Application).NameSpace('C:').Self.ExtendedProperty('System.Volume.BitLockerProtection') }
+    if ($null -ne $okunan) { $sonuc['deger'] = [string]$okunan }
+    return $sonuc
+}
+
 function Komut-Durdur {
     # Senaryo sonu: sürücü ve örnekleyici süreçleri (komut satırında misafir-surucu ya da surec-izle) durdurulur, adım klasörü (adim\: uygulama parolasını taşıyan adım
     # dosyaları, G10) silinir, IlkAdimD5b-* görevleri kaldırılır.
@@ -1379,6 +1454,10 @@ try {
         'kurulum-izleri' { $sonuc = Komut-KurulumIzleri }
         'saat-ilerlet' { $sonuc = Komut-SaatIlerlet }
         'ag' { $sonuc = Komut-Ag }
+        'disk-sifrele' { $sonuc = Komut-DiskSifrele }
+        'disk-korumasi-ac' { $sonuc = Komut-DiskKorumasiAc }
+        'disk-sifreleme-durumu' { $sonuc = Komut-DiskSifrelemeDurumu }
+        'disk-degeri' { $sonuc = Komut-DiskDegeri }
         'durdur' { $sonuc = Komut-Durdur }
         default { [void]$hatalar.Add('bilinmeyen-komut: ' + $Komut) }
     }

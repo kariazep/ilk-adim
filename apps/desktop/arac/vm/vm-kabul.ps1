@@ -1,8 +1,11 @@
 param(
-    [string]$Senaryo = ''
+    [string]$Senaryo = '',
+    [string]$TabanKurucu = '',
+    [string]$HedefSurum = ''
 )
 # vm-kabul.ps1 -- Y6-8 card P2 (A8): virtual machine acceptance runner for the packaged ILK ADIM installer.
-# Usage (apps/desktop): powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 ... K-20 | hepsi>
+# Usage (apps/desktop): powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 ... K-23 | hepsi>
+# K-24 is not part of "hepsi": ... -Senaryo K-24 -TabanKurucu <path of IlkAdim-Kurulum-a.b.c.exe> -HedefSurum <a.b.c>
 # Result: .bin\vm\sonuc\<scenario>.json (+ the scenario's application log, driver outputs and one screenshot).
 # Output: the line "VM_DURUM ... durum=Off kontrolNoktalari=temiz ..." (vm-durum.ps1) after the machine is back at the
 # "temiz" checkpoint, then as the very last line: KABUL senaryo=<name> sonuc=<gecti|kaldi> sureSn=<n>.
@@ -20,6 +23,13 @@ param(
 #   .bin\paket-yavas). A missing one stops the run before anything touches the machine: onkosul goclu-kurucu-yok,
 #   bozuk-kurucu-yok, yavas-kurucu-yok (Deneme-Onkosulu). K-20 returns to "temiz" a second time inside the scenario
 #   (Temize-Don): the second machine never saw the first one.
+# - Y8-10 card P3: K-21 keeps the school machine in a second, temporary checkpoint ("okul-gecici") while the home machine
+#   runs from "temiz". It exists only inside K-21: its finally block deletes it, and every run first deletes one left by a
+#   run that was cut off. K-22 encrypts and protects the guest's disk through the guest commands "disk-sifrele" and
+#   "disk-korumasi-ac" (misafir-senaryo.ps1 refuses them outside the virtual machine); this file never names the Windows
+#   commands. K-23 pulls the plug
+#   (Elektrik-Kes). K-24 updates from the real address: it installs TabanKurucu and expects HedefSurum (the same version:
+#   "up to date"; a higher one: the update is downloaded and installed); a wrong pair prints KABUL_HATA k24-parametreleri.
 # - UI work runs in the guest's interactive session through scheduled tasks (PowerShell Direct sees no windows):
 #   misafir-surucu.ps1 drives the window with UI Automation; the step files come from adim-uret.ts.
 # - The application password exists only in the step files: generated once per run (adim-uret.ts), copied to the
@@ -32,9 +42,16 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
-$Senaryolar = @('K-1', 'K-2', 'K-3', 'K-4', 'K-5', 'K-6', 'K-7', 'K-8', 'K-9', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15', 'K-16', 'K-17', 'K-18', 'K-19', 'K-20')
-if (($Senaryolar -cnotcontains $Senaryo) -and ($Senaryo -cne 'hepsi')) {
+$Senaryolar = @('K-1', 'K-2', 'K-3', 'K-4', 'K-5', 'K-6', 'K-7', 'K-8', 'K-9', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15', 'K-16', 'K-17', 'K-18', 'K-19', 'K-20', 'K-21', 'K-22', 'K-23')
+# Y8-10 card P3: K-24 needs the published release and two parameters; it runs only when named.
+if (($Senaryolar -cnotcontains $Senaryo) -and ($Senaryo -cne 'hepsi') -and ($Senaryo -cne 'K-24')) {
     Write-Output 'KABUL_HATA bilinmeyen-senaryo'
+    exit 1
+}
+$k24Uygun = (($TabanKurucu -eq '') -and ($HedefSurum -eq ''))
+if ($Senaryo -ceq 'K-24') { $k24Uygun = (($TabanKurucu -match '(^|[\\/])IlkAdim-Kurulum-[0-9]+\.[0-9]+\.[0-9]+\.exe$') -and ($HedefSurum -match '^[0-9]+\.[0-9]+\.[0-9]+$')) }
+if (-not $k24Uygun) {
+    Write-Output 'KABUL_HATA k24-parametreleri'
     exit 1
 }
 
@@ -84,6 +101,9 @@ $SenaryoSiniriSn = 25 * 60
 $OzelSinirlarSn = @{ 'K-21' = 40 * 60; 'K-22' = 45 * 60 }
 $HepsiSiniriSn = 300 * 60
 $KontrolNoktasi = 'temiz'
+# Y8-10 card L-4: the school machine of K-21 waits here while the home machine runs. Taken only by Gecici-Nokta-Al, deleted
+# only by Gecici-Nokta-Sil (the end of K-21 and the start of every run); "temiz" is never deleted or taken again.
+$GeciciNokta = 'okul-gecici'
 $MisafirKok = 'C:\IlkAdimDeneme'
 $MisafirBesleme = $MisafirKok + '\besleme'
 $MisafirAdim = $MisafirKok + '\adim'
@@ -99,6 +119,11 @@ $IzleCikti = $MisafirDurum + '\surec-izle.csv'
 $PaketJson = [System.IO.File]::ReadAllText((Join-Path $script:MasaustuKoku 'package.json'), [System.Text.Encoding]::UTF8)
 $KurucuAdi = Kurucu-Adi $PaketJson
 $Kurucu = Join-Path $script:MasaustuKoku ('.bin\paket\' + $KurucuAdi)
+if ($Senaryo -ceq 'K-24') {
+    # K-24: the installer under test is the given one, not the one of package.json.
+    $Kurucu = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TabanKurucu)
+    $KurucuAdi = [System.IO.Path]::GetFileName($Kurucu)
+}
 $KurucuSurecAdi = [System.IO.Path]::GetFileNameWithoutExtension($KurucuAdi)
 $SonrakiSurum = Sonraki-Surum (Paket-Surumu $PaketJson)
 $SonrakiKurucuAdi = Kurucu-Dosya-Adi $SonrakiSurum
@@ -1428,6 +1453,238 @@ function Temize-Don {
     Onkosul-Vm
 }
 
+# ---- Y8-10 card P3: checkpoint, power, disk encryption and backup helpers (K-21 ... K-24) ----
+
+function Nokta-Adlari {
+    return @(Get-VMSnapshot -VMName $script:VmAdi -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Name })
+}
+
+function Gecici-Nokta-Al {
+    # K-21: the guest is shut down properly (the program is already closed), then the school machine is kept in "okul-gecici".
+    Sure-Denetle
+    $kapatmaIsi = Stop-VM -Name $script:VmAdi -Force -AsJob
+    $kapandi = Bekle-Durum -Durum 'Off' -ZamanAsimiSn 300
+    Remove-Job -Job $kapatmaIsi -Force -ErrorAction SilentlyContinue
+    if (-not $kapandi) { throw 'vm-kapanmadi' }
+    Checkpoint-VM -Name $script:VmAdi -SnapshotName $GeciciNokta -ErrorAction Stop
+    $adlar = @(Nokta-Adlari)
+    if (($adlar.Count -ne 2) -or ($adlar -cnotcontains $GeciciNokta) -or ($adlar -cnotcontains $KontrolNoktasi)) { throw ('gecici-nokta-alinmadi ' + ($adlar -join ',')) }
+}
+
+function Noktaya-Don([string]$Nokta) {
+    # The machine is turned off (when it runs) and goes to the named checkpoint; it stays Off.
+    try {
+        if ((Get-VM -Name $script:VmAdi).State.ToString() -ne 'Off') {
+            Stop-VM -Name $script:VmAdi -TurnOff -Force -ErrorAction Stop
+            if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn 180)) { throw 'vm-kapanmadi' }
+        }
+    } finally {
+        Restore-VMSnapshot -VMName $script:VmAdi -Name $Nokta -Confirm:$false -ErrorAction Stop
+    }
+    if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn 60)) { throw 'vm-kapali-degil' }
+}
+
+function Gecici-Nokta-Sil {
+    # Deletes "okul-gecici" and nothing else; no such checkpoint: nothing is touched. The machine goes back to "temiz" first, so
+    # the deleted checkpoint has no running state on it. Never touches a machine that is on. No scenario limit here: it runs at
+    # the start of a run and in the finally block of K-21. Waits until the name is gone and Hyper-V has removed its disk file.
+    if (@(Nokta-Adlari) -cnotcontains $GeciciNokta) { return }
+    $durumu = (Get-VM -Name $script:VmAdi).State.ToString()
+    if ($durumu -ne 'Off') { throw ('gecici-nokta-silinemedi vm-kapali-degil ' + $durumu) }
+    Noktaya-Don $KontrolNoktasi
+    Remove-VMSnapshot -VMName $script:VmAdi -Name $GeciciNokta -Confirm:$false -ErrorAction Stop
+    $bekleme = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($bekleme.Elapsed.TotalSeconds -lt 300) {
+        $adlar = @(Nokta-Adlari)
+        $suren = [string](Al (Get-VM -Name $script:VmAdi) 'SecondaryOperationalStatus')
+        if (($adlar.Count -eq 1) -and ($adlar[0] -ceq $KontrolNoktasi) -and ($suren -eq '')) {
+            Yaz-Satir ('gecici kontrol noktasi silindi: ' + $GeciciNokta)
+            return
+        }
+        Start-Sleep -Seconds 2
+    }
+    throw ('gecici-nokta-silinmedi ' + ((Nokta-Adlari) -join ','))
+}
+
+function Elektrik-Kes {
+    # K-23: the plug is pulled; nothing in the guest is told.
+    Stop-VM -Name $script:VmAdi -TurnOff -Force -ErrorAction Stop
+    if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn 180)) { throw 'vm-kapanmadi' }
+}
+
+function Kurulum-Diski-Cikar {
+    # K-22: Windows refuses to encrypt while a bootable disc is in the drive ("temiz" keeps the Windows ISO there). Off machine
+    # only; restoring "temiz" puts the disc back (VmBizde: also when the machine does not start after this).
+    $script:VmBizde = $true
+    foreach ($surucusu in @(Get-VMDvdDrive -VMName $script:VmAdi)) { Set-VMDvdDrive -VMDvdDrive $surucusu -Path $null -ErrorAction Stop }
+}
+
+function Sifreleme-Bekle([int]$Sn) {
+    # K-22: the guest adds the TPM protector (and starts the encryption when the disk is not encrypted yet); once the disk is
+    # fully encrypted and the protection is still off, the guest turns it on. Each command is sent once; polls until the disk is
+    # encrypted and protected. A refused command ends the wait, and so does a protection that stays off 120 s after its command.
+    # Returns { gecti, olculen }: the states before and after the command and the time of the full encryption
+    # (tamSn; 0: the disk was already encrypted, Windows does it during a clean install) are in it, also when it fails.
+    $bekleme = [System.Diagnostics.Stopwatch]::StartNew()
+    $baslatma = Misafir 'disk-sifrele' $null 180 1
+    $iz = @{ baslatma = $baslatma; tamSn = -1; acma = '-' }
+    if ([string](Durum-Metni (Al $baslatma 'once')) -like 'FullyEncrypted/*') { $iz['tamSn'] = 0 }
+    $sorunlu = ([string](Al $baslatma 'hata') -ne '')
+    $son = $Sn
+    while ($true) {
+        $okunan = Misafir 'disk-sifreleme-durumu'
+        $gecen = [int]$bekleme.Elapsed.TotalSeconds
+        $tamMi = ([string](Al $okunan 'birim') -ceq 'FullyEncrypted')
+        if ($tamMi -and ($iz['tamSn'] -lt 0)) { $iz['tamSn'] = $gecen }
+        $olcut = Sifreleme-Olcutu $okunan $gecen $iz
+        if ($olcut['gecti'] -or $sorunlu -or ($gecen -ge $son)) { return $olcut }
+        if ($tamMi -and ($iz['acma'] -ceq '-')) {
+            $iz['acma'] = 'tamam'
+            $sorun = [string](Al (Misafir 'disk-korumasi-ac' $null 180 1) 'hata')
+            if ($sorun -ne '') { $iz['acma'] = $sorun; $sorunlu = $true }
+            $son = [Math]::Min($Sn, $gecen + 120)
+        } else {
+            Start-Sleep -Seconds 10
+        }
+    }
+}
+
+function Disk-Degeri {
+    # K-22: the Windows value the program reads, read in the interactive session as the program does; '' when unreadable.
+    $cikti = Sonuc-Dosyasi 'disk-degeri'
+    $bitti = $cikti + '.bitti'
+    Gorev-Kos 'disk-degeri' @('@echo off', ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + $MisafirBesleme + '\misafir-senaryo.ps1 disk-degeri > ' + $cikti), ('echo bitti > ' + $bitti))
+    $y = Olay-Bekle @(@{ tur = 'dosya'; yol = $bitti; etiket = 'bitti' }) 120
+    if ([string](Al $y 'tetiklenen') -ne 'bitti') { return '' }
+    try { return [string](Al (ConvertFrom-Json -InputObject ([string](Dosya-Metni $cikti))) 'deger') } catch { return '' }
+}
+
+function Gunluk-Kayitlari([string]$Desen, [int]$EnFazla) {
+    # The last EnFazla lines of the product log that match, in log order.
+    $g = Misafir 'gunluk-satirlari' @{ yol = $Gunluk; desen = $Desen; enFazla = $EnFazla }
+    return @(@(Al $g 'satirlar') | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
+}
+
+function Son-Hazir {
+    # The "a" field of the last "arka-uc-hazir" record, or $null.
+    $kayitlar = @(Gunluk-Kayitlari '"o":"arka-uc-hazir"' 1)
+    if ($kayitlar.Count -eq 0) { return $null }
+    try { return (Al (ConvertFrom-Json -InputObject $kayitlar[-1]) 'a') } catch { return $null }
+}
+
+function Yedek-Koy([string]$Ad, [string]$Hedef, $Yedek) {
+    # A backup that Ikili-Indir brought to the host (<scenario>-<Ad>) goes to the guest path Hedef in the backup folder; its size
+    # and digest are read back there. Returns { gecti, olculen }.
+    Copy-VMFile -Name $script:VmAdi -SourcePath (Join-Path $SonucDizini ($script:SenaryoAdi + '-' + $Ad)) -DestinationPath $Hedef -FileSource Host -CreateFullPath -Force
+    $aranan = ('{0}|{1}|{2}' -f [System.IO.Path]::GetFileName($Hedef), $Yedek['bayt'], $Yedek['sha'])
+    $konulan = @((Klasor-Ozeti $MisafirYedek)['ogeler'])
+    $ayniMi = (($Yedek['sha'] -match '^[0-9a-f]{64}$') -and ($konulan -ccontains $aranan))
+    return @{ gecti = $ayniMi; olculen = ('dosya={0} ayni={1}' -f $konulan.Count, $ayniMi) }
+}
+
+# ---- Y8-10 card P3: pass conditions (pure; tested with fake input) ----
+
+function Durum-Metni($Okunan) {
+    # disk-sifreleme-durumu fields in one word: volume/protection/percent/protector types (names only), plus a read error.
+    if ($null -eq $Okunan) { return '-' }
+    $metin = ('{0}/{1}/{2}/{3}' -f (Alan $Okunan 'birim'), (Alan $Okunan 'koruma'), (Alan $Okunan 'yuzde'), (Alan $Okunan 'koruyucu'))
+    $sorun = [string](Alan $Okunan 'hata')
+    if ($sorun -ne '') { $metin = $metin + '(' + $sorun + ')' }
+    return $metin
+}
+
+function Sifreleme-Olcutu($Okunan, [int]$GecenSn, $Iz) {
+    # disk-sifreleme-durumu answer: the whole disk is encrypted and the protection is on. Iz (Sifreleme-Bekle) = the "disk-sifrele"
+    # answer (baslatma), the time of the full encryption (tamSn) and the result of "disk-korumasi-ac" (acma); it is recorded and
+    # does not change the result.
+    $birim = [string](Alan $Okunan 'birim')
+    $koruma = [string](Alan $Okunan 'koruma')
+    $sorun = Alan $Okunan 'hata'
+    $gecti = (($birim -ceq 'FullyEncrypted') -and ($koruma -ceq 'On') -and ($sorun -is [string]) -and ($sorun -eq ''))
+    $baslatma = Alan $Iz 'baslatma'
+    $olculen = ('birim={0} koruma={1} yuzde={2} koruyucu={3} sureSn={4} tamSn={5} hata={6}' -f $birim, $koruma, (Alan $Okunan 'yuzde'), (Alan $Okunan 'koruyucu'), $GecenSn, (Alan $Iz 'tamSn'), $sorun)
+    $olculen = $olculen + (' once={0} islem={1} sonra={2} islemHata={3} acma={4}' -f (Durum-Metni (Alan $baslatma 'once')), (Alan $baslatma 'islem'), (Durum-Metni (Alan $baslatma 'sonra')), (Alan $baslatma 'hata'), (Alan $Iz 'acma'))
+    return @{ gecti = $gecti; olculen = $olculen }
+}
+
+function Disk-Kaydi-Olcutu($Satirlar) {
+    # "disk-sifreleme" records of the product log (src/cekirdek/disk-sifreleme/izleyici.ts): at least one, every one "acik" with
+    # the raw value 1. An unreadable record fails.
+    $durumlar = New-Object System.Collections.Generic.List[string]
+    foreach ($satir in @(@($Satirlar) | Where-Object { $null -ne $_ })) {
+        $okunan = 'okunamadi'
+        try {
+            $a = Al (ConvertFrom-Json -InputObject ([string]$satir)) 'a'
+            $okunan = ('{0}/{1}' -f [string](Al $a 'durum'), [string](Al $a 'ham'))
+        } catch { }
+        [void]$durumlar.Add($okunan)
+    }
+    $gecti = (($durumlar.Count -ge 1) -and (@($durumlar.ToArray() | Where-Object { $_ -cne 'acik/1' }).Count -eq 0))
+    return @{ gecti = $gecti; olculen = ($durumlar.ToArray() -join ',') }
+}
+
+function Yedek-Bilgisi($Yedekler, [string]$Neden) {
+    # The newest backup with this reason in a folder summary: { ad, bayt, sha, uygun (it can travel: 0 < size < IkiliSiniriBayt),
+    # olculen }.
+    $bulunan = @(Nedenli-Yedekler $Yedekler $Neden)
+    $bilgi = @{ ad = ''; bayt = [long]0; sha = ''; uygun = $false; olculen = '' }
+    if ($bulunan.Count -gt 0) {
+        $yol, $bayt, $sha = ([string]$bulunan[-1]) -split '\|'
+        $bilgi['ad'] = $yol
+        $bilgi['bayt'] = [long]$bayt
+        $bilgi['sha'] = $sha
+        $bilgi['uygun'] = (([long]$bayt -gt 0) -and ([long]$bayt -lt $IkiliSiniriBayt))
+    }
+    $bilgi['olculen'] = ('{0}={1} bayt={2}' -f $Neden, $bulunan.Count, $bilgi['bayt'])
+    return $bilgi
+}
+
+function Guvenlik-Yedegi-Olcutu([int]$Once, [int]$Sonra, $Satirlar) {
+    # K-21: exactly one more "geri-yukleme" backup on the disk, and in the log its record comes before the restore starts
+    # (Satirlar: the "yedek-alindi" records with that reason and the "geri-yukleme-basliyor" records, in log order).
+    $sira = @(@($Satirlar) | Where-Object { $null -ne $_ } | ForEach-Object { if (([string]$_) -match '"o":"yedek-alindi"') { 'yedek' } else { 'yukleme' } })
+    $siraMetni = ($sira -join ',')
+    return @{ gecti = (($Sonra -eq ($Once + 1)) -and ($siraMetni -ceq 'yedek,yukleme')); olculen = ('once={0} sonra={1} sira={2}' -f $Once, $Sonra, $siraMetni) }
+}
+
+function Veri-Durumu([bool]$IkiOgrenci, [bool]$TekOgrenci, $EskiOzet, $YeniOzet, $SimdikiOzet) {
+    # K-23: which data the program opened with after the cut restore. eski: both students and the files as right before the
+    # restore; yeni: one student and the files of the backup; anything else is a mix. Returns { durum, olculen }.
+    $eskiDosya = [bool](Ozet-Ayni $EskiOzet $SimdikiOzet)['gecti']
+    $yeniDosya = [bool](Ozet-Ayni $YeniOzet $SimdikiOzet)['gecti']
+    $durumu = 'karisik'
+    if ($IkiOgrenci -and (-not $TekOgrenci) -and $eskiDosya -and (-not $yeniDosya)) { $durumu = 'eski' }
+    if ($TekOgrenci -and (-not $IkiOgrenci) -and $yeniDosya -and (-not $eskiDosya)) { $durumu = 'yeni' }
+    return @{ durum = $durumu; olculen = ('durum={0} ikiOgrenci={1} tekOgrenci={2} eskiDosyalar={3} yeniDosyalar={4}' -f $durumu, $IkiOgrenci, $TekOgrenci, $eskiDosya, $yeniDosya) }
+}
+
+function Artik-Klasor-Olcutu($VeriOzeti) {
+    # K-23: the restore's work folder and its "set aside" folder are not left at the top of the data root (an empty summary fails).
+    $ust = @(@(Alan $VeriOzeti 'ustDuzey') | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
+    $artik = @($ust | Where-Object { @('geri-yukleme', 'kenara-alinan') -contains $_ })
+    return @{ gecti = (($ust.Count -gt 0) -and ($artik.Count -eq 0)); olculen = ('ustDuzey={0} artik={1}' -f $ust.Count, ($artik -join ',')) }
+}
+
+function Guncelleme-Yolu([string]$Taban, [string]$Hedef) {
+    # K-24: guncel when the target is the installed version, yeni when it is higher; a lower one throws.
+    $t = [version]$Taban
+    $h = [version]$Hedef
+    if ($h -lt $t) { throw 'hedef-surum-eski' }
+    if ($h -eq $t) { return 'guncel' }
+    return 'yeni'
+}
+
+function Kurulum-Adimlari-Olcutu($Satirlar) {
+    # K-24: the "guncelleme-kurulum" records (src/ana/guncelleme-akisi.ts): backup, stop, installer, each "tamam", in this order.
+    $adimlari = @(@($Satirlar) | Where-Object { $null -ne $_ } | ForEach-Object {
+        $a = $null
+        try { $a = Al (ConvertFrom-Json -InputObject ([string]$_)) 'a' } catch { }
+        ('{0}={1}' -f [string](Al $a 'adim'), [string](Al $a 'durum'))
+    })
+    $metni = ($adimlari -join ' ')
+    return @{ gecti = ($metni -ceq 'yedek=tamam durdurma=tamam kurucu=tamam'); olculen = $metni }
+}
+
 # ---- Y8-10 card P2: pass conditions (pure; tested with fake input) ----
 
 function Goc-Olcutu($Hazir, [int]$Uygulanan) {
@@ -1915,6 +2172,248 @@ function Senaryo-K20 {
     Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
 }
 
+# ---- Y8-10 card P3: scenarios ----
+
+function Senaryo-K21 {
+    # K-21: the emergency chain, both ways (docs/runbooks/acil-durum-provasi.md). School: data, backup folder, "Simdi yedekle";
+    # the backup comes to the host, the machine is shut down and kept in the temporary checkpoint. Home ("temiz"): installed
+    # with "Elimde yedek var" and the school's password, the backup folder is chosen, one more student, "Yedek al ve bu kopyayi
+    # kapat"; that backup comes to the host; the program opened again shows only the closed copy screen and never starts its
+    # backend. School again: the home backup is put in the backup folder and restored from Ayarlar (no password question: the
+    # home copy took over the school's backup key); a safety backup is taken before the restore, both students are there, the
+    # files are the school's. Senaryo-Kos deletes the temporary checkpoint in its finally block.
+    Vm-Baslat
+    Hazirla
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    Surucu-Olc 'yedek-al' (Surucu-Kos 'yedek-al' 'yedek-al.json' 600)
+    $okulYedegi = Yedek-Bilgisi (Klasor-Ozeti $MisafirYedek) 'elle'
+    Olc 'okul-yedegi' $okulYedegi['olculen'] $okulYedegi['uygun'] ('0 < bayt < ' + $IkiliSiniriBayt)
+    if (-not $okulYedegi['uygun']) { return }
+    [void](Ikili-Indir ($MisafirYedek + '\' + $okulYedegi['ad']) 'okul.ilkyedek')
+    Kapat-Ve-Bekle
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    Dosya-Indir $Gunluk 'okul-once-ilkadim.log'
+    Gecici-Nokta-Al
+    Sure-Denetle
+    Noktaya-Don $KontrolNoktasi
+
+    # Home.
+    Vm-Baslat
+    Hazirla
+    $konan = Yedek-Koy 'okul.ilkyedek' $ElimdekiYedek $okulYedegi
+    Olc 'okul-yedegi-evde-ayni' $konan['olculen'] $konan['gecti'] 'ayni=True'
+    $evKurulumu = Kur ''
+    Olc 'ev-kurulum-kodu' $evKurulumu['kod'] ($evKurulumu['kod'] -eq 0) '0'
+    Uygulama-Ac 'ev'
+    Surucu-Olc 'ev-elimde-yedek' (Surucu-Kos 'elimde-yedek' 'elimde-yedek.json' 900)
+    Surucu-Olc 'ev-yedekten-kur' (Surucu-Kos 'elimde-yedek-kur' 'elimde-yedek-kur.json' 900)
+    Surucu-Olc 'ev-kilit-ve-klasor' (Surucu-Kos 'ev-kilit-klasor' 'ev-kilit-klasor.json' 480)
+    Surucu-Olc 'ev-okul-verisi' (Surucu-Kos 'ev-okul-verisi' 'ogrenci-denetim.json' 300)
+    Surucu-Olc 'ev-ikinci-ogrenci' (Surucu-Kos 'ikinci-ogrenci-kur' 'ikinci-ogrenci-kur.json' 600)
+    Surucu-Olc 'ev-kopya-kapat' (Surucu-Kos 'kopya-kapat' 'kopya-kapat.json' 600)
+    $evYedegi = Yedek-Bilgisi (Klasor-Ozeti $MisafirYedek) 'kopya-kapat'
+    Olc 'ev-yedegi' $evYedegi['olculen'] $evYedegi['uygun'] ('0 < bayt < ' + $IkiliSiniriBayt)
+    if (-not $evYedegi['uygun']) { return }
+    [void](Ikili-Indir ($MisafirYedek + '\' + $evYedegi['ad']) 'ev.ilkyedek')
+    Kapat-Ve-Bekle
+    $kapaliOnce = Gunluk-Sayisi 'kopya-kapali'
+    $baslamaOnce = Gunluk-Sayisi 'arka-uc-basliyor'
+    Uygulama-Ac 'ev-yeniden'
+    Surucu-Olc 'ev-kopya-kapali-ekrani' (Surucu-Kos 'kopya-kapali' 'kopya-kapali.json' 480)
+    $kapaliArtisi = (Gunluk-Sayisi 'kopya-kapali') - $kapaliOnce
+    $baslamaArtisi = (Gunluk-Sayisi 'arka-uc-basliyor') - $baslamaOnce
+    Olc 'ev-kopya-kullanilamaz' ('kopyaKapali=+{0} arkaUcBasliyor=+{1}' -f $kapaliArtisi, $baslamaArtisi) (($kapaliArtisi -eq 1) -and ($baslamaArtisi -eq 0)) 'kopyaKapali=+1 arkaUcBasliyor=+0'
+    Dosya-Indir $Gunluk 'ev-ilkadim.log'
+    Sure-Denetle
+    Noktaya-Don $GeciciNokta
+
+    # School again.
+    Vm-Baslat
+    $konan = Yedek-Koy 'ev.ilkyedek' ($MisafirYedek + '\' + $evYedegi['ad']) $evYedegi
+    Olc 'ev-yedegi-okulda-ayni' $konan['olculen'] $konan['gecti'] 'ayni=True'
+    Surucu-Olc 'okul-kilit' (Kilit-Ac 'okul')
+    $guvenlikOnce = @(Nedenli-Yedekler (Klasor-Ozeti $YedeklerDizini) 'geri-yukleme').Count
+    Surucu-Olc 'ev-yedegi-yukle' (Surucu-Kos 'ev-yedegi-yukle' 'ev-yedegi-yukle.json' 900)
+    Surucu-Olc 'geri-yukleme-kilit' (Surucu-Kos 'geri-yukleme-kilit' 'kilit-panel.json' 300)
+    $guvenlikSonra = @(Nedenli-Yedekler (Klasor-Ozeti $YedeklerDizini) 'geri-yukleme').Count
+    $guvenlik = Guvenlik-Yedegi-Olcutu $guvenlikOnce $guvenlikSonra @(Gunluk-Kayitlari '"o":"yedek-alindi".*"neden":"geri-yukleme"|"o":"geri-yukleme-basliyor"' 5)
+    Olc 'guvenlik-yedegi-once' $guvenlik['olculen'] $guvenlik['gecti'] 'once=n sonra=n+1 sira=yedek,yukleme'
+    $tamamlanan = Gunluk-Sayisi 'geri-yukleme-tamam'
+    Olc 'geri-yukleme-tamam' $tamamlanan ($tamamlanan -eq 1) '1'
+    Surucu-Olc 'okulda-iki-ogrenci' (Surucu-Kos 'iki-ogrenci-denetim' 'iki-ogrenci-denetim.json' 300)
+    Kapat-Ve-Bekle
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Senaryo-K22 {
+    # K-22: the disk is encrypted. The Windows disc leaves the drive (Off machine), the guest encrypts and protects C: and the runner
+    # waits until both are done (the times are recorded); the Windows value reads 1. Install, first opening, one
+    # student: the health record is entered and read back on the student page and on the Saglik page, and no visited health
+    # page draws the "locked" state (driver steps). Every "disk-sifreleme" record in the log says "acik".
+    Kurulum-Diski-Cikar
+    Vm-Baslat
+    Hazirla
+    $sifreleme = Sifreleme-Bekle 1500
+    Olc 'disk-sifrelendi' $sifreleme['olculen'] $sifreleme['gecti'] 'birim=FullyEncrypted koruma=On'
+    if (-not $sifreleme['gecti']) { return }
+    $deger = Disk-Degeri
+    Olc 'windows-degeri' $deger ($deger -ceq '1') '1'
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'saglik-gir' (Surucu-Kos 'saglik-gir' 'saglik-gir.json' 480)
+    Surucu-Olc 'saglik-sayfalari-kilitsiz' (Surucu-Kos 'saglik-gez' 'saglik-gez.json' 600)
+    $disk = Disk-Kaydi-Olcutu @(Gunluk-Kayitlari '"o":"disk-sifreleme"' 20)
+    Olc 'gunluk-disk-durumu' $disk['olculen'] $disk['gecti'] 'her kayit acik/1'
+    Kapat-Ve-Bekle
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Senaryo-K23 {
+    # K-23: the power goes off in the middle of work, twice. (i) An update whose migration waits 60 s ("yavas" installer): the
+    # plug is pulled inside that wait; the next opening applies the migration and the data is as before. (ii) A restore from
+    # Ayarlar: the plug is pulled as soon as the log says the restore started; the program must open with either the data from
+    # right before the restore or the data of the backup, whole (Veri-Durumu; which one is recorded), and no work folder of
+    # the restore is left. If the error screen comes, "Onceki verilere don" must work. The two data sets differ in both the
+    # database (a second student) and the files (the photo is removed). A cut can lose the log's last lines or leave zero bytes
+    # there: nothing here reads a record by its position from the start.
+    Vm-Baslat
+    Hazirla
+    $yavasSurum = Deneme-Hazirla 'yavas'
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    Kapat-Ve-Bekle
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    $hazirOnce = Gunluk-Sayisi 'arka-uc-hazir'
+
+    # (i) Update. The migration starts right after the "goc-yedegi" record and lasts at least 60 s. The 15 s before the cut let
+    # Windows write the new program files to the disk.
+    $sonucYolu = Kurulum-Baslat 'guncelle'
+    $guncelleme = Kurulum-Sonucu $sonucYolu
+    Olc 'guncelleme-cikis-kodu' (Alan $guncelleme 'kod') (Sonuc-Tamam $guncelleme 0) '0'
+    $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"goc-yedegi".*"durum":"alindi"'; etiket = 'goc' }) 300
+    Olc 'goc-yedegi-alindi' ([string](Al $y 'tetiklenen')) ([string](Al $y 'tetiklenen') -eq 'goc') 'goc'
+    Start-Sleep -Seconds 15
+    $hazirSimdi = Gunluk-Sayisi 'arka-uc-hazir'
+    Elektrik-Kes
+    Olc 'kesinti-goc-icinde' ('hazir={0}/{1}' -f $hazirOnce, $hazirSimdi) (($hazirOnce -eq 1) -and ($hazirSimdi -eq $hazirOnce)) 'hazir=1/1'
+    Vm-Baslat
+    Uygulama-Ac 'goc-sonrasi'
+    $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"arka-uc-hazir".*"uygulanan":1\b'; etiket = 'hazir' }) 600
+    Olc 'goc-sonrasi-acildi' ([string](Al $y 'tetiklenen')) ([string](Al $y 'tetiklenen') -eq 'hazir') 'hazir'
+    Surucu-Olc 'goc-sonrasi-kilit' (Surucu-Kos 'goc-sonrasi-kilit' 'kilit-panel.json' 300)
+    $goc = Goc-Olcutu (Son-Hazir) 1
+    Olc 'goc-uygulandi' $goc['olculen'] $goc['gecti'] 'kurulum=mevcut uygulanan=1'
+    $surumKayitlari = @(Gunluk-Kayitlari ('"o":"acilis".*"surum":"' + [regex]::Escape($yavasSurum) + '"') 5).Count
+    Olc 'yeni-surum' $surumKayitlari ($surumKayitlari -ge 1) ('acilis surum=' + $yavasSurum)
+    Surucu-Olc 'goc-sonrasi-kayit' (Surucu-Kos 'goc-sonrasi-kayit' 'ogrenci-denetim.json' 300)
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'goc-sonrasi-dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+
+    # (ii) Restore. The program stays open from the backup to the cut: a closing backup would replace the one taken by hand.
+    Surucu-Olc 'yedek-al' (Surucu-Kos 'yedek-al' 'yedek-al.json' 600)
+    $yeniOzet = Klasor-Ozeti $DosyalarDizini
+    Surucu-Olc 'ikinci-ogrenci-kur' (Surucu-Kos 'ikinci-ogrenci-kur' 'ikinci-ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-sil' (Surucu-Kos 'dosya-sil' 'dosya-sil.json' 300)
+    $eskiOzet = Klasor-Ozeti $DosyalarDizini
+    $ayrilik = Ozet-Ayni $yeniOzet $eskiOzet
+    Olc 'iki-veri-farkli' $ayrilik['olculen'] (-not $ayrilik['gecti']) 'ozetAyni=False'
+    # Not Surucu-Kos: its own reading after the last step would let the restore end before the cut.
+    $cikti = Sonuc-Dosyasi 'surucu-elle-yedek-yukle'
+    Gorev-Kos 'surucu-elle-yedek-yukle' @('@echo off', ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + $MisafirBesleme + '\misafir-surucu.ps1 -AdimDosyasi ' + $MisafirAdim + '\elle-yedek-yukle.json -SurecAdi IlkAdim > ' + $cikti + ' 2>&1'))
+    $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"geri-yukleme-basliyor"'; etiket = 'basladi' }, @{ tur = 'gunluk'; yol = $cikti; desen = '(?m)^SURUCU_HATA'; etiket = 'surucu-hata' }) 600
+    $basladi = ([string](Al $y 'tetiklenen') -eq 'basladi')
+    if ($basladi) { Elektrik-Kes }
+    Olc 'geri-yukleme-basladi' ([string](Al $y 'tetiklenen')) $basladi 'basladi'
+    if (-not $basladi) { return }
+    Vm-Baslat
+    $bitenler = Gunluk-Sayisi 'geri-yukleme-tamam'
+    Olc 'kesinti-geri-yukleme-icinde' $bitenler ($bitenler -eq 0) 'geri-yukleme-tamam=0'
+    $durum = Kesinti-Sonrasi-Ac
+    Olc 'kesinti-sonrasi-acildi' $durum['olculen'] $durum['gecti'] 'hazir, ya da hata ekranindan onceki verilere donus ve hazir'
+    Surucu-Olc 'kesinti-sonrasi-kilit' (Surucu-Kos 'kesinti-sonrasi-kilit' 'kilit-panel.json' 300)
+    $iki = [bool](Surucu-Kos 'iki-ogrenci-denetim' 'iki-ogrenci-denetim.json' 300)['tamam']
+    $tek = $false
+    if (-not $iki) { $tek = [bool](Surucu-Kos 'tek-ogrenci-denetim' 'tek-ogrenci-denetim.json' 300)['tamam'] }
+    Kapat-Ve-Bekle
+    $veri = Veri-Durumu $iki $tek $eskiOzet $yeniOzet (Klasor-Ozeti $DosyalarDizini)
+    Olc 'veri-karismadi' $veri['olculen'] ($veri['durum'] -cne 'karisik') 'durum=eski ya da durum=yeni'
+    $artik = Artik-Klasor-Olcutu (Klasor-Ozeti $VeriKoku)
+    Olc 'yarim-klasor-yok' $artik['olculen'] $artik['gecti'] 'geri-yukleme ve kenara-alinan yok'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Kesinti-Sonrasi-Ac {
+    # K-23 (ii): opens the program after the cut and waits for a new "arka-uc-hazir" record or a new "arka-uc-hatasi" one (the
+    # counts before the opening are the base). After an error the way back is taken on the error screen and a new
+    # "arka-uc-hazir" is waited for. Returns { gecti, olculen (dogrudan | onceki-veriye-donus | what was missing) }.
+    $hazir = @{ tur = 'gunluk'; yol = $Gunluk; desen = (Yeni-Kayit-Deseni 'arka-uc-hazir' (Gunluk-Sayisi 'arka-uc-hazir')); etiket = 'hazir' }
+    $sorunlu = @{ tur = 'gunluk'; yol = $Gunluk; desen = (Yeni-Kayit-Deseni 'arka-uc-hatasi' (Gunluk-Sayisi 'arka-uc-hatasi')); etiket = 'hata' }
+    Uygulama-Ac 'kesinti-sonrasi'
+    $ilk = [string](Al (Olay-Bekle @($hazir, $sorunlu) 600) 'tetiklenen')
+    if ($ilk -eq 'hazir') { return @{ gecti = $true; olculen = 'dogrudan' } }
+    if ($ilk -ne 'hata') { return @{ gecti = $false; olculen = 'acilmadi' } }
+    $donus = Surucu-Kos 'onceki-veriye-don' 'onceki-veriye-don.json' 480
+    if (-not $donus['tamam']) { return @{ gecti = $false; olculen = ('hata-ekrani ' + $donus['satir']) } }
+    $son = [string](Al (Olay-Bekle @($hazir) 300) 'tetiklenen')
+    return @{ gecti = ($son -eq 'hazir'); olculen = ('onceki-veriye-donus ' + $son) }
+}
+
+function Yeni-Kayit-Deseni([string]$Olay, [int]$Once) {
+    # A pattern for the whole log text that matches only when it has more than Once records of this event.
+    return ('(?s)(?:"o":"' + $Olay + '".*?){' + ($Once + 1) + '}')
+}
+
+function Senaryo-K24 {
+    # K-24 (only by name): the update from the real address. TabanKurucu is installed, first opening, data, network on, Ayarlar,
+    # the update page, "Denetle". HedefSurum = the installed version: the log records an "elle" check with "guncel". Higher:
+    # the new version is downloaded, "Guncelle ve yeniden baslat", the program takes its own backup, closes, is updated and
+    # opens by itself with HedefSurum; the data is there and a second check says up to date. The guard on the update session
+    # refused nothing ("ag-engellendi": 0).
+    $yolu = Guncelleme-Yolu ([regex]::Match($KurucuAdi, '[0-9]+\.[0-9]+\.[0-9]+').Value) $HedefSurum
+    Vm-Baslat
+    Hazirla
+    [void](Ilk-Acilis)
+    $ag = Ag-Ac
+    Olc 'ag-acik' $ag['olculen'] $ag['gecti'] 'acik >= 1'
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    if ($yolu -ceq 'yeni') {
+        $yedekOnce = @(Nedenli-Yedekler (Klasor-Ozeti $YedeklerDizini) 'guncelleme').Count
+        Surucu-Olc 'guncelleme-kur' (Surucu-Kos 'guncelleme-kur' 'guncelleme-kur.json' 900)
+        $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = ('"o":"acilis".*"surum":"' + [regex]::Escape($HedefSurum) + '"'); etiket = 'acildi' }) 600
+        Olc 'kendiliginden-acildi' ([string](Al $y 'tetiklenen')) ([string](Al $y 'tetiklenen') -eq 'acildi') 'acildi'
+        Surucu-Olc 'guncel-kilit' (Surucu-Kos 'guncel-kilit' 'kilit-panel.json' 300)
+        $adimlari = Kurulum-Adimlari-Olcutu @(Gunluk-Kayitlari '"o":"guncelleme-kurulum"' 10)
+        Olc 'guncelleme-kurulum-adimlari' $adimlari['olculen'] $adimlari['gecti'] 'yedek=tamam durdurma=tamam kurucu=tamam'
+        $yedekSonra = @(Nedenli-Yedekler (Klasor-Ozeti $YedeklerDizini) 'guncelleme').Count
+        Olc 'guncelleme-yedegi' ('once={0} sonra={1}' -f $yedekOnce, $yedekSonra) (($yedekOnce -eq 0) -and ($yedekSonra -eq 1)) 'once=0 sonra=1'
+        $kurtarma = Kurtarmasiz-Oku 2
+        Olc 'kurtarmasiz-acildi' $kurtarma['olculen'] $kurtarma['gecti'] 'kurtarma=0 kurulum=mevcut'
+        Surucu-Olc 'kayit-yerinde' (Surucu-Kos 'kayit-yerinde' 'ogrenci-denetim.json' 300)
+    }
+    $surum = Son-Acilis-Surumu
+    Olc 'acilis-surumu' $surum ($surum -ceq $HedefSurum) $HedefSurum
+    # "Program guncel." is on the page before the check too: the log's "elle" record is the proof.
+    $guncelDeseni = '"o":"guncelleme-denetim".*"tur":"elle".*"durum":"guncel"'
+    $guncelOnce = @(Gunluk-Kayitlari $guncelDeseni 20).Count
+    Surucu-Olc 'denetle-guncel' (Surucu-Kos 'guncelleme-guncel' 'guncelleme-guncel.json' 900)
+    $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = $guncelDeseni; etiket = 'guncel' }) 60
+    $guncelSonra = @(Gunluk-Kayitlari $guncelDeseni 20).Count
+    Olc 'denetim-sonucu-guncel' ('once={0} sonra={1}' -f $guncelOnce, $guncelSonra) ($guncelSonra -gt $guncelOnce) 'sonra > once'
+    $engellenen = @(Gunluk-Kayitlari '"o":"ag-engellendi"' 10)
+    Olc 'reddedilen-istek-yok' ('{0} {1}' -f $engellenen.Count, ($engellenen -join ' ')).Trim() ($engellenen.Count -eq 0) '0'
+    Kapat-Ve-Bekle
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
 function Senaryo-Siniri([string]$Ad) {
     # Y8-10 card L-5: the scenario's own limit when it has one, SenaryoSiniriSn otherwise (seconds).
     if ($OzelSinirlarSn.ContainsKey($Ad)) { return [int]$OzelSinirlarSn[$Ad] }
@@ -1954,6 +2453,10 @@ function Senaryo-Kos([string]$Ad, [int]$SinirSn) {
             'K-18' { Senaryo-K18 }
             'K-19' { Senaryo-K19 }
             'K-20' { Senaryo-K20 }
+            'K-21' { Senaryo-K21 }
+            'K-22' { Senaryo-K22 }
+            'K-23' { Senaryo-K23 }
+            'K-24' { Senaryo-K24 }
         }
     } catch {
         $hata = Hata-Metni $_
@@ -1979,6 +2482,9 @@ function Senaryo-Kos([string]$Ad, [int]$SinirSn) {
                 Restore-VMSnapshot -VMName $script:VmAdi -Name $KontrolNoktasi -Confirm:$false
             } catch {
                 $hata = ($hata + ' geri-al: ' + (Hata-Metni $_)).Trim()
+            }
+            if ($Ad -ceq 'K-21') {
+                try { Gecici-Nokta-Sil } catch { $hata = ($hata + ' ' + (Hata-Metni $_)).Trim() }
             }
         }
     }
@@ -2024,6 +2530,8 @@ function Onkosul-Ana {
     # K-17 needs the next version's installer (npm run paket-sonraki).
     if ((@($secilen) -ccontains 'K-17') -and (-not (Test-Path -LiteralPath $SonrakiKurucu -PathType Leaf))) { throw 'onkosul sonraki-kurucu-yok' }
     Deneme-Onkosulu $secilen
+    # K-24: a target below the installed version stops here (hedef-surum-eski).
+    if (@($secilen) -ccontains 'K-24') { [void](Guncelleme-Yolu ([regex]::Match($KurucuAdi, '[0-9]+\.[0-9]+\.[0-9]+').Value) $HedefSurum) }
     if (-not (Test-Path -LiteralPath $TurBeklenen -PathType Leaf)) { throw 'onkosul tur-beklenen-yok' }
     $gsi = @(Entegrasyon-Hizmeti-Bul $script:GuestServisId)
     if (($gsi.Count -eq 0) -or (-not $gsi[0].Enabled)) { throw 'onkosul konuk-hizmet-arabirimi-kapali' }
@@ -2031,7 +2539,10 @@ function Onkosul-Ana {
 
 function Adimlari-Uret {
     $script:AdimDizini = Join-Path $script:CalismaDizini ('adim-' + [guid]::NewGuid().ToString('N'))
-    $cikti = @(& node $AdimUretici $script:AdimDizini 2>&1 | ForEach-Object { [string]$_ })
+    # K-24: the second argument is the version the update page must name.
+    $argumanlar = @($AdimUretici, $script:AdimDizini)
+    if ($HedefSurum -ne '') { $argumanlar += $HedefSurum }
+    $cikti = @(& node $argumanlar 2>&1 | ForEach-Object { [string]$_ })
     if (($LASTEXITCODE -ne 0) -or ($cikti.Count -eq 0) -or (-not $cikti[-1].StartsWith('ADIM_OK'))) { throw 'adim-uret' }
 }
 
@@ -2047,6 +2558,8 @@ try {
     [void][System.IO.Directory]::CreateDirectory($SonucDizini)
     Onkosul-Ana
     Adimlari-Uret
+    # Left by a run that was cut off inside K-21.
+    Gecici-Nokta-Sil
     foreach ($siradaki in $secilen) {
         $sinir = Senaryo-Siniri $siradaki
         if ($Senaryo -ceq 'hepsi') { $sinir = [int][Math]::Min($sinir, ($HepsiSiniriSn - $genelSaat.Elapsed.TotalSeconds)) }
