@@ -59,7 +59,12 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   koşusu yeşil, kurucu sanal makinede K-1'den geçti; kurallar `apps/desktop/tests/yayim-bekcisi.test.ts` ile kilitlidir, adımlar
   `docs/runbooks/yayimlama.md` rehberindedir) · kaynak Y8-8b'de geçmişsiz
   olarak herkese açık depoya taşındı (2026-12-21, K-Y8-34 … K-Y8-41; kurallar aşağıdaki "Açık depo" bölümünde, bekçi
-  `apps/web/tests/acik-depo-bekcisi.test.ts`) · tam yeniden yazım Y10'da (K-YW-49).
+  `apps/web/tests/acik-depo-bekcisi.test.ts`) · KVKK denetim listesi ve kullanım rehberleri Y8-9'da yazıldı (2026-12-22,
+  K-Y8-42 … K-Y8-44: altı rehber `docs/runbooks/` altındadır — 2018/10 karşılık tablosu, ihlal olay planı, yıllık güvenlik
+  kontrolü, yedek ve geri yükleme, acil durum provası, kurulum; `legal/incident.md` ve `docs/runbooks/restore.md` silindi. Olay
+  planının metni kullanıcı onaylıdır, her değişikliği onay ister (K-Y8-43). Rehbere yazılan her düğme ve ekran adı kaynaktaki
+  metinle aynen yazılır ve adım sırası ürünün koduna karşı ölçülür: lider aracı `.claude/araclar/rehber-etiket-denetle.mjs`,
+  depo kökünden, son satırı `ETIKET_DENETIM bulunmayan=0`) · tam yeniden yazım Y10'da (K-YW-49).
 - **Masaüstü (`apps/desktop`; Y6 kapanışı 2026-12-11, Y7 kapanışı 2026-12-16; ayrıntı `apps/desktop/README.md`, teknik-mimari §21):**
   Electron YALNIZ `node arac/electron-kos.ts` ile açılır (ortamdaki `ELECTRON_RUN_AS_NODE` değişkenini siler)
   ve her koşuda `ILKADIM_VERI` verilir: mutlak, yalnız ASCII harfli, boş ya da o koşuya ait geçici klasör.

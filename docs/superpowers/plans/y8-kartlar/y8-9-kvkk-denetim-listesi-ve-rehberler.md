@@ -513,3 +513,14 @@ Programın yeni bir sürümü buradaki düğme adlarını değiştirirse belge o
   `vitest` 107 dosya / 2103 test) birinci geri gönderimlerden önce koşuldu; sonrasında yalnız `docs/runbooks` altındaki altı
   rehber değişti (`.md`), bu yüzden tam kapılar yinelenmedi — her düzeltmeden sonra bekçi testleri, etiket aracı ve satır atıf
   taraması koşuldu. Gömülü pgTAP, pencere testleri, duman ve sanal makine koşulmadı (ürün kodu değişmedi; L-7).
+- **Koşunun commit'i.** Olay planının son hâli kullanıcıya gösterildi (K-Y8-43). Kullanıcı: "Evet, commit at" → yerel commit
+  `33da0424` (16 dosya: altı yeni rehber, iki silme, atıfları güncellenen altı dosya, lider aracı, bu kart).
+- **Lider adımı 6 — kapanış belgeleri (kullanıcı: "Evet, hazırla"; 2026-12-22).** `CLAUDE.md`: geçiş takvimine Y8-9 notu
+  (altı rehberin yeri; olay planı metninin değişikliği onay ister; rehbere yazılan düğme ve ekran adları araçla, adım sırası
+  ürünün koduyla ölçülür). `teknik-mimari.md` §19: Y8-9 satırı. Aşama planı: karar paragrafına Y8-9'un kapanışı ve
+  K-Y8-42 … K-Y8-44; sonraki karar numarası K-Y8-45. Y8-10'a devredenler: rehber adımlarının gerçek pencerede ve gerçek
+  kurulumda sınanması; kaynağı olmayan üç Windows / GitHub adımının ekranda doğrulanması (Yüklü uygulamalar yolu, dosyanın
+  Özellikler penceresi, sürüm sayfasındaki dosya listesi); dağıtım deposunda kurucunun görünmesi (taslak `v0.9.0`
+  yayımlanınca). Ayrı karta devredenler: işlem kaydının kapsamadığı işlemler; 24 saati geçen kura taslağının silinmesi;
+  `apps/web/src/features/privacy/messages.ts` içindeki yedek süresi metni ve kapalı kopya ekranındaki kaldırma sorusunun
+  adı; `teknik-mimari.md` §8.7'deki eski geri yükleme paragrafı. **Y8-9 KAPANDI.**

@@ -170,7 +170,14 @@ yeniden koşmaz ve önbellek kullanmaz; dağıtım deposundaki sürüm adı `v<s
 dağıtım deposunda taslak `v0.9.0` (üç varlık), hattın sekiz ölçümü geçti (sanal makinede K-1 dahil); taslak Y8-10'a dek durur.
 **K-Y8-34 … K-Y8-41** (Y8-8b ek kartı, 2026-12-21 / 22) — lisans PolyForm Noncommercial 1.0.0, kaynak geçmişsiz olarak herkese açık
 `kariazep/ilk-adim` deposuna taşındı, eski depo arşivlendi, dış katkıcıların iş akışı koşusu onay ister, yerel `main` silindi; kart
-`y8-kartlar/y8-8b-herkese-acik-depo.md`; sonraki karar numarası K-Y8-42. **K-Y8-31 (a)** (Y8-7b, 2026-12-21) — pencere testleri (`npm run e2e`) CI'da koşmaz
+`y8-kartlar/y8-8b-herkese-acik-depo.md`. **Y8-9 kapandı (2026-12-22), K-Y8-42 … K-Y8-44 (hepsinde (a))** — `docs/runbooks/` altında
+altı rehber yazıldı (2018/10 karşılık tablosu 19 madde, ihlal olay planı, yıllık güvenlik kontrolü ve güncelleme takvimi, yedek ve
+geri yükleme, acil durum provası, kurulum); `legal/incident.md` ve `docs/runbooks/restore.md` silindi. K-Y8-42: SmartScreen yalnız
+kurulum rehberinde anlatılır, Yardım Merkezi'ne konu eklenmedi (aşama planındaki "P2 Yardım konuları" paketi bu yüzden yok).
+K-Y8-43: olay planının metni kartın Ek A'sıdır; her değişikliği kullanıcı onayı ister. K-Y8-44: açık maddeler kullanıcı kabulüyle
+on maddedir (karşılık tablosunun sonunda; işlem kaydının her işlemi kapsamadığı ve 24 saati geçen kura taslağı dahil). Rehberlerin
+gerçek kurulumda sınanması Y8-10'dadır; kart `y8-kartlar/y8-9-kvkk-denetim-listesi-ve-rehberler.md`; sonraki karar numarası
+K-Y8-45. **K-Y8-31 (a)** (Y8-7b, 2026-12-21) — pencere testleri (`npm run e2e`) CI'da koşmaz
 (koşucu ≈ 2,75 kat yavaş; tam iş ≈ 190 dk ≈ 1,9 $ kestirildi, hedef 1,20 $); lider her koşu sonunda yerelde koşar; K-Y8-30 askıda.
 **K-Y8-32 (a)** (Y8-7b) — veri kökü izin denetimi oturumdaki kullanıcıyı Windows'un SDDL'de yazdığı biçimde tanır (yerleşik Yönetici
 hesabı `LA`); kart `y8-kartlar/y8-7b-ci-ilk-kosu-duzeltmeleri.md`. **K-Y8-29 (a)** (Y8-7, 2026-12-21) — yedi koşunun dördünde düşen yedek testi
