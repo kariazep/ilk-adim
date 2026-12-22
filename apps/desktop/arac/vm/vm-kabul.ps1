@@ -1512,6 +1512,37 @@ function Elektrik-Kes {
     if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn 180)) { throw 'vm-kapanmadi' }
 }
 
+function Kurulum-Dosyalarini-Yazdir {
+    # K-23: FlushFileBuffers on every file of the installation folder in the guest, and of that folder only: how the data root
+    # survives the cut is what the scenario measures, so the volume is not flushed. A file that does not open for writing (in
+    # use by the running program) is counted and skipped; any other error fails the measurement, never the scenario.
+    # Returns { gecti, olculen }; sureSn is host time.
+    $sure = [System.Diagnostics.Stopwatch]::StartNew()
+    $yanit = Misafirde-Kos -Arguman @($KurulumKlasoru) -ZamanAsimiSn 40 -Betik {
+        param([string]$Klasor)
+        $dosyalar = [System.IO.Directory]::GetFiles([Environment]::ExpandEnvironmentVariables($Klasor), '*', [System.IO.SearchOption]::AllDirectories)
+        $yazilan = 0
+        $acilamayan = 0
+        foreach ($dosya in $dosyalar) {
+            $akis = $null
+            try {
+                $akis = New-Object System.IO.FileStream($dosya, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
+            } catch {
+                $acilamayan++
+                continue
+            }
+            try { $akis.Flush($true); $yazilan++ } finally { $akis.Dispose() }
+        }
+        return [pscustomobject]@{ dosya = $dosyalar.Length; yazilan = $yazilan; acilamayan = $acilamayan }
+    }
+    $sayilar = $null
+    if ($yanit.Ok) { $sayilar = @($yanit.Veri)[-1] }
+    $yazilanSayisi = [int](Al $sayilar 'yazilan')
+    $metni = 'dosya={0} yazilan={1} acilamayan={2} sureSn={3}' -f [int](Al $sayilar 'dosya'), $yazilanSayisi, [int](Al $sayilar 'acilamayan'), $sure.Elapsed.TotalSeconds.ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
+    if (-not $yanit.Ok) { $metni += ' hata=' + $yanit.Hata }
+    return @{ gecti = ($yanit.Ok -and ($yazilanSayisi -ge 1)); olculen = $metni }
+}
+
 function Kurulum-Diski-Cikar {
     # K-22: Windows refuses to encrypt while a bootable disc is in the drive ("temiz" keeps the Windows ISO there). Off machine
     # only; restoring "temiz" puts the disc back (VmBizde: also when the machine does not start after this).
@@ -1663,6 +1694,41 @@ function Artik-Klasor-Olcutu($VeriOzeti) {
     $ust = @(@(Alan $VeriOzeti 'ustDuzey') | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
     $artik = @($ust | Where-Object { @('geri-yukleme', 'kenara-alinan') -contains $_ })
     return @{ gecti = (($ust.Count -gt 0) -and ($artik.Count -eq 0)); olculen = ('ustDuzey={0} artik={1}' -f $ust.Count, ($artik -join ',')) }
+}
+
+function Program-Dosyalari-Olcutu($Once, $Sonra, [double]$OzetSn) {
+    # K-23: the installed interface files before the cut and after the restart (diagnosis). On a difference: how many files
+    # differ and, for the first 10, "name:<bytes before>-><bytes after>:sifir=<evet|hayir>" ("yok": not there on that side).
+    # sifir=evet: the file after the cut has the sha256 of that many zero bytes. OzetSn: how long the first summary took.
+    $ayni = Ozet-Ayni $Once $Sonra
+    $metni = $ayni['olculen'] + [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, ' ozetSn={0:0.0}', $OzetSn)
+    if ($ayni['gecti']) { return @{ gecti = $true; olculen = $metni } }
+    $eskiler = @{}
+    $yeniler = @{}
+    foreach ($oge in @(Alan $Once 'ogeler')) { if ($null -ne $oge) { $p = ([string]$oge) -split '\|'; $eskiler[$p[0]] = $p } }
+    foreach ($oge in @(Alan $Sonra 'ogeler')) { if ($null -ne $oge) { $p = ([string]$oge) -split '\|'; $yeniler[$p[0]] = $p } }
+    $farklar = @(@($eskiler.Keys) + @($yeniler.Keys) | Sort-Object -Unique | Where-Object { ($eskiler[$_] -join '|') -cne ($yeniler[$_] -join '|') })
+    $metni += (' farkli={0}' -f $farklar.Count)
+    $algoritma = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($ad in @($farklar | Select-Object -First 10)) {
+            $eskiBayt = 'yok'
+            $yeniBayt = 'yok'
+            $sifir = 'hayir'
+            if ($eskiler.ContainsKey($ad)) { $eskiBayt = $eskiler[$ad][1] }
+            if ($yeniler.ContainsKey($ad)) {
+                $yeniBayt = $yeniler[$ad][1]
+                if ([long]$yeniBayt -ge 0) {
+                    $sifirOzeti = (($algoritma.ComputeHash((New-Object byte[] ([long]$yeniBayt))) | ForEach-Object { $_.ToString('x2') }) -join '')
+                    if ($sifirOzeti -ceq $yeniler[$ad][2]) { $sifir = 'evet' }
+                }
+            }
+            $metni += (' {0}:{1}->{2}:sifir={3}' -f $ad, $eskiBayt, $yeniBayt, $sifir)
+        }
+    } finally {
+        $algoritma.Dispose()
+    }
+    return @{ gecti = $false; olculen = $metni }
 }
 
 function Guncelleme-Yolu([string]$Taban, [string]$Hedef) {
@@ -2290,22 +2356,36 @@ function Senaryo-K23 {
     $dosyaOnce = Klasor-Ozeti $DosyalarDizini
     $hazirOnce = Gunluk-Sayisi 'arka-uc-hazir'
 
-    # (i) Update. The migration starts right after the "goc-yedegi" record and lasts at least 60 s. The 15 s before the cut let
-    # Windows write the new program files to the disk.
+    # (i) Update. The migration starts right after the "goc-yedegi" record and lasts at least 60 s. Windows
+    # writes the new program files to the disk late (run 2026-12-22: all 288 interface files were zero bytes after the cut), so
+    # they are flushed before the cut.
     $sonucYolu = Kurulum-Baslat 'guncelle'
     $guncelleme = Kurulum-Sonucu $sonucYolu
     Olc 'guncelleme-cikis-kodu' (Alan $guncelleme 'kod') (Sonuc-Tamam $guncelleme 0) '0'
     $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"goc-yedegi".*"durum":"alindi"'; etiket = 'goc' }) 300
     Olc 'goc-yedegi-alindi' ([string](Al $y 'tetiklenen')) ([string](Al $y 'tetiklenen') -eq 'goc') 'goc'
-    Start-Sleep -Seconds 15
+    # The flush and the summary of the interface files are inside the 15 s before the cut (longer together: no extra wait).
+    $arayuz = $KurulumKlasoru + '\resources\web'
+    $bekleme = [System.Diagnostics.Stopwatch]::StartNew()
+    $yazdirma = Kurulum-Dosyalarini-Yazdir
+    Olc 'kurulum-dosyalari-diske-yazildi' $yazdirma['olculen'] $yazdirma['gecti'] 'yazilan >= 1'
+    $ozetBasi = $bekleme.Elapsed.TotalSeconds
+    $arayuzOnce = Klasor-Ozeti $arayuz
+    $ozetSn = $bekleme.Elapsed.TotalSeconds - $ozetBasi
+    Start-Sleep -Milliseconds ([int][Math]::Max(0, 15000 - $bekleme.ElapsedMilliseconds))
     $hazirSimdi = Gunluk-Sayisi 'arka-uc-hazir'
     Elektrik-Kes
     Olc 'kesinti-goc-icinde' ('hazir={0}/{1}' -f $hazirOnce, $hazirSimdi) (($hazirOnce -eq 1) -and ($hazirSimdi -eq $hazirOnce)) 'hazir=1/1'
     Vm-Baslat
+    $program = Program-Dosyalari-Olcutu $arayuzOnce (Klasor-Ozeti $arayuz) $ozetSn
+    Olc 'kesinti-sonrasi-program-dosyalari' $program['olculen'] $program['gecti'] 'ozet ayni'
+    $bozukOnce = Gunluk-Sayisi 'yedek-ayari-bozuk'
     Uygulama-Ac 'goc-sonrasi'
-    $y = Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"arka-uc-hazir".*"uygulanan":1\b'; etiket = 'hazir' }) 600
+    $y =Olay-Bekle @(@{ tur = 'gunluk'; yol = $Gunluk; desen = '"o":"arka-uc-hazir".*"uygulanan":1\b'; etiket = 'hazir' }) 600
     Olc 'goc-sonrasi-acildi' ([string](Al $y 'tetiklenen')) ([string](Al $y 'tetiklenen') -eq 'hazir') 'hazir'
-    Surucu-Olc 'goc-sonrasi-kilit' (Surucu-Kos 'goc-sonrasi-kilit' 'kilit-panel.json' 300)
+    $kilit = Kesinti-Kilidi-Ac 'goc-sonrasi' $bozukOnce
+    Surucu-Olc 'goc-sonrasi-kilit' $kilit['sonuc']
+    Olc 'goc-sonrasi-yedek-sorusu' $kilit['soru']['olculen'] $kilit['soru']['gecti'] 'soruldu=evet bozukKayit>=1 ya da soruldu=hayir bozukKayit=0'
     $goc = Goc-Olcutu (Son-Hazir) 1
     Olc 'goc-uygulandi' $goc['olculen'] $goc['gecti'] 'kurulum=mevcut uygulanan=1'
     $surumKayitlari = @(Gunluk-Kayitlari ('"o":"acilis".*"surum":"' + [regex]::Escape($yavasSurum) + '"') 5).Count
@@ -2333,9 +2413,12 @@ function Senaryo-K23 {
     Vm-Baslat
     $bitenler = Gunluk-Sayisi 'geri-yukleme-tamam'
     Olc 'kesinti-geri-yukleme-icinde' $bitenler ($bitenler -eq 0) 'geri-yukleme-tamam=0'
+    $bozukOnce = Gunluk-Sayisi 'yedek-ayari-bozuk'
     $durum = Kesinti-Sonrasi-Ac
     Olc 'kesinti-sonrasi-acildi' $durum['olculen'] $durum['gecti'] 'hazir, ya da hata ekranindan onceki verilere donus ve hazir'
-    Surucu-Olc 'kesinti-sonrasi-kilit' (Surucu-Kos 'kesinti-sonrasi-kilit' 'kilit-panel.json' 300)
+    $kilit = Kesinti-Kilidi-Ac 'kesinti-sonrasi' $bozukOnce
+    Surucu-Olc 'kesinti-sonrasi-kilit' $kilit['sonuc']
+    Olc 'kesinti-sonrasi-yedek-sorusu' $kilit['soru']['olculen'] $kilit['soru']['gecti'] 'soruldu=evet bozukKayit>=1 ya da soruldu=hayir bozukKayit=0'
     $iki = [bool](Surucu-Kos 'iki-ogrenci-denetim' 'iki-ogrenci-denetim.json' 300)['tamam']
     $tek = $false
     if (-not $iki) { $tek = [bool](Surucu-Kos 'tek-ogrenci-denetim' 'tek-ogrenci-denetim.json' 300)['tamam'] }
@@ -2361,6 +2444,34 @@ function Kesinti-Sonrasi-Ac {
     if (-not $donus['tamam']) { return @{ gecti = $false; olculen = ('hata-ekrani ' + $donus['satir']) } }
     $son = [string](Al (Olay-Bekle @($hazir) 300) 'tetiklenen')
     return @{ gecti = ($son -eq 'hazir'); olculen = ('onceki-veriye-donus ' + $son) }
+}
+
+function Kesinti-Kilidi-Ac([string]$Ad, [int]$BozukOnce) {
+    # K-23: unlocks after a cut. The cut can spoil the backup settings file (yedek.json); the program then takes empty settings,
+    # logs "yedek-ayari-bozuk" and asks for the backup folder before the main screen. The screen decides, not the log: once the
+    # lock screen is gone the question is waited for 10 s and skipped when it is there; then the main screen is waited for.
+    # BozukOnce: the "yedek-ayari-bozuk" records before the opening; they are counted again at the end, because the record can
+    # come after "arka-uc-hazir". Returns { sonuc (for Surucu-Olc: the main screen was reached), soru { gecti, olculen } }.
+    $soruldu = 'bilinmiyor'
+    $sonuc = Surucu-Kos ($Ad + '-kilit') 'kilit-acilir.json' 300
+    if ($sonuc['tamam']) {
+        $soruldu = Soru-Durumu (Surucu-Kos ($Ad + '-yedek-sorusu') 'yedek-sorusu.json' 120)
+        $sonuc = Surucu-Kos ($Ad + '-panel') 'panel-bekle.json' 120
+    }
+    return @{ sonuc = $sonuc; soru = (Yedek-Sorusu-Olcutu $soruldu ((Gunluk-Sayisi 'yedek-ayari-bozuk') - $BozukOnce)) }
+}
+
+function Soru-Durumu($Sonuc) {
+    # The driver result of yedek-sorusu.json: evet (heading seen, skipped), hayir (the heading did not come), else bilinmiyor.
+    if ($Sonuc['tamam']) { return 'evet' }
+    if ([string]$Sonuc['satir'] -ceq 'SURUCU_HATA adim=1 islem=bekle neden=bulunamadi') { return 'hayir' }
+    return 'bilinmiyor'
+}
+
+function Yedek-Sorusu-Olcutu([string]$Soruldu, [int]$Bozuk) {
+    # K-23: the backup folder is asked for exactly when the settings file was found spoilt in this opening.
+    $gecti = ((($Soruldu -ceq 'evet') -and ($Bozuk -ge 1)) -or (($Soruldu -ceq 'hayir') -and ($Bozuk -eq 0)))
+    return @{ gecti = $gecti; olculen = ('soruldu={0} bozukKayit={1}' -f $Soruldu, $Bozuk) }
 }
 
 function Yeni-Kayit-Deseni([string]$Olay, [int]$Once) {

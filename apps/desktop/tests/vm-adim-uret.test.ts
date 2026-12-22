@@ -50,8 +50,11 @@ import {
   lisansAdimlari,
   nsisParcalari,
   ogrenciDenetimAdimlari,
+  kilitAcilirAdimlari,
   kilitAcmaAdimlari,
   kilitPanelAdimlari,
+  panelBekleAdimlari,
+  yedekSorusuAdimlari,
   yerindeKilitAcmaAdimlari,
   kuraAdayiDogumu,
   kuraDonemi,
@@ -302,6 +305,7 @@ describe('parola ve günlük', () => {
       ADIM_DOSYALARI.elimdeYedekKur,
       ADIM_DOSYALARI.elimdeYedekKilit,
       ADIM_DOSYALARI.evKilitKlasor,
+      ADIM_DOSYALARI.kilitAcilir,
     ]);
     for (const dosya of Object.values(ADIM_DOSYALARI)) {
       const metin = fs.readFileSync(path.join(klasor, dosya), 'utf8');
@@ -1015,6 +1019,23 @@ describe('Y8-10 adım dosyaları (K-21 … K-24)', () => {
       'bas|Önceki verilere dön|dugme',
       'yok|İLK ADIM açılamadı|baslik',
     ]);
+  });
+
+  it('K-23 kilit-acilir, yedek-sorusu ve panel-bekle: kilit ekranı kalkar; soru kısa beklenir ve geçilir; panel ayrı beklenir', () => {
+    expect(akis(kilitAcilirAdimlari(METIN, 'parola-ornegi-9'))).toEqual([
+      `bekle|${METIN.kilit.baslik}|baslik`,
+      `yok|${METIN.sihirbaz.baslik}|baslik`,
+      `yaz|${METIN.kilit.parola}|alan=parola-ornegi-9`,
+      `bas|${METIN.kilit.ac}|dugme`,
+      `yok|${METIN.kilit.baslik}|baslik`,
+    ]);
+    const soru = yedekSorusuAdimlari(METIN);
+    expect(akis(soru)).toEqual(['bekle|Yedekler nereye kopyalansın?|baslik', 'bas|Şimdilik geç|dugme']);
+    // Soru iki açılışta da gelmezse senaryo en çok 30 sn uzar.
+    expect(2 * (soru[0].sureSn ?? Infinity)).toBeLessThanOrEqual(30);
+    expect(akis(panelBekleAdimlari(METIN))).toEqual(['bekle|Genel Durum|baslik']);
+    const sahte = metinleriOku(degistirenOkuyucu('features/masaustu/messages.ts', "simdilikGec: 'Şimdilik geç',", "simdilikGec: 'Geç Sahte',"));
+    expect(yedekSorusuAdimlari(sahte)[1].ad).toBe('Geç Sahte');
   });
 
   it('K-21, K-23 ikinci öğrenci ilkinden başka ad ve telefonla eklenir; iki denetim ikincinin varlığında ayrılır', () => {

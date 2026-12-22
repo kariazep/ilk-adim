@@ -1755,7 +1755,7 @@ describe('sanal makine betikleri', () => {
   });
 
   it('Y8-10 vm-kabul.ps1 K-23: iki kesinti de fişi çeker; göçte ve geri yüklemede; sonra veri ve artık klasör ölçülür', () => {
-    const { hata, islev, akis } = akisOku('Senaryo-K23', ZINCIR_AKISI);
+    const { hata, islev, akis } = akisOku('Senaryo-K23', [...ZINCIR_AKISI, 'Kesinti-Kilidi-Ac']);
     expect([hata, islev]).toEqual([0, 1]);
     expect(akis).toEqual([
       'vm-baslat', 'deneme-hazirla', 'ilk-acilis',
@@ -1765,9 +1765,13 @@ describe('sanal makine betikleri', () => {
       'ozet:$DosyalarDizini',
       'baslat:guncelle', 'kurulum-sonucu', 'olc:guncelleme-cikis-kodu',
       'olc:goc-yedegi-alindi',
+      'olc:kurulum-dosyalari-diske-yazildi',
+      'ozet:$arayuz',
       'elektrik-kes', 'olc:kesinti-goc-icinde',
-      'vm-baslat', 'uygulama-ac', 'olc:goc-sonrasi-acildi',
-      'surucu:goc-sonrasi-kilit', 'kos:kilit-panel.json',
+      'vm-baslat',
+      'ozet:$arayuz', 'olc:kesinti-sonrasi-program-dosyalari',
+      'uygulama-ac', 'olc:goc-sonrasi-acildi',
+      'kesinti-kilidi-ac', 'surucu:goc-sonrasi-kilit', 'olc:goc-sonrasi-yedek-sorusu',
       'olc:goc-uygulandi', 'olc:yeni-surum',
       'surucu:goc-sonrasi-kayit', 'kos:ogrenci-denetim.json',
       'ozet:$DosyalarDizini', 'olc:goc-sonrasi-dosyalar-ayni',
@@ -1780,7 +1784,7 @@ describe('sanal makine betikleri', () => {
       'gorev-kos', 'elektrik-kes', 'olc:geri-yukleme-basladi',
       'vm-baslat', 'olc:kesinti-geri-yukleme-icinde',
       'kesinti-sonrasi-ac', 'olc:kesinti-sonrasi-acildi',
-      'surucu:kesinti-sonrasi-kilit', 'kos:kilit-panel.json',
+      'kesinti-kilidi-ac', 'surucu:kesinti-sonrasi-kilit', 'olc:kesinti-sonrasi-yedek-sorusu',
       'kos:iki-ogrenci-denetim.json', 'kos:tek-ogrenci-denetim.json',
       'kapat-ve-bekle',
       'ozet:$DosyalarDizini', 'olc:veri-karismadi',
@@ -1791,6 +1795,8 @@ describe('sanal makine betikleri', () => {
       'vm-kabul.ps1:Elektrik-Kes:Stop-VM:-Name $script:VmAdi -TurnOff -Force -ErrorAction Stop',
     );
     expect(akisOku('Kesinti-Sonrasi-Ac', ZINCIR_AKISI).akis).toEqual(['uygulama-ac', 'kos:onceki-veriye-don.json']);
+    // Bozulan yedek ayarı yüzünden gelen klasör sorusu geçilir; ana ekran her iki yolda da ayrıca beklenir.
+    expect(akisOku('Kesinti-Kilidi-Ac', ZINCIR_AKISI).akis).toEqual(['kos:kilit-acilir.json', 'kos:yedek-sorusu.json', 'kos:panel-bekle.json']);
   });
 
   it('Y8-10 vm-kabul.ps1 K-24: internet açıkken güncelleme, programın kendi yedeği, ikinci denetim, reddedilen istek yok', () => {

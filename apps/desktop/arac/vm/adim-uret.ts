@@ -179,6 +179,9 @@ export const ADIM_DOSYALARI = {
   saglikGez: 'saglik-gez.json',
   elleYedekYukle: 'elle-yedek-yukle.json',
   oncekiVeriyeDon: 'onceki-veriye-don.json',
+  kilitAcilir: 'kilit-acilir.json',
+  yedekSorusu: 'yedek-sorusu.json',
+  panelBekle: 'panel-bekle.json',
   guncellemeGuncel: 'guncelleme-guncel.json',
   guncellemeKur: 'guncelleme-kur.json',
 } as const;
@@ -208,6 +211,7 @@ export type SeritNedeni = 'etkin-degil' | 'kapali';
 // Y8-10 kartı P2: `yedek`: yedek alma (elle ve pencere kapanırken); `hataEkrani`: göç öncesi yedek ile düşen göç bu
 // beklemenin içindedir; `geriYukleme`: sihirbazın yeni veri kümesini kurması.
 // Y8-10 kartı P3: `indirme`: yeni sürümün internetten inmesi (K-24).
+// Y8-10 kartı P5: `yedekSorusu`: kilit ekranı kalktıktan sonra gelmeyebilen soru (K-23); gelmediğinde bekleme bu kadar uzar.
 const SURE = {
   adim: 30,
   ilkAcilis: 900,
@@ -221,6 +225,7 @@ const SURE = {
   hataEkrani: 300,
   geriYukleme: 900,
   indirme: 600,
+  yedekSorusu: 10,
 } as const;
 
 // ---- Kaynak yükleyici ----
@@ -1559,6 +1564,27 @@ export function oncekiVeriyeDonAdimlari(i: IsMetinleri): Adim[] {
 }
 
 /**
+ * K-23, kesintiden sonra: kilit açılır ve kilit ekranı kalkar. Kesinti yedek ayarı dosyasını bozduysa kapı aynı sayfada
+ * yedek klasörünü sorar (`yedekSorusuAdimlari`), bozmadıysa panele geçer (`panelBekleAdimlari`).
+ */
+export function kilitAcilirAdimlari(m: Metinler, parola: string): Adim[] {
+  return [...kilitPanelAdimlari(m, parola).slice(0, -1), adim('yok', m.kilit.baslik, 'baslik', SURE.panel)];
+}
+
+/** K-23: soru geldiyse "Şimdilik geç". Koşucu, ilk adımın "bulunamadi" ile düşmesini "soru gelmedi" sayar. */
+export function yedekSorusuAdimlari(m: Metinler): Adim[] {
+  return [
+    adim('bekle', m.yedekKlasoru.baslik, 'baslik', SURE.yedekSorusu),
+    adim('bas', m.yedekKlasoru.simdilikGec, 'dugme'),
+  ];
+}
+
+/** K-23: soru geçildikten (ya da gelmediği görüldükten) sonra panel. */
+export function panelBekleAdimlari(m: Metinler): Adim[] {
+  return [adim('bekle', m.panelBasligi, 'baslik', SURE.panel)];
+}
+
+/**
  * K-22'de "kilitli" durumunun yokluğu: önce yalnız kilitsizken çizilen öğe beklenir, sonra kilitli başlığın bulunmadığı
  * görülür (yüklenmekte olan sayfada başlık henüz çizilmemiş olabilir).
  */
@@ -1926,6 +1952,9 @@ export function uret(
     saglikGez: saglikGezAdimlari(i),
     elleYedekYukle: elleYedekYukleAdimlari(i),
     oncekiVeriyeDon: oncekiVeriyeDonAdimlari(i),
+    kilitAcilir: kilitAcilirAdimlari(m, parola),
+    yedekSorusu: yedekSorusuAdimlari(m),
+    panelBekle: panelBekleAdimlari(m),
     guncellemeGuncel: guncellemeGuncelAdimlari(i),
     guncellemeKur: guncellemeKurAdimlari(i),
     lisans: lisansAdimlari(kurucu),

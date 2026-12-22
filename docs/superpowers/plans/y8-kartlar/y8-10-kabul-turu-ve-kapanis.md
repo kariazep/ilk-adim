@@ -575,3 +575,144 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
     testi geçti; gömülü pgTAP `dosya=116 … toplam=4957 gecen=4957 basarisiz=0`; `DUMAN_OK`. Kaynak iki denemede aynıdır
     (`1774cbfa`): düşüş zamanlamaya bağlıdır. Koşu GitHub'da yeşil görünür (2. deneme); ilk denemenin kırmızı kaydı durur.
     Testin sağlamlaştırılması bu kartta yapılmadı — ayrı küçük paket, ayrı onay (kapsam dışı bulgu).
+- **Evre C adım 3 — `deneme-0.9.1` etiketi (2026-12-22; kullanıcı: "Evet, etiketi at"):** `ci` kaydı yerel commit `bb820781`
+  (gönderilmedi; yalnız `.md`). Etiket öncesi ölçüm: `origin/dev`de sürüm `0.9.1`, uzakta yalnız `deneme-0.9.0`, dağıtım
+  deposunda yalnız taslak `v0.9.0`. Hafif etiket `deneme-0.9.1` → `1774cbfa`; yalnız etiket gönderildi
+  (`git push origin refs/tags/deneme-0.9.1`).
+  - **`yayim` koşusu 51111609745: YEŞİL (ilk deneme; 4,5 dk).** `derleme` 2,2 dk (`YAYIM_DENETIM_OK surum=0.9.1 tur=deneme`),
+    `taslak` 2,2 dk (`YAYIM_OK surum=0.9.1 taslak=true varlik=3`).
+  - Dağıtım deposunda **taslak `v0.9.1`** ("İLK ADIM 0.9.1"; ön sürüm değil), üç varlık: `IlkAdim-Kurulum-0.9.1.exe`
+    159 914 034 bayt, `IlkAdim-Kurulum-0.9.1.exe.blockmap` 165 412 bayt, `latest.yml` 347 bayt. Kurucunun SHA-256 özeti
+    günlükteki `YAYIM_OZET` satırı ile taslaktaki varlıkta aynıdır (`2c2e5664…7ef2b040`).
+  - Taslak dışarıdan görünmüyor: kimliksiz istekte `releases/tags/v0.9.1` ve `releases/latest` uçları `404`. Taslak `v0.9.0`
+    yerinde duruyor.
+- **Evre C adım 4 — CI kurucusu ve deneme kurucuları (2026-12-22; kullanıcı: "Evet, indir"):**
+  - Aynı kaynaktan (`1774cbfa`; çalışma ağacında yalnız bu kart değişik) yeniden üretim, 19:43 – 19:46, yedi adımın hepsi
+    çıkış `0`: `derle` → `paket-hazirla` `PAKET_OK dosya=1579 mb=142.6 disBagimlilik=0` (`LISANS_UYARI lisans-beyani-yok
+    buffers@0.1.1`) → `paket` → `PAKET_SONRAKI_OK surum=0.9.2` → `PAKET_DENEME_OK tur=goclu surum=0.9.4 ekGoc=3` ·
+    `tur=bozuk surum=0.9.3 ekGoc=2` · `tur=yavas surum=0.9.2 ekGoc=1`.
+  - CI kurucusu `gh release download v0.9.1` ile boş bir geçici klasöre indirildi: `IlkAdim-Kurulum-0.9.1.exe`
+    159 914 034 bayt; SHA-256 taslaktaki varlığın özetiyle aynı (`2c2e5664…7ef2b040`), SHA-512 `latest.yml` içindeki
+    değerle aynı. Dosya `.bin\paket\IlkAdim-Kurulum-0.9.1.exe` üzerine kopyalandı (yerel derleme 159 918 031 bayttı);
+    kopyanın özeti yeniden ölçüldü, aynı. Hiçbir kurucu bu bilgisayarda çalıştırılmadı.
+- **Evre C adım 5 — tam tur (2026-12-22, 19:50 – 22:00; kullanıcı: "Evet, arşivle ve başlat"): 22 senaryo geçti, K-23 KALDI.**
+  - Öncesi: `y8-10-p3` işçi oturumu arşivlendi; boş bellek 11,49 GB; makine `durum=Off kontrolNoktalari=temiz`; kalan süreç 0.
+    Taban kurucu CI'nın `0.9.1` dosyası, deneme kurucuları aynı kaynaktan.
+  - Son satır: `KABUL senaryo=hepsi sonuc=kaldi sureSn=7802`. Sonrası: `VM_DURUM … durum=Off kontrolNoktalari=temiz`, geçici
+    kontrol noktası kalmadı, kalan süreç 0.
+  - Senaryo süreleri (sn; sonuç dosyalarından): K-1 85 · K-2 153 · K-3 272 · K-4 184 · K-5 259 · K-6 182 · K-7 185 · K-8 185 ·
+    K-9 272 · K-10 288 · K-11 1048 · K-12 619 · K-13 376 · K-14 103 · K-15 335 · K-16 256 · K-17 302 · K-18 296 · K-19 395 ·
+    K-20 402 · K-21 597 · K-22 222 — hepsi `gecti`. K-23 787, `kaldi`.
+  - K-5 açılış süresi: `acilis-suresi-ms` = `sureMs=4896` (sınır 5000; geçti, pay 104 ms).
+  - **K-23'ün düşüşü.** Birinci yarı (güncelleme göçünün ortasında elektrik kesintisi): `ogrenci-kur`, `dosya-yukle`,
+    `guncelleme-cikis-kodu` (0), `goc-yedegi-alindi`, `kesinti-goc-icinde` (`hazir=1/1`), `goc-sonrasi-acildi` (`hazir`),
+    `goc-uygulandi` (`kurulum=mevcut uygulanan=1`), `yeni-surum` ve `goc-sonrasi-dosyalar-ayni` (`dosya=2/2 ozetAyni=True`)
+    geçti. Kalan ilk ölçüm `goc-sonrasi-kilit`: `SURUCU_HATA adim=1 islem=bekle neden=bulunamadi` ("İLK ADIM kilitli" başlığı
+    300 saniyede gelmedi). Sonraki altı kalış (`goc-sonrasi-kayit`, `yedek-al`, `ikinci-ogrenci-kur`, `dosya-sil`,
+    `iki-veri-farkli`, `geri-yukleme-basladi`) aynı nedene bağlı ardıl düşüştür; senaryonun ikinci yarısı (geri yüklemenin
+    ortasında kesinti) hiç koşmadı.
+  - Kanıt: ekran görüntüsünde (`K-23.png`) program penceresi açık, içi boş beyaz. Program günlüğünde kesintiden sonraki
+    açılışın 0,5 saniye sonrasında tek hata kaydı var: `konsol-hata`, kaynak `circle-alert-DkjbMirr.js`, satır 1 (ileti
+    metni günlüğe yazılmaz). Aynı günlükte arka uç sağlıklı: `goc-yedegi durum=var`, `arka-uc-hazir kurulum=mevcut
+    uygulanan=1`, günlük yedek alındı. PostgreSQL günlüğü kesintiden sonra kendiliğinden kurtarma yapıp açıldı. Güncellemeden
+    sonraki ilk açılışta (kesintiden önce) `konsol-hata` kaydı yok; öbür 22 senaryonun günlüklerinde de yok.
+  - Okuma (lider; kanıtlanmadı — makine `temiz` noktasına döndüğü için misafirdeki dosyalar ölçülemedi): arayüz dosyaları
+    kurulum klasöründe `resources\web` altında ayrı dosyalardır ve `app://` şemasından diskten okunur. Kurucu 21:51:03'te
+    bitti, elektrik yaklaşık 47 saniye sonra kesildi; Windows'un henüz diske yazmadığı bir arayüz parçası (bu dosya ya da
+    ithal ettiği parça) kesintide bozuldu, kapı sayfasının modülleri yüklenemedi, pencere boş kaldı. Betiğin kendi notu bu
+    riski tanıyor ("kesintiden önceki 15 saniye Windows'un yeni program dosyalarını diske yazması içindir"); bu koşuda 15
+    saniye yetmedi. Aynı senaryo 16:17'de tek başına geçmişti.
+  - Okul verisi açısından: göç uygulandı, kayıtlar ve dosyalar yerinde. Açık kalan iki soru: (1) K-23 betiği kesintiden
+    önce misafirin diskini açıkça boşaltmalı mı (senaryonun konusu göç ve geri yükleme; kurucunun yazdığı dosyalar değil);
+    (2) program dosyası bozulduğunda programın boş pencereyle kalması ürün kusuru sayılıp ayrı kartla mı sağlamlaştırılmalı
+    (açılışta kendi dosyalarını denetleme ve "programı yeniden kurun" iletisi). Kart kuralı gereği lider durdu; düzeltme
+    yapılmadı, karar kullanıcıda.
+- **K-23 yinelemesi (2026-12-22, 22:06 – 22:19; kullanıcı: "Evet, yinele"; hiçbir şey değiştirilmeden, tek başına): yine
+  KALDI, aynı yerde.** `KABUL senaryo=K-23 sonuc=kaldi sureSn=787`; sonrası `VM_DURUM … durum=Off kontrolNoktalari=temiz`,
+  kalan süreç 0. Kalan ölçümler ilk koşudakiyle aynı yedi ölçüm; ilk kalış yine `goc-sonrasi-kilit`. Ekran görüntüsü yine
+  boş beyaz pencere. Program günlüğünde kesintiden sonraki açılışın 0,5 saniye sonrasında yine tek `konsol-hata`, yine
+  kaynak `circle-alert-DkjbMirr.js`, satır 1. Arka uç yine sağlıklı (`arka-uc-hazir kurulum=mevcut uygulanan=1`).
+  - Bu koşuda kesintinin dosya bozduğu doğrudan görüldü: program günlüğünde 651 boş bayt var (kesintiden hemen önce yazılan
+    satırların yeri), açılışta `yedek-ayari-bozuk` uyarısı yazıldı ve göç yedeği yeniden alındı (`goc-yedegi durum=alindi`;
+    ilk koşuda `durum=var` idi). Üçü de kesintiden en çok 20 saniye önce yazılmış dosyalardır; program üçünü de sorunsuz
+    karşıladı.
+  - Sonuç: düşüş tek seferlik bir zamanlama kazası değil; bugünkü kurucularla iki koşuda iki kez, aynı dosyada yinelendi
+    (16:17'deki geçen koşu önceki derlemenin kurucularıylaydı). Arayüz dosyasının kesintide bozulduğu okuması güçlendi ama
+    hâlâ dolaylı: kurulum klasöründeki dosyalar kesintiden önce ve sonra ölçülmedi. Düşen ilk koşunun kanıt dosyaları
+    liderin geçici klasöründe saklı.
+- **Ek paket P5 — K-23 teşhis ölçümü (2026-12-22; kullanıcı: "Evet, teşhis ekle"; işçi `y8-10-p5`, Opus 5.6, efor `high`).**
+  Dosyalar: `apps/desktop/arac/vm/vm-kabul.ps1` (yeni saf işlev `Program-Dosyalari-Olcutu`; `Senaryo-K23`ün birinci
+  yarısında kurulum klasörünün `resources\web` özeti kesintiden önce — var olan 15 saniyelik beklemenin içinde, kesinti anı
+  kaymadan — ve makine açıldıktan sonra alınır; yeni ölçüm `kesinti-sonrasi-program-dosyalari`, beklenen `ozet ayni`) ve
+  `apps/desktop/tests/vm-betik-bekcisi.test.ts` (yalnız K-23 akış listesine iki özet adımı ve yeni ölçümün adı). Lider
+  ölçümü: fark yalnız bu iki dosyada (44 + 5 satır); bekçi testi 161 / 161; betikte ayrıştırma hatası 0; ASCII dışı bayt 0.
+  Ürün koduna dokunulmadı; çare eklenmedi.
+- **Teşhis ölçümlü K-23 (22:27 – 22:39): okuma KANITLANDI.** `KABUL senaryo=K-23 sonuc=kaldi sureSn=751`; sonrası
+  `VM_DURUM … durum=Off kontrolNoktalari=temiz`, kalan süreç 0.
+  - `kesinti-sonrasi-program-dosyalari` = `dosya=288/288 ozetAyni=False ozetSn=2.6 farkli=288`; listelenen on dosyanın
+    hepsinde boyut aynı, `sifir=evet` (`acilis.html` 3838 bayt dahil). Yani kesintiden sonra arayüz klasöründeki 288 dosyanın
+    288'i yerinde ve doğru boyutta, ama içleri sıfır bayt. Kesintiden önceki özet 2,6 saniye sürdü; kesinti anı kaymadı.
+  - Bu koşuda kurucunun bitişi (22:31:04) ile kesinti (22:31:22 dolayı) arası yaklaşık 20 saniyeydi ve dosyaların tamamı
+    boştu; önceki iki koşuda ara yaklaşık 50 saniyeydi ve kapı sayfası yüklenebilmiş, tek bir parça bozuk kalmıştı. Windows
+    kurucunun yazdığı dosyaları diske gecikmeli yazıyor; `web` klasörü kurucunun en son yazdığı klasördür (ek kaynakların
+    sırası: `goc`, `nobetci`, `postgresql`, `postgrest`, `taklit`, `web`).
+  - Arka uç bu koşuda da sağlıklı: göç uygulandı, kayıtlar ve dosyalar yerinde (`goc-uygulandi`, `yeni-surum`,
+    `goc-sonrasi-dosyalar-ayni` geçti). Kalan öbür yedi ölçüm boş pencerenin ardıl düşüşüdür.
+  - **Bulgu (ürün; Y8-10'da düzeltilmez):** güncellemenin kurulmasından sonraki ilk bir dakika içinde elektrik kesilirse
+    programın arayüz dosyaları boş kalabilir; program hiçbir ileti göstermeden boş pencereyle açılır. Okul verisi etkilenmez;
+    çare programı yeniden kurmaktır. Olası sağlamlaştırmalar (ayrı kart, ayrı onay): kurucunun yazdığı dosyaları kurulum
+    sonunda diske boşaltması; programın açılışta kendi dosyalarını denetleyip "programı yeniden kurun" iletisi göstermesi;
+    rehbere bir satır.
+- **P5 ek iş — kesintiden önce kurulum klasörünü diske yazdırma (2026-12-22; kullanıcı: "Evet, ekle ve koştur"; aynı işçi).**
+  `vm-kabul.ps1`e yeni işlev `Kurulum-Dosyalarini-Yazdir` (misafirde yalnız kurulum klasörünün dosyalarını yazma erişimiyle
+  açıp arabelleğini diske boşaltır; bütün birim boşaltılmaz, veri köküne dokunulmaz; açılamayan dosya sayılır ve atlanır) ve
+  yeni ölçüm `kurulum-dosyalari-diske-yazildi`; bekçi testinde yalnız K-23 akış listesi. Lider ölçümü: fark yine yalnız iki
+  dosyada; bekçi testi 161 / 161; ayrıştırma hatası 0; ASCII dışı bayt 0.
+- **K-23, diske yazdırmayla (22:47 – 22:59): birinci yarı GEÇTİ, ikinci yarıda yeni düşüş.**
+  `KABUL senaryo=K-23 sonuc=kaldi sureSn=695`; sonrası `VM_DURUM … durum=Off kontrolNoktalari=temiz`, kalan süreç 0.
+  - Birinci yarı (göç ortasında kesinti) baştan sona geçti: `kurulum-dosyalari-diske-yazildi` =
+    `dosya=1656 yazilan=1630 acilamayan=26 sureSn=2.1`; `kesinti-sonrasi-program-dosyalari` =
+    `dosya=288/288 ozetAyni=True ozetSn=3.1`; pencere açıldı, kilit açıldı, göç uygulandı, kayıt ve dosyalar yerinde.
+  - İkinci yarı (geri yüklemenin ortasında kesinti) ilk kez koştu. Geçenler: `yedek-al`, `ikinci-ogrenci-kur`, `dosya-sil`,
+    `iki-veri-farkli`, `geri-yukleme-basladi`, `kesinti-geri-yukleme-icinde`, `kesinti-sonrasi-acildi` (`dogrudan`),
+    `yarim-klasor-yok`, `uac-istemi`. Kalanlar: `kesinti-sonrasi-kilit` (`SURUCU_HATA adim=5 islem=bekle neden=bulunamadi`:
+    parola yazıldı, "Kilidi aç" basıldı, "Genel Durum" başlığı gelmedi) ve ona bağlı `veri-karismadi`
+    (`durum=karisik ikiOgrenci=False tekOgrenci=False eskiDosyalar=True yeniDosyalar=False`: iki öğrenci denetimi de
+    "Öğrenciler" bağlantısını bulamadığı için koşamadı; dosyalar geri yüklemeden hemen önceki hâlinde).
+  - Neden (kaynaktan okundu): program günlüğünde kesintiden sonraki açılışta `yedek-ayari-bozuk` uyarısı var, ardından
+    `kilit-acildi`. `apps/desktop/src/cekirdek/yedek/ayar.ts` `ayarOku` bozuk ayarı boş ayar sayar; boş ayarda
+    `klasorSorulacakMi()` doğrudur ve açılış durumu (`apps/desktop/src/ana/giris.ts`) kilit açılınca uygulamaya değil
+    "Yedekler nereye kopyalansın?" sorusuna gider. Sürücünün adım dosyası bu ekranı beklemiyor. Program tasarlandığı gibi
+    davrandı; okul verisinde bozulma görülmedi (PostgreSQL günlüğü: küme geri yükleme için 19:55:24'te temiz kapanmış,
+    kesintiden sonra kurtarmasız açılmış; günlük yedek alınmış, dosya sayısı 1). Veritabanının hangi hâlde açıldığı bu koşuda
+    ölçülemedi.
+  - **İkinci bulgu (ürün; Y8-10'da düzeltilmez):** yedek ayarı dosyası (`yedek.json`: seçilen yedek klasörü, son yedek
+    bilgisi) kesintiden sonra dört koşunun üçünde bozuk okundu — `ayarYaz` geçici dosyaya yazıp diske indirdikten sonra
+    yeniden adlandırdığı hâlde. Sonuç: program seçilmiş yedek klasörünü unutur ve yeniden sorar; kullanıcı fark etmeden
+    "Şimdilik geç" derse kopyalar durur. Nedeni ölçülmedi. Birinci bulguyla aynı sağlamlaştırma kartının konusu.
+- **P5 ikinci ek iş — kesintiden sonra yedek klasörü sorusu (2026-12-22; kullanıcı: "Evet, uyarla ve koştur", dosya listesi
+  genişleyince "Evet, ekle"; aynı işçi).** Dosyalar: `apps/desktop/arac/vm/vm-kabul.ps1` (yeni `Kesinti-Kilidi-Ac`,
+  `Soru-Durumu`, `Yedek-Sorusu-Olcutu`; K-23'ün kesinti sonrası iki kilit açılışı), `apps/desktop/arac/vm/adim-uret.ts` (üç
+  yeni adım dosyası: `kilit-acilir.json`, `yedek-sorusu.json`, `panel-bekle.json`; metinler uygulamanın sabitlerinden),
+  `apps/desktop/tests/vm-adim-uret.test.ts`, `apps/desktop/tests/vm-betik-bekcisi.test.ts`. `surucu.spec.ts` değişmedi. Yeni
+  ölçümler `goc-sonrasi-yedek-sorusu` ve `kesinti-sonrasi-yedek-sorusu`: soru geldiyse o açılışta `yedek-ayari-bozuk` kaydı
+  olmalı, gelmediyse olmamalı. Öbür senaryoların `kilit-panel.json` adımı değişmedi. Lider ölçümü: fark yalnız bu dört
+  dosyada (177 ekleme, 10 çıkarma); iki bekçi testi 242 / 242; `npm run typecheck` 0; `npm run lint` 0; ayrıştırma hatası 0;
+  ASCII dışı bayt 0.
+- **K-23 (23:14 – 23:24): GEÇTİ.** `KABUL senaryo=K-23 sonuc=gecti sureSn=590`; 30 ölçümün 30'u geçti; sonrası
+  `VM_DURUM … durum=Off kontrolNoktalari=temiz`, kalan süreç 0.
+  - Birinci yarı: `kurulum-dosyalari-diske-yazildi` = `dosya=1656 yazilan=1631 acilamayan=25 sureSn=2.5`;
+    `kesinti-sonrasi-program-dosyalari` = `dosya=288/288 ozetAyni=True`; `goc-sonrasi-yedek-sorusu` =
+    `soruldu=evet bozukKayit=1` (yedek ayarı bu kesintide de bozuldu, program klasörü yeniden sordu, betik geçti);
+    `goc-uygulandi`, `goc-sonrasi-kayit`, `goc-sonrasi-dosyalar-ayni` geçti.
+  - İkinci yarı: `kesinti-geri-yukleme-icinde` = 0, `kesinti-sonrasi-acildi` = `dogrudan`, `kesinti-sonrasi-yedek-sorusu` =
+    `soruldu=hayir bozukKayit=0`, `veri-karismadi` =
+    `durum=eski ikiOgrenci=True tekOgrenci=False eskiDosyalar=True yeniDosyalar=False` (program geri yüklemeden hemen önceki
+    veriyle, bütün olarak açıldı), `yarim-klasor-yok` = `artik=` (boş).
+  - Bugünkü kurucularla K-23: beş koşu; ilk üçü betiğin ölçmediği iki yan etki yüzünden kaldı (program dosyalarının
+    gecikmeli yazımı, yedek ayarının bozulması), dördüncüsü birincisi giderilince ikinciye takıldı, beşincisi geçti. İki yan
+    etki de ürün bulgusu olarak yukarıda kayıtlıdır.
+  - Adım üreticisi değiştiği için sürücü pencere testleri de koşuldu (23:25 – 23:37, sanal makine kapalıyken):
+    `npx playwright test surucu` → `5 passed (11.9m)`, çıkış 0; kalan süreç 0.
+  - Açık: (1) "tam turda 22 senaryo + K-23 tek başına" sonucunun adım 5'in ölçütü ("23 senaryoda `sonuc=gecti`") yerine
+    sayılıp sayılmayacağı kullanıcı kararıdır; (2) iki ürün bulgusu için sağlamlaştırma kartının zamanı.
