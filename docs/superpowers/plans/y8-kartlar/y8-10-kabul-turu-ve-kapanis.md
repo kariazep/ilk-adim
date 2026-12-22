@@ -533,3 +533,17 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
     adımları K-21 ile aynı sırada geçti (yedekten kurulum → yedek klasörü → kayıt ekleme → "Yedek al ve bu kopyayı kapat" →
     kapalı kopya ekranı → okulda "Kopya kapatılırken alındı" yedeğinin geri yüklenmesi). Teslim kapısı 5'in "disk şifrelemesi
     açıkken sağlık sayfaları açılır" yarısı K-22 ile, "kapalıyken kilitlenir" yarısı mevcut senaryolarla ölçülüyor.
+  - **Evre B commit'i:** `941a4069` (6 dosya; yalnız yerel).
+- **Evre C adım 1 — tam kapılar (lider; 2026-12-22, 16:32 – 17:44; `941a4069` üzerinde, çalışma ağacı temiz):** on üç adımın
+  hepsi çıkış kodu `0`; sayılar günlüklerden okundu.
+  - `apps/web`: `npx tsc --noEmit` 0 (çıktı boş) · `npm run lint` 0 · `npx vitest run` **412 dosya / 7524 test geçti**
+    (90,8 sn) · `npm run build` 0.
+  - `apps/desktop`: `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run` **108 dosya / 2161 test geçti** (1040,7 sn;
+    `GOC_TAM migration=293/293`, `SIR_TARAMASI taranan=1707`) · `npm run e2e` **201 / 201 geçti** (41,3 dk; kararsız ya da
+    atlanan test yok) · `npm run duman` `DUMAN_OK electron=45.7.0` · `npm run pgtap-kur` `PGTAP_KUR_OK dosya=2 surum=1.3.3` ·
+    gömülü pgTAP `PGTAP dosya=116 kirilan=0 toplam=4957 gecen=4957 basarisiz=0 veriDegisti=0` · `npm run ui:tara` 2 / 2
+    (3,4 dk; 106 ölçüm) · `npm run ui:dugme` 1 / 1 (5,7 dk; ölü kontrol 0, beklenmeyen ağ ve konsol hatası 0).
+  - Koşu sonunda kalan `electron` / `postgres` / `postgrest` süreci 0; çalışma ağacı temiz.
+  - Not: Y8-10'da `apps/web`, `packages` ve `supabase` altında değişen dosya yok (`git diff --name-only 2ea77da9..HEAD` bu üç
+    klasörde 0 satır); `ui:dugme` raporunun not bölümleri (duyuru ekranında altı sekmenin tıklanamaması, üç "bulunamadı"
+    tıklaması, bir etkisiz tıklama) bu kartın değişikliğinden gelmez — kapsam dışı bulgu olarak kullanıcıya bildirildi.
