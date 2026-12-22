@@ -44,7 +44,8 @@ export const ISLEMLER = [
   'kimlik-bas',
 ] as const;
 export type Islem = (typeof ISLEMLER)[number];
-export type Tur = 'baslik' | 'alan' | 'dugme' | 'baglanti' | 'metin';
+/** `secenek` (Y8-10 kartı P2): adı `ad`ı içeren seçenek düğmesi (yedek listesinin satırı; ad tarih ve boyut da taşır). */
+export type Tur = 'baslik' | 'alan' | 'dugme' | 'baglanti' | 'metin' | 'secenek';
 /**
  * A6 adım biçimi; `sira` (1'den) aynı adlı öğeler arasında belge sırasıdır (ekran dışına kaymış öğe sayılır) (Y7-10 lider
  * kararı 3). `parcalar`: `ileti` ve `metin-oku` adımlarında okunan metnin (boşluklar teke indirilerek) içermesi gereken
@@ -149,6 +150,13 @@ export const ADIM_DOSYALARI = {
   kaldirVeriKalsin: 'kaldir-veri-kalsin.json',
   kaldirVeriSil: 'kaldir-veri-sil.json',
   kaldirVazgec: 'kaldir-vazgec.json',
+  hataEkrani: 'hata-ekrani.json',
+  hataTanilama: 'hata-tanilama.json',
+  geriYukle: 'geri-yukle.json',
+  yedekAl: 'yedek-al.json',
+  elimdeYedek: 'elimde-yedek.json',
+  elimdeYedekKur: 'elimde-yedek-kur.json',
+  elimdeYedekKilit: 'elimde-yedek-kilit.json',
 } as const;
 
 /** `uret`in adım dosyalarının yanına yazdığı girdi dosyaları. */
@@ -157,6 +165,11 @@ export const GIRDI_DOSYALARI = { evrak: 'evrak.pdf', foto: 'foto.png' } as const
 export const CIKTI_DOSYALARI = { liste: 'liste.pdf', tutanak: 'tutanak.pdf', tanilama: 'tanilama.txt' } as const;
 /** Misafirdeki varsayılan klasörler: girdiler (adım dosyaları dahil) ve çıktılar. */
 export const MISAFIR_KLASORLERI = { girdi: 'C:\\IlkAdimDeneme\\adim', cikti: 'C:\\IlkAdimDeneme\\durum' } as const;
+/**
+ * K-20 (Y8-10 kartı P2): ilk makinede seçilen yedek klasörü ve ikinci makinede "Başka dosya seç" ile gösterilen yedek
+ * (koşucu dosyayı bu adla koyar; `vm-kabul.ps1` `$MisafirYedek`, `$ElimdekiYedek`).
+ */
+export const MISAFIR_YEDEK = { klasor: 'C:\\IlkAdimDeneme\\yedek', dosya: 'C:\\IlkAdimDeneme\\yedek\\elimdeki.ilkyedek' } as const;
 
 /**
  * Disk şifrelemesi şeridinin nedeni (`MASAUSTU_METIN.diskSifreleme.serit` anahtarı). Sanal makinede BitLocker hiç
@@ -168,7 +181,21 @@ export type SeritNedeni = 'etkin-degil' | 'kapali';
 // Bekleme süreleri (sn). İlk açılış sanal makinede 291 migration uygular (dakikalar sürer).
 // `toren`: K-11'de tören saatine dek gerçek bekleme (tören, kilitlemeden en çok `KURA.torenDk` + 1 dakika sonradır).
 // `kurucu`: kurucunun lisans sayfasının açılması; `ileti`: kaldırıcının ileti kutusu (veri silme sonrası son ileti dahil).
-const SURE = { adim: 30, ilkAcilis: 900, kilit: 180, panel: 60, seritSn: 60, toren: 900, kurucu: 180, ileti: 300 } as const;
+// Y8-10 kartı P2: `yedek`: yedek alma (elle ve pencere kapanırken); `hataEkrani`: göç öncesi yedek ile düşen göç bu
+// beklemenin içindedir; `geriYukleme`: sihirbazın yeni veri kümesini kurması.
+const SURE = {
+  adim: 30,
+  ilkAcilis: 900,
+  kilit: 180,
+  panel: 60,
+  seritSn: 60,
+  toren: 900,
+  kurucu: 180,
+  ileti: 300,
+  yedek: 180,
+  hataEkrani: 300,
+  geriYukleme: 900,
+} as const;
 
 // ---- Kaynak yükleyici ----
 
@@ -332,7 +359,29 @@ export function metinleriOku(oku: KaynakOkuyucu = diskOkuyucu): Metinler {
 /** Y7-10 akışlarının metinleri (fonksiyon metinleri test öğrencisiyle çözülmüş). */
 export interface IsMetinleri {
   menu: { ogrenciler: string; evrak: string; ayarlar: string; siniflar: string; kayitKura: string };
-  ayar: { kvkk: string; profil: string };
+  ayar: { kvkk: string; profil: string; yedekleme: string };
+  /** Y8-10 kartı P2: açılış hatası ekranı (göç düştü). `guncellemeNotu` "önceki sürümü" yeniden kurmayı anlatır. */
+  acilisHatasi: { baslik: string; neden: string; guncellemeNotu: string; kaydet: string };
+  yedek: { klasorSec: string; klasorSecildi: string; simdiYedekle: string; alindi: string };
+  geriYukleme: {
+    dugme: string;
+    kurulumDugmesi: string;
+    gocNedeni: string;
+    secBasligi: string;
+    secBasligiKurulum: string;
+    listeBos: string;
+    secDevam: string;
+    baskaDosya: string;
+    parolaBasligi: string;
+    parola: string;
+    yedegiAc: string;
+    ozetBasligi: string;
+    ozetBasligiKurulum: string;
+    geriYukle: string;
+    kur: string;
+    tamam: string;
+    devam: string;
+  };
   ogrenci: {
     yeni: string;
     baslik: string;
@@ -508,6 +557,18 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
   type MasaustuMetni = {
     tanilama: { kaydet: string; kaydedildi: string };
     imha: { seritEtiketi: string; incele: string; onayaGec: string; onayla: string; basari: (n: number) => string };
+    acilisHatasi: { baslik: string; nedenler: { veritabani: string }; kaydet: string };
+    yedek: { klasorSec: string; klasorSonuc: { secildi: string }; sayfa: { simdiYedekle: string; alindi: string } };
+    geriYukleme: {
+      dugme: string;
+      kurulumDugmesi: string;
+      guncellemeNotu: string;
+      nedenler: { goc: string };
+      sec: { baslik: string; baslikKurulum: string; bosBaslik: string; devam: string; baskaDosya: string };
+      anahtar: { baslik: string; parolaAlani: string; devam: string };
+      ozet: { baslik: string; baslikKurulum: string; geriYukle: string; kur: string };
+      sonuc: { tamamBaslik: string; devam: string };
+    };
   };
   const ms = al(yukle(KAYNAK.masaustu), 'MASAUSTU_METIN') as MasaustuMetni;
   const tamAd = `${OGRENCI.ad} ${OGRENCI.soyad}`;
@@ -583,7 +644,42 @@ export function isMetinleriniOku(oku: KaynakOkuyucu = diskOkuyucu, bugun: Date =
         siniflar: menuAdi('/classes'),
         kayitKura: menuAdi('/lottery/applications'),
       },
-      ayar: { kvkk: ayarAdi('/settings/kayit/kvkk'), profil: ayarAdi('/settings/hesabim') },
+      ayar: {
+        kvkk: ayarAdi('/settings/kayit/kvkk'),
+        profil: ayarAdi('/settings/hesabim'),
+        yedekleme: ayarAdi('/settings/okul/yedekleme'),
+      },
+      acilisHatasi: {
+        baslik: ms.acilisHatasi.baslik,
+        neden: ms.acilisHatasi.nedenler.veritabani,
+        guncellemeNotu: ms.geriYukleme.guncellemeNotu,
+        kaydet: ms.acilisHatasi.kaydet,
+      },
+      yedek: {
+        klasorSec: ms.yedek.klasorSec,
+        klasorSecildi: ms.yedek.klasorSonuc.secildi,
+        simdiYedekle: ms.yedek.sayfa.simdiYedekle,
+        alindi: ms.yedek.sayfa.alindi,
+      },
+      geriYukleme: {
+        dugme: ms.geriYukleme.dugme,
+        kurulumDugmesi: ms.geriYukleme.kurulumDugmesi,
+        gocNedeni: ms.geriYukleme.nedenler.goc,
+        secBasligi: ms.geriYukleme.sec.baslik,
+        secBasligiKurulum: ms.geriYukleme.sec.baslikKurulum,
+        listeBos: ms.geriYukleme.sec.bosBaslik,
+        secDevam: ms.geriYukleme.sec.devam,
+        baskaDosya: ms.geriYukleme.sec.baskaDosya,
+        parolaBasligi: ms.geriYukleme.anahtar.baslik,
+        parola: ms.geriYukleme.anahtar.parolaAlani,
+        yedegiAc: ms.geriYukleme.anahtar.devam,
+        ozetBasligi: ms.geriYukleme.ozet.baslik,
+        ozetBasligiKurulum: ms.geriYukleme.ozet.baslikKurulum,
+        geriYukle: ms.geriYukleme.ozet.geriYukle,
+        kur: ms.geriYukleme.ozet.kur,
+        tamam: ms.geriYukleme.sonuc.tamamBaslik,
+        devam: ms.geriYukleme.sonuc.devam,
+      },
       ogrenci: {
         yeni: c.liste.yeniCocuk,
         baslik: c.form.baslikYeni,
@@ -824,9 +920,12 @@ export function yerindeKilitAcmaAdimlari(m: Metinler, parola: string, neden: Ser
   ];
 }
 
-/** Pencereyi kapatır; kapatma onayı çıkarsa "Kaydetmeden çık"a basar (ana süreç metni). */
+/**
+ * Pencereyi kapatır; kapatma onayı çıkarsa "Kaydetmeden çık"a basar (ana süreç metni). Pencere kapanış yedeği bitene dek
+ * açık kalır: süre onu da kapsar (Y8-10 kartı P2).
+ */
 export function kapatmaAdimlari(): Adim[] {
-  return [{ islem: 'kapat', ad: ANA_MESAJLAR.kapatmaOnayi.cik, sureSn: SURE.panel }];
+  return [{ islem: 'kapat', ad: ANA_MESAJLAR.kapatmaOnayi.cik, sureSn: SURE.yedek }];
 }
 
 // ---- Y7-10 akışları ----
@@ -1141,6 +1240,100 @@ export function ogrenciDenetimAdimlari(i: IsMetinleri): Adim[] {
   return [adim('git', i.menu.ogrenciler, 'baglanti'), adim('bekle', i.ogrenci.tamAd, 'baglanti')];
 }
 
+// ---- Y8-10 kartı P2: bozuk güncellemeden dönüş (K-19), yedekten temiz makineye (K-20) ----
+
+/** K-19: göç düştüğünde açılan hata ekranı; ekran kurulu sürümden bağımsız aynıdır. */
+export function hataEkraniAdimlari(i: IsMetinleri): Adim[] {
+  const h = i.acilisHatasi;
+  return [
+    adim('bekle', h.baslik, 'baslik', SURE.hataEkrani),
+    adim('bekle', h.neden, 'metin'),
+    adim('bekle', h.guncellemeNotu, 'metin'),
+    adim('bekle', h.kaydet, 'dugme'),
+    adim('bekle', i.geriYukleme.dugme, 'dugme'),
+  ];
+}
+
+/** K-19: hata ekranı açıkken tanılama dosyası kaydedilir. */
+export function hataTanilamaAdimlari(i: IsMetinleri, k: IsKlasorleri): Adim[] {
+  return [
+    adim('bas', i.acilisHatasi.kaydet, 'dugme'),
+    dosya('dosya-kaydet', winYolu(k.cikti, CIKTI_DOSYALARI.tanilama)),
+    adim('bekle', i.tanilama.kaydedildi, 'metin', SURE.panel),
+  ];
+}
+
+/**
+ * K-19: hata ekranından göç öncesi yedeğe dönüş. Bu yolda bu nedenli tek yedek vardır (koşucu sayar). Yedek bu
+ * bilgisayarda alındığı için sihirbaz parola sormaz; parola sonraki kilit ekranında girilir (`kilitPanelAdimlari`).
+ */
+export function geriYukleAdimlari(i: IsMetinleri): Adim[] {
+  const g = i.geriYukleme;
+  return [
+    adim('bas', g.dugme, 'dugme'),
+    adim('bekle', g.secBasligi, 'baslik', SURE.panel),
+    adim('bas', g.gocNedeni, 'secenek', SURE.panel),
+    adim('bas', g.secDevam, 'dugme'),
+    adim('bekle', g.ozetBasligi, 'baslik', SURE.yedek),
+    adim('bas', g.geriYukle, 'dugme'),
+    adim('bekle', g.tamam, 'baslik', SURE.geriYukleme),
+    adim('bas', g.devam, 'dugme'),
+  ];
+}
+
+/** K-20, ilk makine: yedek klasörü seçilir, yedek alınır; bildirim kopyanın klasöre konduğunu söyler. */
+export function yedekAlAdimlari(i: IsMetinleri): Adim[] {
+  return [
+    adim('git', i.menu.ayarlar, 'baglanti'),
+    adim('git', i.ayar.yedekleme, 'baglanti'),
+    adim('bas', i.yedek.klasorSec, 'dugme'),
+    dosya('dosya-ac', MISAFIR_YEDEK.klasor),
+    adim('bekle', i.yedek.klasorSecildi, 'metin'),
+    // Klasör seçilince program kendiliğinden yedek alabilir; düğme o sürede kapalıdır.
+    adim('bas', i.yedek.simdiYedekle, 'dugme', SURE.yedek),
+    adim('bekle', i.yedek.alindi, 'metin', SURE.yedek),
+  ];
+}
+
+/** K-20, ikinci makine: dosya seçilince sihirbaz ayrı bir "Devam" istemeden parola ekranına geçer (listede "Devam" adımı yok). */
+export function elimdeYedekAdimlari(m: Metinler, i: IsMetinleri): Adim[] {
+  const g = i.geriYukleme;
+  return [
+    adim('bekle', m.sihirbaz.baslik, 'baslik', SURE.ilkAcilis),
+    adim('bas', g.kurulumDugmesi, 'dugme'),
+    adim('bekle', g.secBasligiKurulum, 'baslik', SURE.panel),
+    adim('bekle', g.listeBos, 'metin'),
+    adim('bas', g.baskaDosya, 'dugme'),
+    dosya('dosya-ac', MISAFIR_YEDEK.dosya),
+    adim('bekle', g.parolaBasligi, 'baslik', SURE.panel),
+  ];
+}
+
+/** K-20, ikinci makine: yedek ilk makinenin parolasıyla açılır ve kurulur. */
+export function elimdeYedekKurAdimlari(i: IsMetinleri, parola: string): Adim[] {
+  const g = i.geriYukleme;
+  return [
+    yaz(g.parola, parola),
+    adim('bas', g.yedegiAc, 'dugme'),
+    adim('bekle', g.ozetBasligiKurulum, 'baslik', SURE.yedek),
+    adim('bas', g.kur, 'dugme'),
+    adim('bekle', g.tamam, 'baslik', SURE.geriYukleme),
+    adim('bas', g.devam, 'dugme'),
+  ];
+}
+
+/** K-20, ikinci makine: kilit ilk makinenin parolasıyla açılır; yeni kurulumda yedek klasörü sorulur, ardından panel. */
+export function elimdeYedekKilitAdimlari(m: Metinler, parola: string): Adim[] {
+  return [
+    adim('bekle', m.kilit.baslik, 'baslik', SURE.kilit),
+    yaz(m.kilit.parola, parola),
+    adim('bas', m.kilit.ac, 'dugme'),
+    adim('bekle', m.yedekKlasoru.baslik, 'baslik', SURE.panel),
+    adim('bas', m.yedekKlasoru.simdilikGec, 'dugme'),
+    adim('bekle', m.panelBasligi, 'baslik', SURE.panel),
+  ];
+}
+
 // ---- Y8-6 kartı P2: kurucu ve kaldırıcı (K-14 … K-17) ----
 // Beklenen metinler kurucunun kendi dosyalarından okunur: lisans sayfası `kurucu/lisans.txt`, kaldırma iletileri
 // `kurucu/installer.nsh` içindeki Türkçe `LangString`ler (M2). Düğmeler ve lisans metni adla değil denetim kimliğiyle
@@ -1416,7 +1609,14 @@ export function uret(
     torenSalon: torenSalonAdimlari(i),
     tutanak: tutanakAdimlari(i, k),
     ogrenciDenetim: ogrenciDenetimAdimlari(i),
-    lisans: lisansAdimlari(kurucu),
+    hataEkrani: hataEkraniAdimlari(i),
+    hataTanilama: hataTanilamaAdimlari(i, k),
+    geriYukle: geriYukleAdimlari(i),
+    yedekAl: yedekAlAdimlari(i),
+    elimdeYedek: elimdeYedekAdimlari(m, i),
+    elimdeYedekKur: elimdeYedekKurAdimlari(i, parola),
+    elimdeYedekKilit: elimdeYedekKilitAdimlari(m, parola),
+    lisans:lisansAdimlari(kurucu),
     kaldirAcik: kaldirAcikAdimlari(kurucu),
     kaldirVeriKalsin: kaldirVeriKalsinAdimlari(kurucu),
     kaldirVeriSil: kaldirVeriSilAdimlari(kurucu),

@@ -20,8 +20,14 @@ import {
   dosyaAcAdimlari,
   dosyaSilAdimlari,
   dosyaYukleAdimlari,
+  elimdeYedekAdimlari,
+  elimdeYedekKilitAdimlari,
+  elimdeYedekKurAdimlari,
   evrakUret,
   fotoUret,
+  geriYukleAdimlari,
+  hataEkraniAdimlari,
+  hataTanilamaAdimlari,
   ilkAcilisAdimlari,
   imhaOnayAdimlari,
   isMetinleriniOku,
@@ -56,6 +62,7 @@ import {
   turAdresleri,
   tutanakAdimlari,
   uret,
+  yedekAlAdimlari,
   type Adim,
   type IsKlasorleri,
   type KaynakOkuyucu,
@@ -243,7 +250,8 @@ describe('ilk açılış, kilit ve kapatma adımları', () => {
   });
 
   it('kapatma onayında çıkış düğmesinin adı ana süreç metninden gelir', () => {
-    expect(kapatmaAdimlari()).toEqual([{ islem: 'kapat', ad: ANA_MESAJLAR.kapatmaOnayi.cik, sureSn: 60 }]);
+    // Y8-10 kartı P2: pencere kapanış yedeği bitene dek açık kalır; süre onu da kapsar.
+    expect(kapatmaAdimlari()).toEqual([{ islem: 'kapat', ad: ANA_MESAJLAR.kapatmaOnayi.cik, sureSn: 180 }]);
   });
 });
 
@@ -272,7 +280,14 @@ describe('parola ve günlük', () => {
     expect(ozet).toBe(`ADIM_OK dosya=${Object.keys(ADIM_DOSYALARI).length}`);
     expect(yazilan.join('\n')).not.toContain(parola);
     expect(ozet).not.toContain(parola);
-    const parolali = new Set<string>([ADIM_DOSYALARI.ilkAcilis, ADIM_DOSYALARI.kilitAc, ADIM_DOSYALARI.kilitAcYerinde, ADIM_DOSYALARI.kilitPanel]);
+    const parolali = new Set<string>([
+      ADIM_DOSYALARI.ilkAcilis,
+      ADIM_DOSYALARI.kilitAc,
+      ADIM_DOSYALARI.kilitAcYerinde,
+      ADIM_DOSYALARI.kilitPanel,
+      ADIM_DOSYALARI.elimdeYedekKur,
+      ADIM_DOSYALARI.elimdeYedekKilit,
+    ]);
     for (const dosya of Object.values(ADIM_DOSYALARI)) {
       const metin = fs.readFileSync(path.join(klasor, dosya), 'utf8');
       expect(JSON.parse(metin)).toBeInstanceOf(Array);
@@ -813,5 +828,103 @@ describe('VB-6 kurucu ve kaldırıcı adımları', () => {
   it('VB-7 adım türleri listesi sürücünün tanıdığı işlemlerle aynıdır (yeni üç tür dahil)', () => {
     expect(ISLEMLER).toEqual(expect.arrayContaining(['ileti', 'metin-oku', 'kimlik-bas']));
     expect(new Set(ISLEMLER).size).toBe(ISLEMLER.length);
+  });
+});
+
+// ---- Y8-10 kartı P2: bozuk güncellemeden dönüş (K-19), yedekten temiz makineye (K-20) ----
+
+describe('Y8-10 adım dosyaları (K-19, K-20)', () => {
+  const METIN = metinleriOku();
+  /** [islem, ad, deger?, tur?]: aynı metin hem başlık hem düğmedir ("Yedekten geri yükle"), tür de ölçülür. */
+  const akis = (adimlar: Adim[]): (string | undefined)[][] => adimlar.map((a) => [a.islem, a.ad, a.deger, a.tur]);
+
+  it('hata-ekrani: başlık, neden, "önceki sürümü" geçen not, "Tanılama dosyası kaydet" ve "Yedekten geri yükle" düğmeleri', () => {
+    const adimlar = hataEkraniAdimlari(IS);
+    expect(akis(adimlar)).toEqual([
+      ['bekle', 'İLK ADIM açılamadı', undefined, 'baslik'],
+      ['bekle', 'Veritabanı başlatılamadı. Bilgisayarı yeniden başlatıp uygulamayı tekrar açın.', undefined, 'metin'],
+      ['bekle', IS.acilisHatasi.guncellemeNotu, undefined, 'metin'],
+      ['bekle', 'Tanılama dosyası kaydet', undefined, 'dugme'],
+      ['bekle', 'Yedekten geri yükle', undefined, 'dugme'],
+    ]);
+    expect(adimlar[2].ad).toContain('önceki sürümü');
+    // Göç öncesi yedek ve düşen migration bu beklemenin içindedir.
+    expect(adimlar[0].sureSn).toBeGreaterThanOrEqual(180);
+  });
+
+  it('hata-tanilama: hata ekranından tanılama dosyası çıktı klasörüne kaydedilir', () => {
+    expect(akis(hataTanilamaAdimlari(IS, KLASOR))).toEqual([
+      ['bas', 'Tanılama dosyası kaydet', undefined, 'dugme'],
+      ['dosya-kaydet', '', 'C:\\Cikti\\tanilama.txt', undefined],
+      ['bekle', 'Tanılama dosyası kaydedildi.', undefined, 'metin'],
+    ]);
+  });
+
+  it('geri-yukle: göç öncesi yedek seçilir, "Devam" özete geçer (aynı bilgisayarda parola sorulmaz), geri yükleme biter', () => {
+    const adimlar = geriYukleAdimlari(IS);
+    expect(akis(adimlar)).toEqual([
+      ['bas', 'Yedekten geri yükle', undefined, 'dugme'],
+      ['bekle', 'Yedekten geri yükle', undefined, 'baslik'],
+      ['bas', 'Yeni sürüm açılmadan önce alındı', undefined, 'secenek'],
+      ['bas', 'Devam', undefined, 'dugme'],
+      ['bekle', 'Geri yüklemeden önce okuyun', undefined, 'baslik'],
+      ['bas', 'Geri yükle', undefined, 'dugme'],
+      ['bekle', 'Geri yükleme tamamlandı', undefined, 'baslik'],
+      ['bas', 'Devam', undefined, 'dugme'],
+    ]);
+    expect(adimlar[6].sureSn).toBe(900);
+  });
+
+  it('yedek-al: Ayarlar → Yedekleme → klasör seçilir → "Şimdi yedekle"; bildirim kopyanın klasöre konduğunu söyler', () => {
+    expect(akis(yedekAlAdimlari(IS))).toEqual([
+      ['git', 'Ayarlar', undefined, 'baglanti'],
+      ['git', 'Yedekleme', undefined, 'baglanti'],
+      ['bas', 'Klasör seç', undefined, 'dugme'],
+      ['dosya-ac', '', 'C:\\IlkAdimDeneme\\yedek', undefined],
+      ['bekle', 'Yedek klasörü seçildi.', undefined, 'metin'],
+      ['bas', 'Şimdi yedekle', undefined, 'dugme'],
+      ['bekle', 'Yedek alındı ve yedek klasörüne kopyalandı.', undefined, 'metin'],
+    ]);
+  });
+
+  it('elimde-yedek: dosya seçilince ayrı "Devam" istenmeden parola ekranı gelir', () => {
+    const adimlar = elimdeYedekAdimlari(METIN, IS);
+    expect(akis(adimlar)).toEqual([
+      ['bekle', METIN.sihirbaz.baslik, undefined, 'baslik'],
+      ['bas', 'Elimde yedek var', undefined, 'dugme'],
+      ['bekle', 'Yedekten kur', undefined, 'baslik'],
+      ['bekle', 'Bu bilgisayarda yedek yok', undefined, 'metin'],
+      ['bas', 'Başka dosya seç', undefined, 'dugme'],
+      ['dosya-ac', '', 'C:\\IlkAdimDeneme\\yedek\\elimdeki.ilkyedek', undefined],
+      ['bekle', 'Yedeğin parolasını girin', undefined, 'baslik'],
+    ]);
+    expect(adimlar[0].sureSn).toBe(900);
+  });
+
+  it('elimde-yedek-kur ve elimde-yedek-kilit: parola → "Yedeği aç" → "Kur" → "Devam"; kilit açılınca yedek klasörü sorulur', () => {
+    expect(akis(elimdeYedekKurAdimlari(IS, 'parola-ornegi-7'))).toEqual([
+      ['yaz', 'Yedeğin alındığı günkü parola', 'parola-ornegi-7', 'alan'],
+      ['bas', 'Yedeği aç', undefined, 'dugme'],
+      ['bekle', 'Kurmadan önce okuyun', undefined, 'baslik'],
+      ['bas', 'Kur', undefined, 'dugme'],
+      ['bekle', 'Geri yükleme tamamlandı', undefined, 'baslik'],
+      ['bas', 'Devam', undefined, 'dugme'],
+    ]);
+    expect(akis(elimdeYedekKilitAdimlari(METIN, 'parola-ornegi-7'))).toEqual([
+      ['bekle', METIN.kilit.baslik, undefined, 'baslik'],
+      ['yaz', METIN.kilit.parola, 'parola-ornegi-7', 'alan'],
+      ['bas', METIN.kilit.ac, undefined, 'dugme'],
+      ['bekle', 'Yedekler nereye kopyalansın?', undefined, 'baslik'],
+      ['bas', 'Şimdilik geç', undefined, 'dugme'],
+      ['bekle', METIN.panelBasligi, undefined, 'baslik'],
+    ]);
+  });
+
+  it('metin kaynakta değişince adım adı değişir', () => {
+    const adlar = (eski: string, yeni: string, liste: (i: ReturnType<typeof isMetinleriniOku>) => Adim[]): string[] =>
+      liste(isMetinleriniOku(degistirenOkuyucu('features/masaustu/messages.ts', eski, yeni))).map((a) => a.ad);
+    expect(adlar("goc: 'Yeni sürüm açılmadan önce alındı',", "goc: 'Neden Sahte',", geriYukleAdimlari)).toContain('Neden Sahte');
+    expect(adlar("simdiYedekle: 'Şimdi yedekle',", "simdiYedekle: 'Yedekle Sahte',", (i) => yedekAlAdimlari(i))).toContain('Yedekle Sahte');
+    expect(adlar("baslik: 'İLK ADIM açılamadı',", "baslik: 'Hata Sahte',", hataEkraniAdimlari)).toContain('Hata Sahte');
   });
 });

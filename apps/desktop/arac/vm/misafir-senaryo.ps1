@@ -15,7 +15,7 @@
 #   ekran               misafirin okuduğu ekran çözünürlüğü (Win32_VideoController): genislik, yukseklik, denetleyici
 #   surec-izle          adlar, sureSn (40), aralikMs (250), cikti, pidDosyasi: süreç sayılarını ve postmaster.pid varlığını zaman
 #                       damgasıyla CSV'ye yazar, bitince <cikti>.bitti dosyasını yaratır (K-5; vm-kabul.ps1 SYSTEM göreviyle başlatır)
-#   hazirlik            powercfg ile monitor ve standby süresi 0; C:\IlkAdimDeneme altında besleme, adim, durum klasörleri; varsayılan terminal klasik konsola
+#   hazirlik            powercfg ile monitor ve standby süresi 0; C:\IlkAdimDeneme altında besleme, adim, durum, yedek (K-20) klasörleri; varsayılan terminal klasik konsola
 #                       (K-YW-40 a: HKCU:\Console\%%Startup altında DelegationConsole ve DelegationTerminal = Windows Konsol Ana Bilgisayarı; -WindowStyle Hidden verilen
 #                       konsollar gerçekten gizlensin, başlatıcı pencereler Windows Terminal'e takılmasın); varsa OneDrive süreci durdurulur ve HKCU:\Software\Microsoft\Windows\CurrentVersion\Run
 #                       altındaki OneDrive değeri silinir (D5b-3 T4: misafirin ilk oturumunda OneDrive penceresi odağı alır); yanıtta varsayilanTerminal { once, sonra, yazildi } ve
@@ -514,7 +514,7 @@ function Komut-Hazirlik {
         [void]$guc.Add([ordered]@{ ayar = $ayar; kod = $cikti.Kod })
     }
     $klasorler = New-Object System.Collections.Generic.List[string]
-    foreach ($ad in @('besleme', 'adim', 'durum')) {
+    foreach ($ad in @('besleme', 'adim', 'durum', 'yedek')) {
         $yol = $Kok + '\' + $ad
         $olustu = Dene ('klasor ' + $ad) { [void][System.IO.Directory]::CreateDirectory($yol); $true }
         if ($true -eq $olustu) { [void]$klasorler.Add($yol) }

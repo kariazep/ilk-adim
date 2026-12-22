@@ -2,7 +2,7 @@ param(
     [string]$Senaryo = ''
 )
 # vm-kabul.ps1 -- Y6-8 card P2 (A8): virtual machine acceptance runner for the packaged ILK ADIM installer.
-# Usage (apps/desktop): powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 ... K-17 | hepsi>
+# Usage (apps/desktop): powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 ... K-20 | hepsi>
 # Result: .bin\vm\sonuc\<scenario>.json (+ the scenario's application log, driver outputs and one screenshot).
 # Output: the line "VM_DURUM ... durum=Off kontrolNoktalari=temiz ..." (vm-durum.ps1) after the machine is back at the
 # "temiz" checkpoint, then as the very last line: KABUL senaryo=<name> sonuc=<gecti|kaldi> sureSn=<n>.
@@ -11,11 +11,15 @@ param(
 # Rules (card A8, G9, G10, G11):
 # - A scenario starts only when the machine is Off and its only checkpoint is "temiz". Every scenario starts from
 #   "temiz", prepares its own preconditions (install, first opening) and ends in a finally block that turns the machine
-#   off and restores "temiz". Time limit: 25 min per scenario, 180 min for "hepsi".
+#   off and restores "temiz". Time limit: per scenario (Senaryo-Siniri: 25 min unless listed), 300 min for "hepsi".
 # - Y8-6 card P2: the installer name comes from package.json (Kurucu-Adi); K-17 also needs the next version's installer
 #   (npm run paket-sonraki: .bin\paket-sonraki\IlkAdim-Kurulum-<next>.exe, Sonraki-Surum). The installer and the
 #   uninstaller run ONLY in the guest, through the guest commands kur-etkilesimli, kaldir, kaldir-sessiz and guncelle
 #   (misafir-senaryo.ps1 refuses them outside the virtual machine), started from Kurulum-Baslat.
+# - Y8-10 card P2: K-18 and K-19 need the trial installers of paket-deneme.ts (.bin\paket-goclu, .bin\paket-bozuk; K-23:
+#   .bin\paket-yavas). A missing one stops the run before anything touches the machine: onkosul goclu-kurucu-yok,
+#   bozuk-kurucu-yok, yavas-kurucu-yok (Deneme-Onkosulu). K-20 returns to "temiz" a second time inside the scenario
+#   (Temize-Don): the second machine never saw the first one.
 # - UI work runs in the guest's interactive session through scheduled tasks (PowerShell Direct sees no windows):
 #   misafir-surucu.ps1 drives the window with UI Automation; the step files come from adim-uret.ts.
 # - The application password exists only in the step files: generated once per run (adim-uret.ts), copied to the
@@ -28,7 +32,7 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
-$Senaryolar = @('K-1', 'K-2', 'K-3', 'K-4', 'K-5', 'K-6', 'K-7', 'K-8', 'K-9', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15', 'K-16', 'K-17')
+$Senaryolar = @('K-1', 'K-2', 'K-3', 'K-4', 'K-5', 'K-6', 'K-7', 'K-8', 'K-9', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15', 'K-16', 'K-17', 'K-18', 'K-19', 'K-20')
 if (($Senaryolar -cnotcontains $Senaryo) -and ($Senaryo -cne 'hepsi')) {
     Write-Output 'KABUL_HATA bilinmeyen-senaryo'
     exit 1
@@ -65,9 +69,20 @@ function Sonraki-Surum([string]$Surum) {
     return ('{0}.{1}.{2}' -f $eslesme.Groups[1].Value, $eslesme.Groups[2].Value, ([long]$eslesme.Groups[3].Value + 1))
 }
 
+function Deneme-Surumu([string]$Surum, [string]$Tur) {
+    # Same rule as denemeSurumu (arac/paket-kurallari.ts): the patch number +3 for goclu, +2 for bozuk, +1 for yavas.
+    $artis = @{ goclu = 3; bozuk = 2; yavas = 1 }[$Tur]
+    if ($null -eq $artis) { throw 'deneme-turu' }
+    $deger = $Surum
+    for ($i = 0; $i -lt $artis; $i++) { $deger = Sonraki-Surum $deger }
+    return $deger
+}
+
 # ---- Constants ----
 $SenaryoSiniriSn = 25 * 60
-$HepsiSiniriSn = 180 * 60
+# Y8-10 card L-5: scenarios with a longer limit of their own (Senaryo-Siniri).
+$OzelSinirlarSn = @{ 'K-21' = 40 * 60; 'K-22' = 45 * 60 }
+$HepsiSiniriSn = 300 * 60
 $KontrolNoktasi = 'temiz'
 $MisafirKok = 'C:\IlkAdimDeneme'
 $MisafirBesleme = $MisafirKok + '\besleme'
@@ -76,6 +91,10 @@ $MisafirDurum = $MisafirKok + '\durum'
 # Y8-6 card P2: screenshots of installer and uninstaller driver runs, one folder per run (evidence, not a criterion).
 $MisafirEkran = $MisafirDurum + '\ekran'
 $MisafirSonraki = $MisafirBesleme + '\sonraki'
+# Y8-10 card P2, K-20 (adim-uret.ts MISAFIR_YEDEK): the backup folder chosen on the first machine, and the file shown to
+# the program on the second one.
+$MisafirYedek = $MisafirKok + '\yedek'
+$ElimdekiYedek = $MisafirYedek + '\elimdeki.ilkyedek'
 $IzleCikti = $MisafirDurum + '\surec-izle.csv'
 $PaketJson = [System.IO.File]::ReadAllText((Join-Path $script:MasaustuKoku 'package.json'), [System.Text.Encoding]::UTF8)
 $KurucuAdi = Kurucu-Adi $PaketJson
@@ -95,6 +114,8 @@ $PgCtlGunlugu = $VeriKoku + '\gunluk\pg_ctl.log'
 $BaskaKok = 'C:\Users\Public\baska'
 $NisanDizini = $BaskaKok + '\nisan'
 $YedeklerDizini = $VeriKoku + '\yedekler'
+# The installation identity (field kimlik) written with the cluster.
+$KurulumKaydi = $VeriKoku + '\pg\ilkadim-kurulum.json'
 $SonucDizini = Join-Path $script:CalismaDizini 'sonuc'
 $TurBeklenen = Join-Path $PSScriptRoot 'tur-beklenen.json'
 $MisafirBetigi = Join-Path $PSScriptRoot 'misafir-senaryo.ps1'
@@ -254,7 +275,7 @@ function Yeniden-Baslat([string]$Kullanici) {
 
 function Hazirla {
     $h = Misafir 'hazirlik'
-    if (@(Al $h 'klasorler').Count -lt 3) { throw 'hazirlik-klasor' }
+    if (@(Al $h 'klasorler').Count -lt 4) { throw 'hazirlik-klasor' }
     Copy-VMFile -Name $script:VmAdi -SourcePath $Kurucu -DestinationPath ($MisafirBesleme + '\' + $KurucuAdi) -FileSource Host -CreateFullPath -Force
     Copy-VMFile -Name $script:VmAdi -SourcePath $Surucu -DestinationPath ($MisafirBesleme + '\misafir-surucu.ps1') -FileSource Host -CreateFullPath -Force
     # The K-5 process sampler runs this file in the guest from a task (Misafir sends it over PowerShell Direct otherwise).
@@ -468,7 +489,8 @@ function Ikinci-Acilis-Ms {
 }
 
 function Kapat-Ve-Bekle {
-    $s = Surucu-Kos 'kapat' 'kapat.json' 120
+    # Longer than the step's own 180 s (adim-uret.ts kapatmaAdimlari): the window stays open while the closing backup runs.
+    $s = Surucu-Kos 'kapat' 'kapat.json' 240
     Surucu-Olc 'kapatma-istegi' $s
     $bitti = Uygulama-Bitti 120
     Olc 'surec-kalmadi' $bitti $bitti 'IlkAdim, ilkadim-nobetci, postgres ve postgrest yok'
@@ -1213,7 +1235,8 @@ function Senaryo-K11 {
 
 function Senaryo-K12 {
     # K-12 (Y7-10 card P3, G5, G6): no internet. The network goes off right after the panel opens (G6: cached screen data
-    # would hide a waiting screen), the 29-screen tour runs offline, the network comes back and the same tour runs again;
+    # would hide a waiting screen), the 31-screen tour (tur.json, 34 steps) runs offline, the network comes back and the
+    # same tour runs again;
     # both records must match in adres, baslik, hataDurumu and metinSayisi, with no error state, and the offline tour may
     # take at most 1.5 times the online one. Then the lottery: kura-kur with the network on, network off, clock +12 min,
     # the ceremony reports "unreachable" and stays locked, clock +11 min, the hall path draws, tutanak.pdf. Each clock jump
@@ -1360,6 +1383,74 @@ function Surucu-Iletileri([string]$Ad) {
 function Sonraki-Hazirla {
     # K-17: the next version's installer goes to besleme\sonraki in the guest.
     Copy-VMFile -Name $script:VmAdi -SourcePath $SonrakiKurucu -DestinationPath ($MisafirSonraki + '\' + $SonrakiKurucuAdi) -FileSource Host -CreateFullPath -Force
+}
+
+# ---- Y8-10 card P2: trial installers, backup and identity helpers (K-18 ... K-20) ----
+
+function Deneme-Kurucusu([string]$Tur) {
+    # Host path of a trial installer (arac/paket-deneme.ts).
+    $dosya = Kurucu-Dosya-Adi (Deneme-Surumu (Paket-Surumu $PaketJson) $Tur)
+    return (Join-Path $script:MasaustuKoku ('.bin\paket-' + $Tur + '\' + $dosya))
+}
+
+function Deneme-Hazirla([string]$Tur) {
+    # The trial installer goes to besleme\sonraki in the guest, where the guest command "guncelle" looks for it; returns its
+    # version.
+    $kaynak = Deneme-Kurucusu $Tur
+    Copy-VMFile -Name $script:VmAdi -SourcePath $kaynak -DestinationPath ($MisafirSonraki + '\' + [System.IO.Path]::GetFileName($kaynak)) -FileSource Host -CreateFullPath -Force
+    return (Deneme-Surumu (Paket-Surumu $PaketJson) $Tur)
+}
+
+function Goc-Yedegi-Durumlari {
+    # The "durum" values of the "goc-yedegi" records (src/cekirdek/yedek/yonetici.ts gocYedegiAl), in log order: alindi, var
+    # (a waiting backup from the failed opening before is kept) or atlandi.
+    $g = Misafir 'gunluk-satirlari' @{ yol = $Gunluk; desen = '"o":"goc-yedegi"'; enFazla = 20 }
+    return @(@(Al $g 'satirlar') | ForEach-Object { [string](Al (Al (ConvertFrom-Json -InputObject ([string]$_)) 'a') 'durum') })
+}
+
+function Kurulum-Kimligi {
+    # The installation identity of the data root, or '' when it cannot be read.
+    $metin = Dosya-Metni $KurulumKaydi
+    if ($null -eq $metin) { return '' }
+    try { return [string](Al (ConvertFrom-Json -InputObject $metin) 'kimlik') } catch { return '' }
+}
+
+function Temize-Don {
+    # K-20: the first machine is thrown away inside the scenario; the next Vm-Baslat starts a machine that never saw the
+    # program. The same end state as Senaryo-Kos: Off, only the "temiz" checkpoint (Onkosul-Vm checks it).
+    Sure-Denetle
+    try {
+        Stop-VM -Name $script:VmAdi -TurnOff -Force -ErrorAction Stop
+        if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn 180)) { throw 'vm-kapanmadi' }
+    } finally {
+        Restore-VMSnapshot -VMName $script:VmAdi -Name $KontrolNoktasi -Confirm:$false -ErrorAction Stop
+    }
+    Onkosul-Vm
+}
+
+# ---- Y8-10 card P2: pass conditions (pure; tested with fake input) ----
+
+function Goc-Olcutu($Hazir, [int]$Uygulanan) {
+    # An "arka-uc-hazir" record of an installed cluster (kurulum=mevcut) with exactly this many applied migrations.
+    $kurulum = [string](Alan $Hazir 'kurulum')
+    $sayi = Alan $Hazir 'uygulanan'
+    return @{ gecti = (($kurulum -ceq 'mevcut') -and ($null -ne $sayi) -and ([int]$sayi -eq $Uygulanan)); olculen = ('kurulum={0} uygulanan={1}' -f $kurulum, $sayi) }
+}
+
+function Nedenli-Yedekler($Yedekler, [string]$Neden) {
+    # The "name|bytes|sha256" entries of a folder summary whose file name is a backup name with this reason, oldest first
+    # (the time stamp is in the name).
+    $kalip = '^ILKADIM-\d{4}-\d{2}-\d{2}-\d{6}-' + [regex]::Escape($Neden) + '\.ilkyedek$'
+    return @(@(Alan $Yedekler 'ogeler') | Where-Object { ($null -ne $_) -and ((((([string]$_) -split '\|')[0] -split '[\\/]')[-1]) -cmatch $kalip) } | Sort-Object)
+}
+
+function Kimlik-Farki-Olcutu([string]$Ilk, [string]$Ikinci) {
+    # Two installation identities: both are there and they differ.
+    $kalip = '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    $ilkVar = ($Ilk -match $kalip)
+    $ikinciVar = ($Ikinci -match $kalip)
+    $farkli = ($Ilk -ne $Ikinci)
+    return @{ gecti = ($ilkVar -and $ikinciVar -and $farkli); olculen = ('ilk={0} ikinci={1} farkli={2}' -f $ilkVar, $ikinciVar, $farkli) }
 }
 
 # ---- Y8-6 card P2: pass conditions (pure; tested with fake input) ----
@@ -1677,6 +1768,159 @@ function Senaryo-K17 {
     Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
 }
 
+# ---- Y8-10 card P2: scenarios ----
+
+function Senaryo-K18 {
+    # K-18: an update that brings migrations. First opening, one record and one uploaded file, close; the "goclu" installer
+    # (three more migrations, patch +3: two versions are skipped) with the updater's flags. The program opens by itself with
+    # that version; the backup before the migrations was taken (log and disk); the second "arka-uc-hazir" record reports
+    # three applied migrations; the record is there; "dosyalar" is byte for byte the same. The next opening applies none.
+    Vm-Baslat
+    Hazirla
+    $beklenenSurum = Deneme-Hazirla 'goclu'
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    Kapat-Ve-Bekle
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    $yedekOnce = Klasor-Ozeti $YedeklerDizini
+    $sonucYolu = Kurulum-Baslat 'guncelle'
+    $guncelleme = Kurulum-Sonucu $sonucYolu
+    $acildi = Program-Acildi 180
+    Olc 'kendiliginden-acildi' $acildi $acildi 'IlkAdim sureci'
+    Surucu-Olc 'guncel-kilit' (Surucu-Kos 'guncel-kilit' 'kilit-panel.json' 300)
+    $surum = Son-Acilis-Surumu
+    $g = Guncelleme-Olcutu $guncelleme $surum $beklenenSurum
+    Olc 'guncelleme' $g['olculen'] $g['gecti'] ('kod=0 ileti=0 surum=' + $beklenenSurum)
+    $goc = Goc-Olcutu (Acilis-Kaydi 2) 3
+    Olc 'goc-uygulandi' $goc['olculen'] $goc['gecti'] 'kurulum=mevcut uygulanan=3'
+    Surucu-Olc 'kayit-yerinde' (Surucu-Kos 'kayit-yerinde' 'ogrenci-denetim.json' 300)
+    Kapat-Ve-Bekle
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+    $yedekSonra = Klasor-Ozeti $YedeklerDizini
+    $durumlar = @(Goc-Yedegi-Durumlari)
+    $gocYedekleri = @(Nedenli-Yedekler $yedekSonra 'goc')
+    Olc 'goc-yedegi' ('gunluk={0} dosya={1}' -f ($durumlar -join ','), $gocYedekleri.Count) (($durumlar.Count -eq 1) -and ($durumlar[0] -ceq 'alindi') -and ($gocYedekleri.Count -eq 1)) 'gunluk=alindi dosya=1'
+    $yedek = Yedek-Korundu-Olcutu $yedekOnce $yedekSonra
+    Olc 'yedekler-korundu' $yedek['olculen'] $yedek['gecti'] 'eksik=0 ya da eksilen her yedekten yeni yedek var'
+    Surucu-Olc 'yeniden-kilit' (Kilit-Ac 'yeniden')
+    $goc = Goc-Olcutu (Acilis-Kaydi 3) 0
+    Olc 'goc-kalmadi' $goc['olculen'] $goc['gecti'] 'kurulum=mevcut uygulanan=0'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Senaryo-K19 {
+    # K-19: a broken update and the way back (docs/runbooks/yedek-ve-geri-yukleme.md). The "bozuk" installer's second
+    # migration fails: the error screen opens, again after closing and opening, and saves the diagnostics file. The base
+    # installer goes over it; the data is now newer than the program, so the same screen opens. "Yedekten geri yukle", the
+    # backup taken before the migrations, then the lock with the same password: record and files as before the update.
+    # The installer was started by hand, so the list has no "Guncellemeden once alindi" backup (only the in-program update
+    # takes one): donus-yedegi records that count and requires exactly one backup taken before the migrations.
+    Vm-Baslat
+    Hazirla
+    $bozukSurum = Deneme-Hazirla 'bozuk'
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    Kapat-Ve-Bekle
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    $sonucYolu = Kurulum-Baslat 'guncelle'
+    $guncelleme = Kurulum-Sonucu $sonucYolu
+    $acildi = Program-Acildi 180
+    Olc 'kendiliginden-acildi' $acildi $acildi 'IlkAdim sureci'
+    Surucu-Olc 'hata-ekrani' (Surucu-Kos 'hata-ekrani' 'hata-ekrani.json' 480)
+    $surum = Son-Acilis-Surumu
+    $g = Guncelleme-Olcutu $guncelleme $surum $bozukSurum
+    Olc 'guncelleme' $g['olculen'] $g['gecti'] ('kod=0 ileti=0 surum=' + $bozukSurum)
+    Kapat-Ve-Bekle
+    Uygulama-Ac 'hata-yeniden'
+    Surucu-Olc 'hata-ekrani-yeniden' (Surucu-Kos 'hata-ekrani-yeniden' 'hata-ekrani.json' 480)
+    Surucu-Olc 'hata-tanilama' (Surucu-Kos 'hata-tanilama' 'hata-tanilama.json' 300)
+    $tanilamaBayt = Ikili-Indir $TanilamaDosyasi 'tanilama.txt'
+    $tanilamaMetni = ''
+    if ($null -ne $tanilamaBayt) { $tanilamaMetni = [System.Text.Encoding]::UTF8.GetString($tanilamaBayt) }
+    $tanilama = Tanilama-Denetle $tanilamaMetni (Tanilama-Arananlari)
+    Olc 'tanilama-dosyasi' ('ilkSatir={0} {1}' -f $tanilama['ilkSatir'], $tanilama['olculen']) ($tanilama['ilkSatir'] -and (@($tanilama['bulunan']).Count -eq 0)) 'ilkSatir=True; bilgisayar, kullanici, okul, ogrenci: yok'
+    Kapat-Ve-Bekle
+    $taban = Kur ''
+    Olc 'taban-kurulum-kodu' $taban['kod'] ($taban['kod'] -eq 0) '0'
+    Uygulama-Ac 'taban'
+    Surucu-Olc 'hata-ekrani-taban' (Surucu-Kos 'hata-ekrani-taban' 'hata-ekrani.json' 480)
+    $tabanSurumu = Paket-Surumu $PaketJson
+    $surum = Son-Acilis-Surumu
+    Olc 'taban-surumu' $surum ($surum -ceq $tabanSurumu) $tabanSurumu
+    $durumlar = @(Goc-Yedegi-Durumlari)
+    $yedekler = Klasor-Ozeti $YedeklerDizini
+    $gocYedekleri = @(Nedenli-Yedekler $yedekler 'goc')
+    $guncellemeYedekleri = @(Nedenli-Yedekler $yedekler 'guncelleme')
+    $alinan = @($durumlar | Where-Object { $_ -ceq 'alindi' }).Count
+    Olc 'donus-yedegi' ('gunluk={0} goc={1} guncelleme={2}' -f ($durumlar -join ','), $gocYedekleri.Count, $guncellemeYedekleri.Count) (($alinan -eq 1) -and ($gocYedekleri.Count -eq 1)) 'gunlukte bir alindi, goc=1'
+    Surucu-Olc 'geri-yukle' (Surucu-Kos 'geri-yukle' 'geri-yukle.json' 900)
+    Surucu-Olc 'geri-yukleme-kilit' (Surucu-Kos 'geri-yukleme-kilit' 'kilit-panel.json' 300)
+    $goc = Goc-Olcutu (Acilis-Kaydi 2) 0
+    Olc 'goc-kalmadi' $goc['olculen'] $goc['gecti'] 'kurulum=mevcut uygulanan=0'
+    Surucu-Olc 'kayit-yerinde' (Surucu-Kos 'kayit-yerinde' 'ogrenci-denetim.json' 300)
+    Kapat-Ve-Bekle
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Senaryo-K20 {
+    # K-20: the backup opens on another computer. First machine: one record and one uploaded file, a backup folder is chosen,
+    # "Simdi yedekle"; the copy in the folder comes to the host before the program closes (the closing backup may replace it).
+    # Back to "temiz": the second machine never saw the program. The file goes to it, the program is installed, first opening
+    # "Elimde yedek var", "Baska dosya sec": the password screen comes without a separate "Devam" (the step file has none);
+    # the first machine's password, "Kur", the lock; the backup folder is asked for again; the same record and files, another
+    # installation identity.
+    Vm-Baslat
+    Hazirla
+    [void](Ilk-Acilis)
+    Surucu-Olc 'ogrenci-kur' (Surucu-Kos 'ogrenci-kur' 'ogrenci-kur.json' 600)
+    Surucu-Olc 'dosya-yukle' (Surucu-Kos 'dosya-yukle' 'dosya-yukle.json' 600)
+    Surucu-Olc 'yedek-al' (Surucu-Kos 'yedek-al' 'yedek-al.json' 600)
+    $elleAlinan = @(Nedenli-Yedekler (Klasor-Ozeti $MisafirYedek) 'elle')
+    $yedekAdi = ''
+    $yedekBayt = [long]0
+    $yedekSha = ''
+    if ($elleAlinan.Count -gt 0) { $yedekAdi, $yedekBayt, $yedekSha = ([string]$elleAlinan[-1]) -split '\|' }
+    $boyutUygun = (([long]$yedekBayt -gt 0) -and ([long]$yedekBayt -lt $IkiliSiniriBayt))
+    Olc 'yedek-boyutu' ('elle={0} bayt={1}' -f $elleAlinan.Count, $yedekBayt) $boyutUygun ('0 < bayt < ' + $IkiliSiniriBayt)
+    if (-not $boyutUygun) { return }
+    [void](Ikili-Indir ($MisafirYedek + '\' + $yedekAdi) 'elimdeki.ilkyedek')
+    Kapat-Ve-Bekle
+    $dosyaOnce = Klasor-Ozeti $DosyalarDizini
+    $kimlikOnce = Kurulum-Kimligi
+    Dosya-Indir $Gunluk 'ilk-makine-ilkadim.log'
+    Temize-Don
+    Vm-Baslat
+    Hazirla
+    Copy-VMFile -Name $script:VmAdi -SourcePath (Join-Path $SonucDizini ($script:SenaryoAdi + '-elimdeki.ilkyedek')) -DestinationPath $ElimdekiYedek -FileSource Host -CreateFullPath -Force
+    $konulan = @((Klasor-Ozeti $MisafirYedek)['ogeler'])
+    $ayniMi = (($konulan.Count -eq 1) -and ($yedekSha -match '^[0-9a-f]{64}$') -and ($konulan[0] -ceq ('elimdeki.ilkyedek|{0}|{1}' -f $yedekBayt, $yedekSha)))
+    Olc 'yedek-ozeti-ayni' ('dosya={0} ayni={1}' -f $konulan.Count, $ayniMi) $ayniMi 'dosya=1 ayni=True'
+    $ikinci = Kur ''
+    Olc 'ikinci-kurulum-kodu' $ikinci['kod'] ($ikinci['kod'] -eq 0) '0'
+    Uygulama-Ac 'ikinci-makine'
+    Surucu-Olc 'parola-ekrani-devamsiz' (Surucu-Kos 'elimde-yedek' 'elimde-yedek.json' 900)
+    Surucu-Olc 'yedekten-kur' (Surucu-Kos 'elimde-yedek-kur' 'elimde-yedek-kur.json' 900)
+    Surucu-Olc 'yedek-klasoru-soruldu' (Surucu-Kos 'elimde-yedek-kilit' 'elimde-yedek-kilit.json' 300)
+    Surucu-Olc 'kayit-yerinde' (Surucu-Kos 'kayit-yerinde' 'ogrenci-denetim.json' 300)
+    $kimlik = Kimlik-Farki-Olcutu $kimlikOnce (Kurulum-Kimligi)
+    Olc 'kurulum-kimligi-farkli' $kimlik['olculen'] $kimlik['gecti'] 'ilk=True ikinci=True farkli=True'
+    Kapat-Ve-Bekle
+    $dosya = Ozet-Ayni $dosyaOnce (Klasor-Ozeti $DosyalarDizini)
+    Olc 'dosyalar-ayni' $dosya['olculen'] $dosya['gecti'] 'ozet ayni'
+    Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
+}
+
+function Senaryo-Siniri([string]$Ad) {
+    # Y8-10 card L-5: the scenario's own limit when it has one, SenaryoSiniriSn otherwise (seconds).
+    if ($OzelSinirlarSn.ContainsKey($Ad)) { return [int]$OzelSinirlarSn[$Ad] }
+    return [int]$SenaryoSiniriSn
+}
+
 function Senaryo-Kos([string]$Ad, [int]$SinirSn) {
     $script:Olcumler = New-Object System.Collections.Generic.List[object]
     $script:Saat = [System.Diagnostics.Stopwatch]::StartNew()
@@ -1707,6 +1951,9 @@ function Senaryo-Kos([string]$Ad, [int]$SinirSn) {
             'K-15' { Senaryo-K15 }
             'K-16' { Senaryo-K16 }
             'K-17' { Senaryo-K17 }
+            'K-18' { Senaryo-K18 }
+            'K-19' { Senaryo-K19 }
+            'K-20' { Senaryo-K20 }
         }
     } catch {
         $hata = Hata-Metni $_
@@ -1763,12 +2010,20 @@ function Onkosul-Vm {
     if (($noktalar.Count -ne 1) -or ($noktalar[0] -cne $KontrolNoktasi)) { throw ('onkosul kontrol-noktalari ' + ($noktalar -join ',')) }
 }
 
+function Deneme-Onkosulu([string[]]$Adlar) {
+    # Y8-10 card A3: a scenario that installs a trial version needs its installer (npm run paket-goclu, paket-bozuk, paket-yavas).
+    foreach ($cift in @(@('K-18', 'goclu'), @('K-19', 'bozuk'), @('K-23', 'yavas'))) {
+        if (($Adlar -ccontains $cift[0]) -and (-not (Test-Path -LiteralPath (Deneme-Kurucusu $cift[1]) -PathType Leaf))) { throw ('onkosul ' + $cift[1] + '-kurucu-yok') }
+    }
+}
+
 function Onkosul-Ana {
     # Host side, before any scenario: files and services the run needs. Nothing here touches the machine.
     [void](Parola-Al)
     if (-not (Test-Path -LiteralPath $Kurucu -PathType Leaf)) { throw 'onkosul kurucu-yok' }
     # K-17 needs the next version's installer (npm run paket-sonraki).
     if ((@($secilen) -ccontains 'K-17') -and (-not (Test-Path -LiteralPath $SonrakiKurucu -PathType Leaf))) { throw 'onkosul sonraki-kurucu-yok' }
+    Deneme-Onkosulu $secilen
     if (-not (Test-Path -LiteralPath $TurBeklenen -PathType Leaf)) { throw 'onkosul tur-beklenen-yok' }
     $gsi = @(Entegrasyon-Hizmeti-Bul $script:GuestServisId)
     if (($gsi.Count -eq 0) -or (-not $gsi[0].Enabled)) { throw 'onkosul konuk-hizmet-arabirimi-kapali' }
@@ -1793,8 +2048,8 @@ try {
     Onkosul-Ana
     Adimlari-Uret
     foreach ($siradaki in $secilen) {
-        $sinir = $SenaryoSiniriSn
-        if ($Senaryo -ceq 'hepsi') { $sinir = [int][Math]::Min($SenaryoSiniriSn, ($HepsiSiniriSn - $genelSaat.Elapsed.TotalSeconds)) }
+        $sinir = Senaryo-Siniri $siradaki
+        if ($Senaryo -ceq 'hepsi') { $sinir = [int][Math]::Min($sinir, ($HepsiSiniriSn - $genelSaat.Elapsed.TotalSeconds)) }
         if ($sinir -le 0) {
             [void]$sonuclar.Add([ordered]@{ senaryo = $siradaki; sonuc = 'kaldi'; sureSn = 0; hata = 'zaman-asimi-hepsi'; olcumler = @(); ekran = $null })
             continue

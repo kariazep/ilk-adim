@@ -2,7 +2,7 @@
   "name": "@anaokulu/desktop",
   "productName": "IlkAdim",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "main": "dist/ana/giris.js",
@@ -20,7 +20,10 @@
     "ui:dugme": "npm run derle && playwright test --config=playwright.tarama.config.ts dugme",
     "paket-hazirla": "node arac/paket-hazirla.ts",
     "paket": "electron-builder --win --publish never",
-    "paket-sonraki": "node arac/paket-sonraki.ts"
+    "paket-sonraki": "node arac/paket-sonraki.ts",
+    "paket-goclu": "node arac/paket-deneme.ts --tur goclu",
+    "paket-bozuk": "node arac/paket-deneme.ts --tur bozuk",
+    "paket-yavas": "node arac/paket-deneme.ts --tur yavas"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",

@@ -11,6 +11,8 @@
 // senaryo tanır ve kurucu adını package.json'dan üretir; K-14 … K-17'nin akışı çözümleyiciyle, geçme koşulları sahte girdiyle
 // ölçülür; kurucuyu ya da kaldırıcıyı çalıştıran, veri köküne yazan ve bağlantı kuran misafir komutları misafir ölçütünün
 // arkasındadır; sürücünün tanıdığı adım türleri adım üreticisinin listesiyle aynıdır.
+// Y8-10 kartı P2: K-18 … K-20 (migration'lı güncelleme, bozuk migration'dan dönüş, yedekten temiz makineye) listededir;
+// süre sınırı senaryoya göre verilir, deneme kurucuları ön koşuldur, `kapat` süresini adımdan alır.
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,8 +20,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SESSIZ_ISLER } from '../src/cekirdek/zamanlayici/isler.ts';
-import { sonrakiSurum } from '../arac/paket-kurallari.ts';
-import { ISLEMLER } from '../arac/vm/adim-uret.ts';
+import { denemeSurumu, sonrakiSurum } from '../arac/paket-kurallari.ts';
+import { ISLEMLER, MISAFIR_YEDEK, kapatmaAdimlari, metinleriOku, turAdimlari } from '../arac/vm/adim-uret.ts';
 
 const VM = path.resolve(import.meta.dirname, '..', 'arac', 'vm');
 const DENEME_VM = path.resolve(import.meta.dirname, '..', '..', '..', 'spike', 'yerel-windows', 'arac', 'vm');
@@ -255,21 +257,42 @@ describe('sanal makine betikleri', () => {
     expect(oku(ad)).not.toMatch(/Start-VM|Set-VMVideo/);
   });
 
-  it('VB-3 vm-kabul.ps1 on yedi senaryo adını sırayla tanır ve her birini çalıştırır', () => {
-    // Y7-10 kartı P3, Y8-6 kartı P2: `hepsi` listeyi bu sırayla koşar; her senaryo tek tek de seçilebilir.
+  it('VB-3 vm-kabul.ps1 yirmi senaryo adını (K-1 … K-20) sırayla tanır ve her birini çalıştırır', () => {
+    // Y7-10 kartı P3, Y8-6 kartı P2, Y8-10 kartı P2: `hepsi` listeyi bu sırayla koşar; her senaryo tek tek de seçilebilir.
     const metin = oku('vm-kabul.ps1');
     const [, liste = ''] = /^\$Senaryolar = @\(([^)]*)\)/m.exec(metin) ?? [];
     const adlar = liste.split(',').map((ad) => ad.trim().replace(/'/g, ''));
-    const beklenen = Array.from({ length: 17 }, (_, i) => `K-${i + 1}`);
+    const beklenen = Array.from({ length: 20 }, (_, i) => `K-${i + 1}`);
     expect(adlar).toEqual(beklenen);
     for (const ad of beklenen) {
       expect(metin).toContain(`'${ad}' { Senaryo-${ad.replace('-', '')} }`);
       expect(metin).toMatch(new RegExp(`^function Senaryo-${ad.replace('-', '')} \\{`, 'm'));
     }
-    expect(metin).toContain('-Senaryo <K-1 ... K-17 | hepsi>');
-    // Senaryo süresi sınırı değişmedi (25 dk); hepsi 180 dk.
+    expect(metin).toContain('-Senaryo <K-1 ... K-20 | hepsi>');
+  });
+
+  it('Y8-10 L-5 vm-kabul.ps1 süre sınırı senaryoya göredir: varsayılan 25 dakika, K-21 40, K-22 45; hepsi 300 dakika', () => {
+    const metin = oku('vm-kabul.ps1');
     expect(metin).toMatch(/^\$SenaryoSiniriSn = 25 \* 60$/m);
-    expect(metin).toMatch(/^\$HepsiSiniriSn = 180 \* 60$/m);
+    expect(metin).toMatch(/^\$HepsiSiniriSn = 300 \* 60$/m);
+    const [ozel = ''] = /^\$OzelSinirlarSn = @\{.*\}$/m.exec(metin) ?? [];
+    expect(ozel).not.toBe('');
+    const sinirlar = islevKos(
+      'vm-kabul.ps1',
+      ['Senaryo-Siniri'],
+      `$SenaryoSiniriSn = 25 * 60; ${ozel}\nConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { Senaryo-Siniri $_ })`,
+      ['K-1', 'K-17', 'K-18', 'K-19', 'K-20', 'K-21', 'K-22'],
+    );
+    expect(sinirlar).toEqual([1500, 1500, 1500, 1500, 1500, 2400, 2700]);
+    // Koşu döngüsü sınırı bu işlevden alır; `hepsi`de kalan toplam süreyi aşamaz.
+    expect(metin).toContain('$sinir = Senaryo-Siniri $siradaki');
+    expect(metin).toContain('$sinir = [int][Math]::Min($sinir, ($HepsiSiniriSn - $genelSaat.Elapsed.TotalSeconds))');
+  });
+
+  it('Y8-10 vm-kabul.ps1 ekran turunun sayısını tur.json ile aynı yazar', () => {
+    const adimlar = turAdimlari(metinleriOku());
+    const ekran = adimlar.filter((a) => a.islem === 'git').length;
+    expect(oku('vm-kabul.ps1')).toContain(`the ${ekran}-screen tour (tur.json, ${adimlar.length} steps)`);
   });
 
   // Senaryo işlevindeki her `Olc '<ad>' …` çağrısı: geçme argümanı (üçüncü argüman) sabit `$true` mı, çağrıdan önce kaç
@@ -1049,7 +1072,60 @@ describe('sanal makine betikleri', () => {
     expect(psSonucu).toEqual(tsSonucu);
   });
 
-  // K-14 … K-17'de izlenen ek işlevler (akisOku `ek`).
+  it('Y8-10 A3 Deneme-Surumu ile denemeSurumu aynı girdide aynı sonucu verir (goclu +3, bozuk +2, yavas +1)', () => {
+    const girdiler = ['0.9.0', '0.9.1', '1.0.41', '1.2'].flatMap((surum) =>
+      (['goclu', 'bozuk', 'yavas'] as const).map((tur) => ({ surum, tur })),
+    );
+    const tsSonucu = girdiler.map(({ surum, tur }) => {
+      try {
+        return denemeSurumu(surum, tur);
+      } catch (hata) {
+        return `HATA ${(hata as Error).message}`;
+      }
+    });
+    const psSonucu = islevKos(
+      'vm-kabul.ps1',
+      ['Sonraki-Surum', 'Deneme-Surumu'],
+      "ConvertTo-Json -Compress -InputObject @(@($veri) | ForEach-Object { try { Deneme-Surumu $_.surum $_.tur } catch { 'HATA ' + $_.Exception.Message } })",
+      girdiler,
+    );
+    expect(tsSonucu.slice(0, 3)).toEqual(['0.9.3', '0.9.2', '0.9.1']);
+    expect(psSonucu).toEqual(tsSonucu);
+  });
+
+  it('Y8-10 A3 eksik deneme kurucusu ön koşuldur: goclu-kurucu-yok, bozuk-kurucu-yok, yavas-kurucu-yok; yalnız onu isteyen senaryoda', () => {
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      const kos = (): unknown =>
+        islevKos(
+          'vm-kabul.ps1',
+          ['Paket-Surumu', 'Kurucu-Dosya-Adi', 'Sonraki-Surum', 'Deneme-Surumu', 'Deneme-Kurucusu', 'Deneme-Onkosulu'],
+          [
+            '$script:MasaustuKoku = $veri.kok; $PaketJson = $veri.paket',
+            "ConvertTo-Json -Compress -InputObject @(@($veri.secimler) | ForEach-Object { try { Deneme-Onkosulu @([string]$_ -split ','); 'tamam' } catch { $_.Exception.Message } })",
+          ].join('\n'),
+          { kok, paket: '{"version":"0.9.1"}', secimler: ['K-18', 'K-19', 'K-23', 'K-17,K-20', 'K-17,K-19'] },
+        );
+      expect(kos()).toEqual([
+        'onkosul goclu-kurucu-yok',
+        'onkosul bozuk-kurucu-yok',
+        'onkosul yavas-kurucu-yok',
+        'tamam',
+        'onkosul bozuk-kurucu-yok',
+      ]);
+      // Kart A1'in yolları: .bin/paket-<tür>/IlkAdim-Kurulum-<sürüm>.exe
+      for (const [tur, surum] of [['goclu', '0.9.4'], ['bozuk', '0.9.3'], ['yavas', '0.9.2']]) {
+        fs.mkdirSync(path.join(kok, '.bin', `paket-${tur}`), { recursive: true });
+        fs.writeFileSync(path.join(kok, '.bin', `paket-${tur}`, `IlkAdim-Kurulum-${surum}.exe`), '');
+      }
+      expect(kos()).toEqual(['tamam', 'tamam', 'tamam', 'tamam', 'tamam']);
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+    expect(oku('vm-kabul.ps1')).toMatch(/^ {4}Deneme-Onkosulu \$secilen$/m);
+  });
+
+  // K-14 … K-20'de izlenen ek işlevler (akisOku `ek`).
   const KURULUM_AKISI = [
     'Kurulum-Baslat',
     'Kurulum-Sonucu',
@@ -1159,6 +1235,177 @@ describe('sanal makine betikleri', () => {
       'ozet:$VeriKoku', 'olc:veri-koku-ayni',
       'olc:uac-istemi',
     ]);
+  });
+
+  const DONUS_AKISI = [...KURULUM_AKISI, 'Deneme-Hazirla', 'Uygulama-Ac', 'Acilis-Kaydi', 'Goc-Yedegi-Durumlari', 'Ikili-Indir', 'Temize-Don', 'Kurulum-Kimligi'];
+
+  it('Y8-10 vm-kabul.ps1 K-18: goclu kurucuyla güncelleme, göç öncesi yedek, üç migration, veri ve dosyalar; ikinci açılışta migration yok', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K18', DONUS_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'deneme-hazirla',
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'ozet:$YedeklerDizini',
+      'baslat:guncelle',
+      'kurulum-sonucu',
+      'program-acildi', 'olc:kendiliginden-acildi',
+      'surucu:guncel-kilit', 'kos:kilit-panel.json',
+      'son-acilis-surumu', 'olc:guncelleme',
+      'acilis-kaydi', 'olc:goc-uygulandi',
+      'surucu:kayit-yerinde', 'kos:ogrenci-denetim.json',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'olc:dosyalar-ayni',
+      'ozet:$YedeklerDizini', 'goc-yedegi-durumlari', 'olc:goc-yedegi',
+      'olc:yedekler-korundu',
+      'surucu:yeniden-kilit', 'kilit:yeniden',
+      'acilis-kaydi', 'olc:goc-kalmadi',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('Y8-10 vm-kabul.ps1 K-19: hata ekranı iki açılışta, tanılama dosyası, taban kurucuyla yine hata ekranı, göç öncesi yedekten dönüş', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K19', DONUS_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'deneme-hazirla',
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini',
+      'baslat:guncelle',
+      'kurulum-sonucu',
+      'program-acildi', 'olc:kendiliginden-acildi',
+      'surucu:hata-ekrani', 'kos:hata-ekrani.json',
+      'son-acilis-surumu', 'olc:guncelleme',
+      // Kapatılıp yeniden açılınca aynı ekran; tanılama dosyası oradan kaydedilir.
+      'kapat-ve-bekle',
+      'uygulama-ac',
+      'surucu:hata-ekrani-yeniden', 'kos:hata-ekrani.json',
+      'surucu:hata-tanilama', 'kos:hata-tanilama.json',
+      'ikili-indir', 'olc:tanilama-dosyasi',
+      'kapat-ve-bekle',
+      // Taban sürüm: veri programdan yeni olduğu için yine hata ekranı.
+      'kur', 'olc:taban-kurulum-kodu',
+      'uygulama-ac',
+      'surucu:hata-ekrani-taban', 'kos:hata-ekrani.json',
+      'son-acilis-surumu', 'olc:taban-surumu',
+      'goc-yedegi-durumlari', 'ozet:$YedeklerDizini', 'olc:donus-yedegi',
+      'surucu:geri-yukle', 'kos:geri-yukle.json',
+      'surucu:geri-yukleme-kilit', 'kos:kilit-panel.json',
+      'acilis-kaydi', 'olc:goc-kalmadi',
+      'surucu:kayit-yerinde', 'kos:ogrenci-denetim.json',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'olc:dosyalar-ayni',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('Y8-10 vm-kabul.ps1 K-20: yedek ana makineye alınır, temize dönülür, ikinci makinede "Elimde yedek var" ile kurulur', () => {
+    const { hata, islev, akis } = akisOku('Senaryo-K20', DONUS_AKISI);
+    expect([hata, islev]).toEqual([0, 1]);
+    expect(akis).toEqual([
+      'ilk-acilis',
+      'surucu:ogrenci-kur', 'kos:ogrenci-kur.json',
+      'surucu:dosya-yukle', 'kos:dosya-yukle.json',
+      'surucu:yedek-al', 'kos:yedek-al.json',
+      // Kapanış yedeği klasörde günün son yedeğinin yerine geçebilir (saklama.ts): elle alınan yedek önce indirilir.
+      'ozet:$MisafirYedek', 'olc:yedek-boyutu',
+      'ikili-indir',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'kurulum-kimligi',
+      'temize-don',
+      'ozet:$MisafirYedek', 'olc:yedek-ozeti-ayni',
+      'kur', 'olc:ikinci-kurulum-kodu',
+      'uygulama-ac',
+      'surucu:parola-ekrani-devamsiz', 'kos:elimde-yedek.json',
+      'surucu:yedekten-kur', 'kos:elimde-yedek-kur.json',
+      'surucu:yedek-klasoru-soruldu', 'kos:elimde-yedek-kilit.json',
+      'surucu:kayit-yerinde', 'kos:ogrenci-denetim.json',
+      'kurulum-kimligi', 'olc:kurulum-kimligi-farkli',
+      'kapat-ve-bekle',
+      'ozet:$DosyalarDizini', 'olc:dosyalar-ayni',
+      'olc:uac-istemi',
+    ]);
+  });
+
+  it('Y8-10 vm-kabul.ps1 yeni ölçütler doğru girdide geçer, bozuk girdide düşer', () => {
+    const oge = (ad: string): string => `${ad}|100|${'a'.repeat(64)}`;
+    const goc = oge('ILKADIM-2026-12-22-100000-goc.ilkyedek');
+    const kapanis = oge('ILKADIM-2026-12-22-095900-kapanis.ilkyedek');
+    const guncelleme = oge('ILKADIM-2026-12-22-100100-guncelleme.ilkyedek');
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Alan', 'Goc-Olcutu', 'Nedenli-Yedekler', 'Kimlik-Farki-Olcutu'],
+      [
+        "$goc = @(@($veri.goc) | ForEach-Object { (Goc-Olcutu $_[0] ([int]$_[1]))['gecti'] })",
+        "$yedek = @(@($veri.yedek) | ForEach-Object { (Nedenli-Yedekler $_[0] ([string]$_[1])) -join ',' })",
+        "$kimlik = @(@($veri.kimlik) | ForEach-Object { (Kimlik-Farki-Olcutu ([string]$_[0]) ([string]$_[1]))['gecti'] })",
+        "ConvertTo-Json -Compress -InputObject ([ordered]@{ goc = $goc; yedek = $yedek; kimlik = $kimlik; olculen = (Goc-Olcutu $veri.goc[0][0] 3)['olculen'] })",
+      ].join('\n'),
+      {
+        goc: [
+          [{ kurulum: 'mevcut', uygulanan: 3 }, 3],
+          [{ kurulum: 'mevcut', uygulanan: 0 }, 0],
+          [{ kurulum: 'mevcut', uygulanan: 1 }, 3],
+          [{ kurulum: 'yeni', uygulanan: 3 }, 3],
+          [{ kurulum: 'mevcut' }, 0],
+          [null, 0],
+        ],
+        yedek: [
+          [{ ogeler: [guncelleme, kapanis, goc] }, 'goc'],
+          [{ ogeler: [guncelleme, kapanis, goc] }, 'guncelleme'],
+          [{ ogeler: [kapanis, oge('baska-goc.ilkyedek')] }, 'goc'],
+          [null, 'goc'],
+        ],
+        kimlik: [
+          ['0a3b8a52-1111-4a4a-8b8b-000000000001', '0a3b8a52-1111-4a4a-8b8b-000000000002'],
+          ['0a3b8a52-1111-4a4a-8b8b-000000000001', '0a3b8a52-1111-4a4a-8b8b-000000000001'],
+          ['', '0a3b8a52-1111-4a4a-8b8b-000000000002'],
+          ['0a3b8a52-1111-4a4a-8b8b-000000000001', ''],
+        ],
+      },
+    );
+    expect(sonuc).toEqual({
+      goc: [true, true, false, false, false, false],
+      yedek: [goc, guncelleme, '', ''],
+      kimlik: [true, false, false, false],
+      olculen: 'kurulum=mevcut uygulanan=3',
+    });
+  });
+
+  it('Y8-10 K-20 yedek klasörü adım üreticisiyle, vm-kabul.ps1 ve misafir-senaryo.ps1 hazirlik komutunda aynıdır', () => {
+    const kabul = oku('vm-kabul.ps1');
+    expect(MISAFIR_YEDEK.klasor).toBe('C:\\IlkAdimDeneme\\yedek');
+    expect(kabul).toMatch(/^\$MisafirKok = 'C:\\IlkAdimDeneme'$/m);
+    expect(kabul).toMatch(/^\$MisafirYedek = \$MisafirKok \+ '\\yedek'$/m);
+    expect(kabul).toMatch(/^\$ElimdekiYedek = \$MisafirYedek \+ '\\elimdeki\.ilkyedek'$/m);
+    expect(MISAFIR_YEDEK.dosya).toBe('C:\\IlkAdimDeneme\\yedek\\elimdeki.ilkyedek');
+    expect(oku('misafir-senaryo.ps1')).toContain("foreach ($ad in @('besleme', 'adim', 'durum', 'yedek')) {");
+  });
+
+  it('Y8-10 misafir-surucu.ps1 kapat işlemi süresini adımın sureSn değerinden alır, verilmemişse 60; koşucu ondan uzun bekler', () => {
+    const surucu = oku('misafir-surucu.ps1');
+    expect(surucu).toContain('if ($null -ne $adim.sureSn) { $sn = [int]$adim.sureSn }');
+    expect(surucu).toMatch(/'kapat' \{\n\s+if \(\$null -eq \$adim\.sureSn\) \{ \$sn = 60 \}\n\s+\$neden = Kapat \$ad \$sn \$gunluk\n/);
+    const [adim] = kapatmaAdimlari();
+    expect(adim.sureSn).toBe(180);
+    const [, kosucu] = /^ {4}\$s = Surucu-Kos 'kapat' 'kapat\.json' (\d+)$/m.exec(oku('vm-kabul.ps1')) ?? [];
+    expect(Number(kosucu)).toBeGreaterThan(180);
+  });
+
+  it('Y8-10 misafir-surucu.ps1 dosya-ac klasör penceresini de yürütür; "secenek" adı içeren seçenek düğmesidir', () => {
+    const surucu = oku('misafir-surucu.ps1');
+    // Klasör penceresinin ad kutusu 1152'dir (ana makine ölçümü 2026-12-22); yalnız `deger` var olan bir klasörse aranır.
+    expect(surucu).toContain("$kimlikler = @('1148', '1001')");
+    expect(surucu).toContain("if ($Klasor) { $kimlikler = @('1152') }");
+    expect(surucu).toContain('$klasor = [System.IO.Directory]::Exists($Yol)');
+    expect(surucu).toContain("if ((-not [System.IO.File]::Exists($deger)) -and (-not [System.IO.Directory]::Exists($deger))) { Bitir-Hata 'dosya-yok' }");
+    expect(surucu).toContain("'secenek' { return ($t -eq $Tip::RadioButton) }");
+    expect(surucu).toContain("if (($Tur -eq 'metin') -or ($Tur -eq '') -or ($Tur -eq 'secenek')) { $uyar = $n.Contains($Ad) }");
   });
 
   it('VB-3 misafir-senaryo.ps1 kurucu bayrakları: güncelleme tam --updated /S --force-run, sessiz kaldırma /S; süreç ağacı', () => {

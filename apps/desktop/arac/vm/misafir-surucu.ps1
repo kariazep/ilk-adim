@@ -21,13 +21,15 @@ param(
 # Step file (A6): UTF-8 JSON array of { islem, ad, deger?, tur?, sureSn?, sira? }.
 #   bekle  wait until the element is present        yok    wait until the element is NOT present
 #   yaz    write deger through ValuePattern          bas    press a button, checkbox, select or link
-#   git    press a link and record a tour entry      kapat  close the window; press button "ad" on a close prompt
+#   git    press a link and record a tour entry      kapat  close the window; press button "ad" on a close prompt; wait
+#                                                           sureSn seconds (60 when absent) until the window is gone:
+#                                                           it stays open while the closing backup runs
 #   sec    open the list "ad" (combo box), select the item named deger, close the list; the value must read deger
 #   pencere  later steps run in the top-level window whose document holds element "ad" (main window <-> Sahne)
 #   kucult   minimize the current window (WindowPattern); later steps pick their window again (Sahne becomes visible)
 #   geri     restore the minimized top-level windows of the application's own process set (WindowPattern)
 #   dosya-ac      the file open dialog of the application: write path deger, press OK, wait until it closes; the
-#                 file must exist before
+#                 file must exist before; when deger is an existing folder, the dialog is the folder dialog
 #   dosya-kaydet  the save dialog: write path deger, press OK, wait until it closes; the file must not exist before
 #                 and must exist after (a save to another folder or name fails the step)
 #   saat   the time field "ad" (its label): deger {saat+<min>} gives the time; the window is restored if minimized, the
@@ -53,6 +55,7 @@ param(
 #      | baglanti (hyperlink) | metin (any element). Name match: exact first; fields, links and buttons then accept a
 #      name that starts with "ad " (a required field's name ends with the screen reader mark "(zorunlu)", a card link's
 #      name carries its description); metin then accepts a name that contains "ad".
+#      secenek (radio button): exact, then a name that contains "ad" (a backup row's name also holds its date and size).
 # sira (optional, from 1): among the matching elements of the document, the one at this place in document order (an
 #      element scrolled out of view counts; hidden ones are not in the tree); the step fails when there is no such
 #      element. Without sira: elements on screen first, document order otherwise.
@@ -211,6 +214,7 @@ function Tur-Uyar($Oge, [string]$Tur) {
         'alan' { return (($t -eq $Tip::Edit) -or ($t -eq $Tip::ComboBox) -or ($t -eq $Tip::Spinner)) }
         'dugme' { return (($t -eq $Tip::Button) -or ($t -eq $Tip::CheckBox) -or ($t -eq $Tip::ComboBox) -or ($t -eq $Tip::RadioButton) -or ($t -eq $Tip::MenuItem)) }
         'baglanti' { return ($t -eq $Tip::Hyperlink) }
+        'secenek' { return ($t -eq $Tip::RadioButton) }
         default { return $true }
     }
 }
@@ -226,7 +230,7 @@ function Ogeleri-Bul($Belge, [string]$Ad, [string]$Tur, [bool]$BelgeSirasi = $fa
             try {
                 $n = [string]$o.Current.Name
                 $uyar = $false
-                if (($Tur -eq 'metin') -or ($Tur -eq '')) { $uyar = $n.Contains($Ad) } else { $uyar = $n.StartsWith($Ad + ' ') }
+                if (($Tur -eq 'metin') -or ($Tur -eq '') -or ($Tur -eq 'secenek')) { $uyar = $n.Contains($Ad) } else { $uyar = $n.StartsWith($Ad + ' ') }
                 if ($uyar -and (Tur-Uyar $o $Tur)) { [void]$bulunan.Add($o) }
             } catch { }
         }
@@ -467,11 +471,14 @@ function Dosya-Penceresi([int]$Sn) {
     return $null
 }
 
-# Open dialog: file name box 1148 (ComboBoxEx32 > ComboBox > Edit); save dialog: 1001 (ComboBox > Edit).
-function Dosya-Adi-Kutusu($Pencere, [int]$Sn) {
+# Open dialog: file name box 1148 (ComboBoxEx32 > ComboBox > Edit); save dialog: 1001 (ComboBox > Edit); folder dialog:
+# 1152, a plain Edit that is a child of the dialog itself (measured 2026-12-22, Y8-10 card P2).
+function Dosya-Adi-Kutusu($Pencere, [int]$Sn, [bool]$Klasor = $false) {
+    $kimlikler = @('1148', '1001')
+    if ($Klasor) { $kimlikler = @('1152') }
     $saat = [System.Diagnostics.Stopwatch]::StartNew()
     do {
-        foreach ($kimlik in @('1148', '1001')) {
+        foreach ($kimlik in $kimlikler) {
             $kosul = New-Object System.Windows.Automation.AndCondition(
                 (New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, $kimlik)),
                 (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'Edit')))
@@ -486,7 +493,8 @@ function Dosya-Adi-Kutusu($Pencere, [int]$Sn) {
 function Dosya-Penceresini-Yurut([string]$Yol, [int]$Sn) {
     $d = Dosya-Penceresi $Sn
     if ($null -eq $d) { return 'dosya-penceresi-yok' }
-    $kutu = Dosya-Adi-Kutusu $d $Sn
+    $klasor = [System.IO.Directory]::Exists($Yol)
+    $kutu = Dosya-Adi-Kutusu $d $Sn $klasor
     if ($null -eq $kutu) { return 'dosya-adi-yok' }
     $tamam = $d.FindFirst($Kapsam::Children, (New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, '1')))
     if ($null -eq $tamam) { return 'tamam-yok' }
@@ -497,8 +505,9 @@ function Dosya-Penceresini-Yurut([string]$Yol, [int]$Sn) {
     $ust = $W::GetParent($kutuNo)
     $ustUst = $W::GetParent($ust)
     # WM_COMMAND: EN_CHANGE (0x0300) to the combo box, CBN_EDITCHANGE (5) to its parent: the dialog reads the new name.
+    # In the folder dialog the box has no combo box: EN_CHANGE goes to the dialog, there is no second message.
     [void]$W::SendMessage($ust, 0x0111, [IntPtr](0x03000000 -bor ($W::GetDlgCtrlID($kutuNo) -band 0xFFFF)), $kutuNo)
-    [void]$W::SendMessage($ustUst, 0x0111, [IntPtr](0x00050000 -bor ($W::GetDlgCtrlID($ust) -band 0xFFFF)), $ust)
+    if (-not $klasor) { [void]$W::SendMessage($ustUst, 0x0111, [IntPtr](0x00050000 -bor ($W::GetDlgCtrlID($ust) -band 0xFFFF)), $ust) }
     # BM_CLICK; SMTO_ABORTIFHUNG (2): the call returns at the latest after 5 s, the dialog is then watched below.
     $sonuc = [IntPtr]::Zero
     [void]$W::SendMessageTimeout([IntPtr]$tamam.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$sonuc)
@@ -877,7 +886,7 @@ foreach ($adim in $adimlar) {
                 if (-not (Pencere-Sec $ad $turAdi $sn)) { Bitir-Hata 'pencere-yok' }
             }
             'dosya-ac' {
-                if (-not [System.IO.File]::Exists($deger)) { Bitir-Hata 'dosya-yok' }
+                if ((-not [System.IO.File]::Exists($deger)) -and (-not [System.IO.Directory]::Exists($deger))) { Bitir-Hata 'dosya-yok' }
                 $neden = Dosya-Penceresini-Yurut $deger $sn
                 if ($neden -ne '') { Bitir-Hata $neden }
             }
@@ -906,6 +915,7 @@ foreach ($adim in $adimlar) {
                 if ($neden -ne '') { Bitir-Hata $neden }
             }
             'kapat' {
+                if ($null -eq $adim.sureSn) { $sn = 60 }
                 $neden = Kapat $ad $sn $gunluk
                 foreach ($satir in $gunluk) { Write-Output $satir }
                 if ($neden -ne '') { Bitir-Hata $neden }

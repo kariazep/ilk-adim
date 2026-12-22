@@ -1,0 +1,464 @@
+# Y8-10 — Kabul turu ve Y8 kapanışı
+
+> **DURUM:** ONAYLANDI 2026-12-22 — kullanıcı kartı beş kararda (a) seçenekleriyle onayladı ("Onaylıyorum"). K-Y8-45 (a),
+> K-Y8-46 (a), K-Y8-47 (a), K-Y8-48 (a), K-Y8-49 (a) bağlayıcıdır. Dışa dönük her adım (commit, gönderim, etiket, indirme,
+> dağıtım deposuna yazım) yine ayrı onay ister.
+
+**Goal:** Y8'de yazılan her şey (kurucu, yedek, geri yükleme, güncelleme, kaldırma, disk şifrelemesi kilidi) gerçek kurucuyla
+sanal makinede baştan sona ölçülür; güncelleme bir kez gerçek GitHub adresinden kanıtlanır; rehberlerin adımları gerçek
+pencerede sınanır; Y8 kapanır.
+
+**Architecture:** Ürün kodu değişmez. Değişen yalnız araçlardır: deneme kurucuları üreten yeni araç (`apps/desktop/arac`),
+sanal makine betikleri ve adım dosyaları (`apps/desktop/arac/vm`), onların bekçi testleri. İş üç evrede yürür: Evre A yeni
+senaryoların ilk yarısı ve deneme kurucuları, Evre B kalan senaryolar, Evre C aday sürüm, tam tur, gerçek adresten güncelleme,
+ev provası ve kapanış belgeleri. Sanal makineyi yalnız lider koşar; işçi betiği yazar, lider ölçer, kalan senaryo aynı oturuma
+geri gider.
+
+**Tech Stack:** PowerShell 5.1 (Hyper-V, UI Automation), TypeScript (Node 24 tür silme), electron-builder, vitest, `gh`.
+
+**Spec:** `docs/superpowers/plans/2026-12-16-y8-dagitim-ve-veri-guvenligi-plani.md` (Y8-10 satırı, "Y8-10 sanal makine
+senaryoları", "Y8 kapanışı", Review Focus 3 ve 5, "Silme listesi", "🔒 Kullanıcı adımları" 4 ve 5, K-Y8-4, K-Y8-12, K-Y8-13) ·
+tasarım `docs/superpowers/specs/2026-11-08-yerel-windows-gecisi-design.md` (teslim kapısı, madde 1, 3, 4, 5) · önceki
+kartların "Y8-10'a devir" maddeleri (Y8-2 … Y8-9).
+
+## Global Constraints
+
+Aşama planının "Global Constraints" bölümü aynen geçerlidir. Bu karta özgü olanlar:
+
+- **Paketlenmiş program ve kurucu bu bilgisayarda çalıştırılmaz.** Tek istisna K-Y8-4 (a) ev provasıdır: kullanıcı yapar,
+  Claude oturumu kapalıyken. Lider ve işçi kurucuyu yalnız üretir (`npm run paket …`), açmaz.
+- **Disk şifrelemesi komutu yalnız misafirin içinde koşar.** BitLocker'ı açan komut yalnız `misafir-senaryo.ps1` içinde ve
+  `misafir-degil` korumasının ARKASINDA yazılır; ana makinede koşan hiçbir betikte (`vm-kabul.ps1`, `vm-kur.ps1`,
+  `vm-ortak.ps1`, `vm-durum.ps1`, `vm-geri-al.ps1`) geçmez. Bekçi iddiasıyla kilitlenir.
+- **Sanal makine koşusu liderin adımıdır:** bağımsız süreçte başlatılır, önce kullanıcıya haber verilir, boş bellek en az
+  11 GB ölçülür, bitince `durum=Off kontrolNoktalari=temiz` doğrulanır; 22:45 – 00:00 arasında başlatılmaz; pencere testleriyle
+  aynı anda koşulmaz. İşçi sanal makineyi, `npm run paket …` komutlarını ve tam `vitest`i KOŞMAZ.
+- **Gerçek okul verisi hiçbir yerde açılmaz (K-YW-51).** Bütün ölçüm ve provalar uydurma veriyledir.
+- **Depo herkese açıktır.** Karta, koşu kaydına, betiğe ve commit mesajına gizli değer, kişisel adres, gerçek kişi bilgisi
+  girmez. Uygulama parolası yalnız adım dosyalarında yaşar (her koşuda üretilir), hiçbir çıktıya yazılmaz.
+- **Dışa dönük her adım ayrı onay ister:** commit, `dev`e gönderim, `deneme-…` etiketi, CI kurucusunun indirilmesi, dağıtım
+  deposuna yazım. "Publish release" düğmesine yalnız kullanıcı basar. `main` açılmaz.
+- **Ürün kusuru bu kartta düzeltilmez.** Senaryo bir ürün kusuru bulursa lider durur, kanıtıyla kullanıcıya taşır; düzeltme
+  ayrı kartla ve ayrı onayla yapılır. Senaryonun ya da aracın kendi hatası aynı işçiye geri gider (en çok iki geri gönderim).
+- Yeni npm paketi ve `supabase/migrations/` altına yeni dosya YOK. Deneme migration'ları ürünün migration klasörüne girmez.
+  Yoruma ve canlı belgeye satır numarası yazılmaz; karar adları tireli yazılır (`L-3`).
+
+## Kanıt (lider ölçümleri, 2026-12-22)
+
+| Olgu | Kaynak |
+|---|---|
+| Sürüm `0.9.0`; dağıtım deposunda taslak `v0.9.0` duruyor, programdan görünmez | `apps/desktop/package.json`; Y8-8 koşu kaydı |
+| CI'nın 0.9.0 kurucusu yerelde duruyor: `.bin\paket\IlkAdim-Kurulum-0.9.0.exe` (159 916 142 bayt, 2026-12-21) | `ls .bin/paket` |
+| Kabul turu 17 senaryo; senaryo sınırı 25 dakika, `hepsi` sınırı 180 dakika; ölçülen tam tur 83 – 85 dakika | `vm-kabul.ps1` `$SenaryoSiniriSn`, `$HepsiSiniriSn`; Y8-6 koşu kaydı |
+| Her senaryo `temiz` kontrol noktasına dönerek başlar; bitişte kontrol noktası listesi denetlenir | `vm-kabul.ps1` (`Restore-VMSnapshot`, `Get-VMSnapshot`) |
+| Sürücüde 20 işlem türü var; dosya seçme penceresi (`dosya-ac`, `dosya-kaydet`) zaten sürülüyor | `misafir-surucu.ps1` |
+| Misafirden ana makineye dosya `dosya-oku` ile alınır, en çok 16 MiB; ana makineden misafire `Copy-VMFile` | `vm-kabul.ps1` `Ikili-Indir`, `$IkiliSiniriBayt` |
+| Misafir betiği misafir olmayan makinede durur (`misafir-degil`) | `misafir-senaryo.ps1` `Misafir-Engeli-Hesapla` |
+| Sanal makine Windows 11 Pro, 2. nesil, vTPM ve Secure Boot açık; hiçbir betikte BitLocker komutu yok | `vm-kur.ps1`, `autounattend.sablon.xml`; `grep -i bitlocker` boş |
+| Disk durumu `System.Volume.BitLockerProtection` değerinden okunur: yalnız 1 "açık"; 3 (şifreleniyor) kilitlidir | `src/cekirdek/disk-sifreleme/esle.ts` |
+| Her migration ayrı işlemde uygulanır; kurulu kümede bekleyen varsa ilkinden önce yedek alınır | `src/cekirdek/goc.ts` `veritabaniniHazirla`, `gocOncesi` |
+| Veritabanında kayıtlı olup klasörde dosyası olmayan sürüm `GocHatasi` verir (program veriden eski) | `goc.ts` `bekleyenleriHesapla` |
+| Göç hatası hata ekranında `veritabani` nedenidir; bu nedende "Yedekten geri yükle" sunulur | `ana/kurallar/acilis-hatasi.ts`, `ana/kurallar/geri-yukleme.ts` |
+| Yedek başlığındaki göç sürümü programınkinden yeniyse yedek `surum-yeni` diye reddedilir | `yedek/geri-yukle.ts` |
+| Kurucuya migration'lar `.bin/kaynak/goc` klasöründen girer | `electron-builder.yml` `extraResources` |
+| `paket-sonraki.ts` yalnız yama sayısını bir artırır; ek migration seçeneği yok | `arac/paket-sonraki.ts` |
+| Güncelleme sayfası: "Denetle", "Program güncel.", "Yeni sürüm hazır: …", "Güncelle ve yeniden başlat" | `apps/web/src/features/masaustu/messages.ts` |
+| Kaldırıcının sorusu: "Okul verileri de silinsin mi?" | `apps/desktop/kurucu/installer.nsh` |
+| `spike/yerel-windows/`: git'te 100 dosya, diskte 3,5 GB; adı altı kaynak yorumunda, `teknik-mimari.md`de ve `tests/vm-betik-bekcisi.test.ts`te geçiyor | `git ls-files spike`, `du -sh`, `grep` |
+| K-5 açılış süresi altı ölçümde 3750 – 5834 ms; sınır 5000 ms (K-Y7-40), bir ölçüm sınırı aştı | Y8-6 koşu kaydı |
+| CI'da gömülü pgTAP beklenen değeri 116 dosya, 4957 iddia | `.github/workflows/saas-ci.yml` |
+
+**Ölçülmeyenler (bu kartın senaryoları ölçecek):** kurucunun eski sürümü yeni sürümün üstüne kurup kurmadığı · BitLocker'ın
+misafirde açılma süresi · ikinci (geçici) kontrol noktasının sanal makinedeki davranışı · gerçek adresten indirme ve kurulum
+süresi · göç hatasının günlükteki kayıt adı · güncelleme öncesi yedeğin iki kez alındığı durumda listenin görünüşü.
+
+## Kullanıcı kararları (onayla birlikte seçilir)
+
+- **K-Y8-45 — Gerçek adresten güncelleme hangi sürümle kanıtlanır?**
+  - **(a) öneri:** sürüm `0.9.1`e yükseltilir; `deneme-0.9.1` etiketiyle yayım hattı taslak `v0.9.1` üretir. Kullanıcı önce
+    `v0.9.0`ı, sonra `v0.9.1`i yayımlar. Sanal makinede CI'nın 0.9.0 kurucusu kurulur: önce "Program güncel." görülür, ikinci
+    yayımdan sonra program 0.9.1'i kendisi bulur, indirir ve kurar. İki kurucu da yayım hattından gelir.
+  - (b) yalnız `v0.9.0` yayımlanır; yerelde daha eski sürüm numaralı bir kurucu üretilip ondan güncellenir. Tek yayım yeter
+    ama eski kurucu hattan gelmez ve 0.9.x sürüm kuralı (K-Y8-13) dışına çıkılır.
+- **K-Y8-46 — K-5 açılış süresi sınırı (5000 ms).**
+  - **(a) öneri:** sınır değişmez. Tam turda K-5 YALNIZ bu ölçütten kalırsa K-5 tek başına bir kez yinelenir; iki ölçüm de
+    koşu kaydına yazılır, yineleme geçerse tur geçmiş sayılır. Sınırın kendisi Y10'da, biriken ölçümlerle yeniden konuşulur.
+  - (b) sınır şimdi 6000 ms olur.
+- **K-Y8-47 — `spike/yerel-windows/` silinsin mi?** (K-Y6-13; git'te 100 dosya, diskte 3,5 GB.)
+  - **(a) öneri:** evet; tam tur geçtikten sonra, Evre C'de. Klasör eski özel deponun geçmişinde (`ozel-arsiv`) durur.
+  - (b) hayır, kalsın.
+- **K-Y8-48 — Dağıtım deposuna kısa bir tanıtım (README) eklensin mi?**
+  - **(a) öneri:** evet; ne olduğu ve kurulum rehberinin adresi, beş – altı satır. Metni lider hazırlar, gönderimden önce
+    metin ayrıca onaya sunulur.
+  - (b) eklenmez.
+- **K-Y8-49 — Yayımlanan iki deneme sürümü tur bittikten sonra ne olur?**
+  - **(a) öneri:** yayında kalır (sürüm notu "Deneme sürümü … okullara dağıtılmaz" der). Y10'da 1.0.0'a gerçek adresten
+    güncelleme bu sürümlerden sınanabilir.
+  - (b) tur bitince kullanıcı ikisini de GitHub arayüzünden yeniden taslağa çevirir.
+
+**Önceden verilmiş karar (yinelenmez):** K-Y8-4 (a) — ev bilgisayarı provası Y8 sonunda, uydurma veriyle, bir kez, yazılı
+rehberle; kullanıcı yapar, Claude kapalıyken; sonunda veriler de silinerek kaldırılır.
+
+## Lider kararları
+
+- **L-1 — Yeni senaryolar K-18 … K-23 `hepsi` turuna girer; K-24 (gerçek adres) girmez.** K-24 dış duruma (yayımlanmış
+  sürüm) bağlıdır; yalnız adıyla çağrılır.
+- **L-2 — Aşama planındaki yedi senaryodan ikisi yeniden yazılmaz:** "eski → yeni güncelleme" K-17'dir, "iki kaldırma türü"
+  K-15 ve K-16'dır. Review Focus 3 (elektrik kesintisi) senaryo olarak eklenir (K-23).
+- **L-3 — Deneme migration'ları `apps/desktop/arac/deneme-goc/` altında yaşar,** damgaları `9999…` ile başlar, ürünün
+  migration klasörüne ve `npm run paket` çıktısına hiçbir yoldan girmez. Deneme aracı `.bin/kaynak` altına YAZMAZ.
+- **L-4 — K-21 geçici ikinci kontrol noktası kullanır (`okul-gecici`).** "Okul bilgisayarı" durumunun gerçekten korunması
+  için. Kontrol noktası senaryonun `finally` bloğunda silinir; her koşu başında kalıntısı varsa silinir; bitiş denetimi
+  (`kontrolNoktalari=temiz`) değişmez.
+- **L-5 — Senaryo süre sınırı senaryoya göre verilir:** varsayılan 25 dakika; K-21 için 40, K-22 için 45 dakika. `hepsi`
+  sınırı 300 dakika olur.
+- **L-6 — Sürüm `npm version 0.9.1 --no-git-tag-version` ile yükseltilir** (K-Y8-45 (a) ise; `package.json` ve kilit
+  dosyasındaki iki sürüm satırını npm yazar; bağımlılık koşusu değildir).
+- **L-7 — Rehber sınaması senaryoların kendisidir.** K-19, K-20 ve K-21'in adım dosyaları ilgili rehberin adım sırasını
+  izler; lider koşu kaydına "rehber adımı ↔ senaryo adımı" tablosunu yazar. Kaynağı olmayan üç Windows / GitHub adımı (sürüm
+  sayfasındaki dosya listesi, dosyanın Özellikler penceresi, Yüklü uygulamalar yolu) ev provasında kullanıcının gözüyle sınanır.
+- **L-8 — Kapsam dışı devirler Y9 girdisi olur** ("Kapsam dışı" bölümü); bu kartta düzeltilmez.
+
+## Sapmalar (aşama planından)
+
+1. `hepsi` turu 17'den 23 senaryoya çıkar; süre sınırı 180'den 300 dakikaya (L-5). CLAUDE.md'deki "on yedi senaryo, yaklaşık
+   85 dakika" cümlesi kapanışta ölçülen değerle yeniden yazılır.
+2. "Tek kontrol noktası" kuralı K-21'in içinde geçici olarak iki olur (L-4); koşu dışında değişmez.
+3. Kapanış belgelerinden `teknik-mimari.md` §1, §12, §21 ve `apps/desktop/README.md` işçi paketidir (P4); CLAUDE.md,
+   `teknik-mimari.md` §19, aşama planı, yol haritası ve hafıza liderindir.
+
+## Arayüzler (paketler arası; ÖNCEDEN sabit)
+
+**A1 — Deneme kurucuları (P1 üretir; P2 ve P3 tüketir).** `apps/desktop` içinde:
+
+```
+npm run paket-goclu   ->  .bin/paket-goclu/IlkAdim-Kurulum-<a.b.(c+3)>.exe   son satır: PAKET_DENEME_OK tur=goclu surum=<s> ekGoc=3
+npm run paket-bozuk   ->  .bin/paket-bozuk/IlkAdim-Kurulum-<a.b.(c+2)>.exe   son satır: PAKET_DENEME_OK tur=bozuk surum=<s> ekGoc=2
+npm run paket-yavas   ->  .bin/paket-yavas/IlkAdim-Kurulum-<a.b.(c+1)>.exe   son satır: PAKET_DENEME_OK tur=yavas surum=<s> ekGoc=1
+```
+
+`a.b.c` `apps/desktop/package.json` sürümüdür. Üç komut da `npm run paket-hazirla` çıktısını (`.bin/kaynak`) okur, ona yazmaz.
+
+**A2 — Deneme migration'ları (`apps/desktop/arac/deneme-goc/`; P1 yazar).**
+
+| Dosya | İçerik | Hangi kurucuda |
+|---|---|---|
+| `99990101000001_deneme_bir.sql` | bir deneme tablosu kurar (RLS açık, hak verilmez) ve bir satır yazar | goclu, bozuk |
+| `99990101000002_deneme_iki.sql` | ilk tabloya sütun ekler | goclu |
+| `99990101000003_deneme_uc.sql` | ikinci tabloyu kurar ve `public.children` (öğrenci tablosu) satır sayısını ona yazar (göç mevcut veriyi görür) | goclu |
+| `99990101000004_deneme_bozuk.sql` | `deneme-goc: bilerek hata` iletisiyle hata fırlatır | bozuk |
+| `99990101000005_deneme_yavas.sql` | `pg_sleep(60)` bekler, sonra üçüncü tabloyu kurar | yavas |
+
+Günlükten ölçülen değer: güncellemeden sonraki ilk açılışta `arka-uc-hazir` kaydında `kurulum=mevcut` ve `uygulanan` goclu
+için 3, yavas için 1; sonraki açılışta 0.
+
+**A3 — Sürüm hesabı.** `arac/paket-kurallari.ts`: `denemeSurumu(surum: string, tur: 'goclu' | 'bozuk' | 'yavas'): string`
+(yama sayısına sırasıyla 3, 2, 1 ekler; geçersiz sürümde `sonrakiSurum` ile aynı hatayı verir). `vm-kabul.ps1` aynı hesabı
+PowerShell'de yapar; eksik kurucuda ön koşul `onkosul goclu-kurucu-yok` / `bozuk-kurucu-yok` / `yavas-kurucu-yok` ile durur.
+
+**A4 — K-24 çağrısı (P3 yazar; lider koşar).**
+
+```
+vm-kabul.ps1 -Senaryo K-24 -TabanKurucu <kurucu yolu> -HedefSurum <a.b.c>
+```
+
+`HedefSurum` taban kurucunun sürümüyle aynıysa beklenen "Program güncel."; büyükse beklenen o sürüme güncellemedir.
+
+## Ortak kurallar (her işçi paketi)
+
+- Brief'in ilk cümlesi: "Bu projede işçi alt oturumsun, takım lideri değilsin; kodu sen yazarsın."
+- Yalnız paketin dosya listesine dokunulur; başka dosya gerekiyorsa durup lidere sorulur. Depo dosyaları yalnız Edit
+  aracıyla değişir (yeni dosya Write ile). Commit, dal, push yok; alt ajan, iş akışı, yeni oturum yok.
+- Kod sorusunda ilk arama `graphify query "<soru>"`; `graphify update` koşulmaz (lider koşar).
+- Sanal makine, `npm run paket …`, `npm install`, `npm run build`, tam `vitest` ve pencere testleri koşulmaz. Bitince
+  `apps/desktop` içinde `npm run typecheck`, `npm run lint` ve paketin hedefli `npx vitest run <dosyalar>` komutu koşulur.
+- Mevcut on yedi senaryonun ölçütleri ve adım dosyaları DEĞİŞMEZ (devir düzeltmeleri dışında); yeni senaryolar var olan
+  yardımcıları kullanır (`Kur`, `Ilk-Acilis`, `Surucu-Kos`, `Olc`, `Klasor-Ozeti`, `Guncelleme-Olcutu`, `Ikili-Indir` …).
+- Sürücü pencereyi UI Automation ile sürer; klavye ve fare benzetimi eklenmez.
+- Adım dosyasına yazılan her düğme ve ekran adı kaynaktaki metinle aynen yazılır; rehberin anlattığı akışta rehberin
+  adım sırası izlenir. Rehberle ürün çelişirse işçi senaryoyu ÜRÜNE göre yazar ve çelişkiyi raporlar.
+- Rapor: değişen dosyaların tam listesi; her kabul ölçütü için komut ve çıktı özeti; "Kapsam dışı bulgular".
+
+## Evre A
+
+### P1 — Deneme kurucuları ve sürüm (efor: high)
+
+**İş:** A1 – A3 arayüzlerini kurar. Yeni araç `arac/paket-deneme.ts` (`--tur goclu|bozuk|yavas`): `.bin/kaynak/goc`
+klasörünü `.bin/kaynak-deneme/<tur>/goc` altına kopyalar, o türün deneme migration'larını ekler ve electron-builder'ı sürüm,
+çıktı klasörü ve bu göç klasörüyle koşar (türetilmiş ayar; `electron-builder.yml` değişmez). Saf kurallar
+`paket-kurallari.ts` içindedir ve birim testlidir. K-Y8-45 (a) ise sürüm L-6 komutuyla `0.9.1` olur ve sürüm notuna şu bölüm
+BİREBİR eklenir (0.9.0 bölümünün üstüne):
+
+```markdown
+## 0.9.1
+
+Deneme sürümü. Güncelleme denemesi için hazırlandı; okullara dağıtılmaz.
+```
+
+**Dosyalar:** `apps/desktop/arac/paket-deneme.ts` (yeni) · `apps/desktop/arac/paket-kurallari.ts` ·
+`apps/desktop/arac/deneme-goc/` altında A2'deki beş dosya (yeni) · `apps/desktop/tests/paket-deneme.test.ts` (yeni) ·
+`apps/desktop/tests/paket-kurallari.test.ts` · `apps/desktop/package.json` (üç betik satırı, sürüm) ·
+`apps/desktop/package-lock.json` (yalnız npm yazar) · `apps/desktop/surum-notlari.md`.
+
+**Kabul ölçütleri:**
+
+| No | Komut (`apps/desktop` içinde) | Beklenen |
+|---|---|---|
+| K1-1 | `npx vitest run tests/paket-deneme.test.ts tests/paket-kurallari.test.ts tests/paket-yerlesim-bekcisi.test.ts tests/paket-bekcisi.test.ts` | hepsi geçer |
+| K1-2 | `npm run typecheck` ve `npm run lint` | 0 hata |
+| K1-3 | `ls arac/deneme-goc` | tam olarak A2'deki beş dosya |
+| K1-4 | aşağıdaki sürüm komutu | `0.9.1` ve `2` ve `1` |
+| K1-5 | `git status --short supabase/migrations apps/desktop/electron-builder.yml apps/desktop/arac/paket-sonraki.ts` | boş |
+| K1-6 | testte: `denemeSurumu('0.9.1','goclu')` `0.9.4`, `'bozuk'` `0.9.3`, `'yavas'` `0.9.2`; geçersiz sürüm hata verir; her türün migration listesi A2 ile aynı; hiçbir türün hedef yolu `.bin/kaynak/` ile başlamaz | iddialar testte adıyla durur |
+| K1-7 (lider) | `npm run paket-hazirla`, sonra üç `npm run paket-…` | üç `PAKET_DENEME_OK` satırı A1'deki gibi; ardından `ls .bin/kaynak/goc` içinde `9999` ile başlayan dosya yok |
+
+```bash
+node -p "require('./package.json').version"; grep -c '"version": "0.9.1"' package-lock.json; grep -c '^## 0.9.1' surum-notlari.md
+```
+
+### P2 — Senaryolar K-18, K-19, K-20 ve devir düzeltmeleri (efor: high)
+
+**İş:** Üç yeni senaryo, adım dosyaları ve bekçi iddiaları; L-5'in süre sınırları; iki devir düzeltmesi.
+
+- **K-18 — Sürüm atlayan, migration'lı güncelleme (Review Focus 5).** Kur → ilk açılış → öğrenci ve dosya kur → kapat →
+  `goclu` kurucuyla güncelle (K-17'nin güncelleme yolu) → aç. Ölçütler: açılış sürümü `a.b.(c+3)` · güncelleme öncesi yedek
+  alındı (günlükte `goc-yedegi`, diskte dosya) · `arka-uc-hazir` `kurulum=mevcut uygulanan=3` · veri ve dosya özeti
+  güncelleme öncesiyle aynı (`Guncelleme-Olcutu`) · öğrenci denetimi geçer · kapat / aç sonrası `uygulanan=0`.
+- **K-19 — Bozuk migration ve dönüş (K-Y8-12; rehber "Bozuk güncellemeden dönüş").** Kur → veri → kapat → `bozuk` kurucuyla
+  güncelle → aç. Ölçütler, rehberin sırasıyla: hata ekranı açılır ("İLK ADIM açılamadı", metinde "önceki sürümü" geçen
+  satır, "Yedekten geri yükle" düğmesi) · program kapatılıp bir kez daha açılınca aynı ekran gelir · "Tanılama dosyası
+  kaydet" dosya üretir · taban kurucu yeniden kurulur (kurulum 0 ile biter) · açılışta yine hata ekranı gelir (veri
+  programdan yeni) · "Yedekten geri yükle" → listede "Güncellemeden önce alındı" yazan en eski yedek seçilir → "Devam" →
+  parola → geri yükleme biter · program açılır, veri ve dosya özeti güncelleme öncesiyle aynı, `uygulanan=0`. Listede
+  daha yeni tarihli "Güncellemeden önce alındı" yedeği varsa onun seçilince reddedildiği (program sürümü yetmez) ayrıca
+  ölçülür ve kaydedilir.
+- **K-20 — Yedek → temiz makine → "Elimde yedek var" (teslim kapısı 4).** Kur → veri → yedek klasörü seç → "Şimdi yedekle" →
+  yedek dosyası ana makineye alınır (`Ikili-Indir`, özet karşılaştırmalı) → `temiz`e dönülür → dosya misafire konur → kur →
+  ilk açılışta "Elimde yedek var" → "Başka dosya seç" (dosya penceresi `dosya-ac`) → parola → "Yedeği aç" → "Kur" → "Devam"
+  → parolayla açılır. Ölçütler: yedek dosyası 16 MiB'den küçük ve özeti iki uçta aynı · dosya seçilince sihirbaz ayrı bir
+  "Devam" istemeden parola ekranına geçer · kurulumdan sonra öğrenci denetimi ve dosya özeti ilk makineyle aynı · kurulum
+  kimliği ilk makineninkinden farklı · yedek klasörü adımı sorulur.
+- **Devir düzeltmeleri:** sürücünün `kapat` işlemi bekleme süresini adımın `sureSn` değerinden alır (verilmemişse 60);
+  kapanış yedeği beklenen adımlarda 180 verilir · `vm-kabul.ps1` yorumundaki ekran turu sayısı `tur.json` adım sayısıyla
+  aynı yazılır.
+
+**Dosyalar:** `apps/desktop/arac/vm/vm-kabul.ps1` · `apps/desktop/arac/vm/misafir-senaryo.ps1` ·
+`apps/desktop/arac/vm/misafir-surucu.ps1` · `apps/desktop/arac/vm/adim-uret.ts` ·
+`apps/desktop/tests/vm-betik-bekcisi.test.ts` · `apps/desktop/tests/vm-adim-uret.test.ts`.
+
+**Kabul ölçütleri:**
+
+| No | Komut (`apps/desktop` içinde) | Beklenen |
+|---|---|---|
+| K2-1 | `npx vitest run tests/vm-betik-bekcisi.test.ts tests/vm-adim-uret.test.ts` | hepsi geçer |
+| K2-2 | `npm run typecheck` ve `npm run lint` | 0 hata |
+| K2-3 | bekçide yeni iddialar: senaryo listesi K-1 … K-20 sırayla · `hepsi` sınırı 300 dakika · süre sınırı tablosu (varsayılan 25) · K-18, K-19, K-20'nin ölçüt adları · üç ön koşul adı (A3) · `kapat` beklemesi `sureSn`den | iddialar testte adıyla durur |
+| K2-4 | aşağıdaki ayrıştırma komutu (PowerShell) | `AYRISTIRMA hata=0` |
+| K2-5 | `git diff --stat` | yalnız paketin altı dosyası |
+| K2-6 (lider) | `vm-kabul.ps1 -Senaryo K-18`, `K-19`, `K-20` (ayrı ayrı) | üçünde de `KABUL senaryo=<ad> sonuc=gecti`; bitişte `durum=Off kontrolNoktalari=temiz` |
+| K2-7 (lider) | `vm-kabul.ps1 -Senaryo K-4` | `sonuc=gecti` (`kapat` değişikliği eski senaryoyu bozmadı) |
+
+```powershell
+$h = 0; foreach ($d in 'vm-kabul.ps1','misafir-senaryo.ps1','misafir-surucu.ps1') { $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "arac\vm\$d"), [ref]$null, [ref]$e); $h += @($e).Count }; "AYRISTIRMA hata=$h"
+```
+
+## Evre B (P2 kabul edildikten sonra; aynı dosyalar)
+
+### P3 — Senaryolar K-21, K-22, K-23, K-24 (efor: high)
+
+- **K-21 — Acil durum zincirinin iki yönü (rehber "Acil durum provası").** Okul: kur → veri → yedek klasörü → "Şimdi
+  yedekle" → yedek ana makineye alınır → sanal makine kapatılır, `okul-gecici` kontrol noktası alınır. Ev: `temiz`e dönülür →
+  kur → "Elimde yedek var" ile okul yedeği açılır → bir öğrenci eklenir → "Yedek al ve bu kopyayı kapat" → "Yedek al ve
+  kapat" → "Bu kopya kapatıldı" ekranı → ev yedeği ana makineye alınır → program yeniden açılınca kapalı kopya ekranı gelir.
+  Okul: `okul-gecici`ye dönülür → ev yedeği misafire konur → "Ayarlar" → "Yedekleme" → "Yedekten geri yükle" → "Başka dosya
+  seç" → parola → geri yükleme. Ölçütler: ev kopyası kapandıktan sonra kullanılamaz · okulda geri yüklemeden önce güvenlik
+  yedeği alınır · okul verisi = ilk veri + evde eklenen öğrenci · `finally` sonunda kontrol noktaları yalnız `temiz`.
+- **K-22 — Disk şifrelemesi açık makine (teslim kapısı 5).** Misafirde BitLocker açılır (TPM koruyucusu, yalnız kullanılan
+  alan; komut `misafir-degil` korumasının arkasında), `C:` tam şifrelenip koruma açılana dek beklenir → kur → ilk açılış →
+  sağlık bilgisi gösteren sayfalar gezilir. Ölçütler: Windows değeri 1 okunur · günlükte disk durumu `acik` · gezilen sağlık
+  sayfalarının hiçbirinde "kilitli" durumu çizilmez · sağlık kaydı girilip okunur. Şifreleme süresi koşu kaydına yazılır.
+- **K-23 — İşlem ortasında elektrik kesintisi (Review Focus 3).** İki bacak; ikisinde de sanal makine `Stop-VM -TurnOff` ile
+  kesilir, yeniden başlatılır, program açılır. (i) Güncelleme: `yavas` kurucuyla güncelle → açılışta göç `pg_sleep`
+  içindeyken kes. Beklenen: sonraki açılış tam açılır, `uygulanan=1`, veri özeti aynı. (ii) Geri yükleme: Ayarlar'dan geri
+  yükleme başlar başlamaz kes. Beklenen: program ya eski ya yeni veriyle TAM açılır (hangisi olduğu kaydedilir), ikisinin
+  karışımı olmaz, veri kökünde yarım klasör kalmaz, hata ekranı gelirse "Önceki verilere dön" çalışır.
+- **K-24 — Gerçek adresten güncelleme (A4; `hepsi` dışında).** `TabanKurucu` kurulur → ilk açılış → veri → internet açık →
+  "Ayarlar" → güncelleme sayfası → "Denetle". `HedefSurum` tabanla aynıysa "Program güncel." beklenir. Büyükse: "Yeni sürüm
+  hazır: <HedefSurum>" → "Güncelle ve yeniden başlat" → onay → program kapanır, kurulur, yeniden açılır. Ölçütler: açılış
+  sürümü `HedefSurum` · günlükte `guncelleme-kurulum` adımları `tamam` · veri ve dosya özeti aynı · ikinci "Denetle"
+  "Program güncel." der · program izinli adresler dışına istek atmaz (günlükte reddedilen güncelleme isteği yok).
+
+**Dosyalar:** P2 ile aynı altı dosya + `apps/desktop/arac/vm/vm-durum.ps1` (yalnız gerekiyorsa: geçici kontrol noktasının
+kalıntı bildirimi).
+
+**Kabul ölçütleri:**
+
+| No | Komut (`apps/desktop` içinde) | Beklenen |
+|---|---|---|
+| K3-1 | `npx vitest run tests/vm-betik-bekcisi.test.ts tests/vm-adim-uret.test.ts` | hepsi geçer |
+| K3-2 | `npm run typecheck`, `npm run lint`, K2-4'ün ayrıştırma komutu | 0 hata; `AYRISTIRMA hata=0` |
+| K3-3 | bekçide yeni iddialar: `hepsi` listesi K-1 … K-23, K-24 listede yok ama adıyla çağrılabilir · `okul-gecici` yalnız K-21'de, `finally` içinde ve koşu başında silinir · BitLocker'ı açan komut yalnız `misafir-senaryo.ps1`de ve misafir korumasından sonra; ana makine betiklerinde yok · K-21 … K-24'ün ölçüt adları · K-21 sınırı 40, K-22 sınırı 45 dakika | iddialar testte adıyla durur |
+| K3-4 | aşağıdaki arama | `0` |
+| K3-5 (lider) | `vm-kabul.ps1 -Senaryo K-21`, `K-22`, `K-23` (ayrı ayrı) | üçünde de `sonuc=gecti`; her birinin bitişinde `durum=Off kontrolNoktalari=temiz` |
+
+```bash
+grep -l -i "Enable-BitLocker\|manage-bde" arac/vm/vm-kabul.ps1 arac/vm/vm-kur.ps1 arac/vm/vm-ortak.ps1 arac/vm/vm-durum.ps1 arac/vm/vm-geri-al.ps1 | wc -l
+```
+
+## Evre C — aday sürüm, tam tur, gerçek adres, kapanış
+
+### Lider ve kullanıcı adımları (sırayla; her dışa dönük adım ayrı onay)
+
+1. **Tam kapılar (lider):** `apps/web` — `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build`;
+   `apps/desktop` — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run e2e`, `npm run duman`, gömülü pgTAP
+   (`--beklenen-dosya 116 --beklenen-iddia 4957`), `npm run ui:tara`, `npm run ui:dugme`. Hepsi yeşil.
+2. **Evre A + B commit'i** (onay) → **`dev`e gönderim** (onay; önce `git log --format=%ae origin/dev..dev` okunur) → `ci`
+   koşusu yeşil.
+3. **`deneme-0.9.1` etiketi** (onay) → `yayim` koşusu yeşil → dağıtım deposunda taslak `v0.9.1`.
+4. **CI kurucusunun indirilmesi** (onay: dosya adı, boyut, kaynak) → `.bin\paket\IlkAdim-Kurulum-0.9.1.exe`; özeti taslaktaki
+   dosyanın özetiyle aynı. Aynı commit'ten `paket-sonraki`, `paket-goclu`, `paket-bozuk`, `paket-yavas` üretilir.
+5. **Tam tur** (haber verilir; yaklaşık 3,5 saat): `vm-kabul.ps1 -Senaryo hepsi` → 23 senaryoda `sonuc=gecti` (K-Y8-46 (a)
+   yineleme kuralı geçerli). Senaryo süreleri ve K-5 açılış süresi koşu kaydına yazılır.
+6. **🔒 Kullanıcı: `v0.9.0` "Publish release"** → lider: `K-24 -TabanKurucu …0.9.0.exe -HedefSurum 0.9.0` → "Program güncel."
+7. **🔒 Kullanıcı: `v0.9.1` "Publish release"** → lider: `K-24 -TabanKurucu …0.9.0.exe -HedefSurum 0.9.1` → `sonuc=gecti`.
+8. **🔒 Kullanıcı: ev provası** (Ek B; yaklaşık 40 dakika; Claude kapalı). Dönüşte lider yalnız okuyarak doğrular:
+   `C:\ProgramData\IlkAdim` ve kurulum klasörü yok.
+9. **KVKK karşılığı (lider):** `docs/runbooks/kvkk-2018-10-karsilik.md` satırlarından disk şifrelemesi kilidi ve işlem kaydı
+   ile ilgili olanlar bu turun ölçümleriyle eşlenir (senaryo ve ölçüt adı); bilinen eksikler Y9 girdisi olarak yazılır.
+10. **P4** (aşağıda) → lider denetimi → **K-Y8-48 (a) ise** dağıtım deposu tanıtım metni (metin onayı, sonra gönderim).
+11. **Y8 kapanışı (lider):** CLAUDE.md tek commit ("Süreç: push/deploy" bölümünün yayım hattına göre yeniden yazımı, kabul
+    turu cümlesi, bu kartın kuralları); `teknik-mimari.md` §19; aşama planı; yol haritası §1 / §2 / §6 ve Y9 girdileri;
+    hafıza; `graphify update .`; kapanış commit'i (onay) → `dev`e gönderim (onay) → `ci` koşusu okunur.
+
+### P4 — Kapanış belgeleri ve deneme klasörünün silinmesi (efor: medium)
+
+**İş:** `apps/desktop/README.md`: yeni araçlar (A1), 23 + 1 senaryonun ölçütleri, ölçülen süreler · `teknik-mimari.md` §1
+(Y8 ✅), §12 ve §21 (yeni senaryolar, deneme kurucuları, ölçülen değerler) · rehberlerde turun bulduğu adım düzeltmeleri
+(liderin koşu kaydındaki listeden; olay planına dokunulmaz) · K-Y8-47 (a) ise `spike/yerel-windows/` silinir (`git rm -r`,
+ardından diskte kalan izlenmeyen dosyalar; bu pakette açık izinlidir) ve bekçideki atıf güncellenir. Kaynak yorumlarındaki
+"denemeden taşındı" notlarına dokunulmaz.
+
+**Dosyalar:** `apps/desktop/README.md` · `teknik-mimari.md` (§19 dışı) · `docs/runbooks/` altında liderin listelediği
+rehberler (`ihlal-olay-plani.md` hariç) · `spike/yerel-windows/` (silme) · `apps/desktop/tests/vm-betik-bekcisi.test.ts`
+(yalnız deneme klasörü atfı).
+
+**Kabul ölçütleri:**
+
+| No | Komut (depo kökünde) | Beklenen |
+|---|---|---|
+| K4-1 | `git ls-files spike` satır sayısı ve `test -d spike/yerel-windows` | `0` ve klasör yok (K-Y8-47 (a) ise) |
+| K4-2 | `node .claude/araclar/rehber-etiket-denetle.mjs` | son satır `ETIKET_DENETIM bulunmayan=0` |
+| K4-3 | `node .claude/araclar/satir-atif-tara.js --belgeler --ozet` | `"isaretsiz":0` |
+| K4-4 | `apps/web` içinde `npx vitest run tests/acik-depo-bekcisi.test.ts tests/yerel-anlatim-bekcisi.test.ts tests/satir-atif-bekcisi.test.ts`; `apps/desktop` içinde `npx vitest run tests/vm-betik-bekcisi.test.ts` | hepsi geçer |
+| K4-5 | `git diff docs/runbooks/ihlal-olay-plani.md` | boş |
+| K4-6 | README'de K-18 … K-24 başlıklarının her biri | var (`grep -c` 7) |
+
+## Review Focus
+
+1. **Deneme migration'ı ürüne sızar.** Deneme aracı `.bin/kaynak` altına yazarsa sonraki `npm run paket` bozuk kurucu
+   üretir. → K1-6, K1-7.
+2. **BitLocker komutu ana makinede koşar.** Bu bilgisayarın diskini şifreler. → K3-3, K3-4; komut misafir korumasının
+   arkasında.
+3. **Geçici kontrol noktası kalır.** Sonraki koşular yanlış durumdan başlar, disk büyür. → K3-3; her koşu sonunda
+   `kontrolNoktalari=temiz` ölçümü.
+4. **Bozuk güncellemeden dönüşte yanlış yedek seçilir.** Güncelleme öncesi yedek iki kez alınmışsa yenisi eski programda
+   açılmaz. → K-19'un "en eski yedek" ve "reddedilen yedek" ölçütleri; rehber cümlesi ölçüme göre düzeltilir (P4).
+5. **Deneme sürümü yanlış sırayla yayımlanır.** Önce `v0.9.1` yayımlanırsa "Program güncel." kanıtı alınamaz. → Evre C
+   adım 6 ve 7'nin sırası; her yayımdan önce lider hangi sürümün yayımlanacağını adıyla söyler.
+
+## Kapsam dışı (Y9 girdisi olarak yazılır)
+
+İşlem kaydının kapsamadığı işlemler · 24 saati geçen kura taslağı · `features/privacy/messages.ts` yedek süresi metni ve
+kapalı kopya ekranındaki kaldırma sorusunun adı · `teknik-mimari.md` §8.7'nin eski geri yükleme paragrafı · yedek sürerken
+`durdur()` süresi (3 saniye sınırı) · `tests/kilit-yonetici.test.ts` ve `tests/arka-uc.test.ts` seyrek düşmeleri ·
+`npm audit` iki orta bulgu (`semver`) · İngilizce kod sayfalı Windows'ta Türkçe harfli program yolu · kaldırıcının kopyasız
+yolu ve "Veriler silinemedi" iletisi · `vm-oturum-olcum.ps1` ölçüm dosyası · bozuk migration ilk sırada olduğunda (veri
+değişmeden) eski sürümün doğrudan açılması · okul bilgisayarında kurulum (teslim) · BitLocker'ın ev ve okul bilgisayarında
+açılması (🔒).
+
+## Ek B — Ev provası (kullanıcı; Claude kapalıyken)
+
+Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. Uydurma kayıtlarla yapılır. Her satırın yanına
+"oldu" ya da gördüğünüz farkı yazın; dönüşte lider kayda geçirir.
+
+1. Sürümler sayfasında kurulum dosyası görünüyor mu; rehberdeki ad ile aynı mı?
+2. Dosyayı indirin. Rehberdeki Özellikler penceresi adımı ekrandakiyle aynı mı?
+3. Kurun. Windows uyarısı ve kurulum, rehberdeki sırayla mı ilerledi?
+4. Programı açın, uydurma okul bilgileriyle ilk kurulumu bitirin, parola belirleyin, kurtarma anahtarını not alın.
+5. Sağlık bilgisi sayfalarında "kilitli" durumu göründü mü? (Disk şifrelemesi açıksa görünmemesi, kapalıysa görünmesi
+   beklenir; 2026-12-22 ölçümünde bu bilgisayarın `C:` sürücüsü açık okundu.)
+6. İki uydurma öğrenci girin. "Ayarlar" → "Yedekleme" → bir klasör seçin → "Şimdi yedekle". Dosya klasörde mi?
+7. Programı Windows'un Yüklü uygulamalar sayfasından kaldırın; "Okul verileri de silinsin mi?" sorusuna **Evet** deyin.
+   Rehberdeki yol ekrandakiyle aynı mı?
+8. Yeniden kurun. İlk açılışta "Elimde yedek var" → "Başka dosya seç" → 6. adımdaki dosya → parola → kurulum.
+9. İki öğrenci yerinde mi? Bir üçüncüsünü ekleyin.
+10. "Ayarlar" → "Yedekleme" → "Yedek al ve bu kopyayı kapat". "Bu kopya kapatıldı" ekranı geldi mi?
+11. Programı yeniden açın: kapalı kopya ekranı mı geliyor?
+12. Programı yeniden kaldırın; aynı soruya **Evet** deyin. Yedek klasöründeki deneme dosyalarını silin.
+
+## Koşu kaydı
+
+- **2026-12-22 — Evre A açıldı.** P1 (`y8-10-p1`) ve P2 (`y8-10-p2`) işçi oturumları açıldı; ikisi de `claude-opus-5-6`,
+  efor `high` (`get_session` ile doğrulandı).
+- **2026-12-22 — Kart düzeltmesi (lider hatası, P1 buldu).** A2 tablosunda öğrenci tablosunun adı `public.students`
+  yazılmıştı; böyle bir tablo yok. Lider ölçümü: `grep -rlwi students supabase/migrations` 0 dosya; öğrenci tablosu
+  `20260727221226_domain_core.sql` içinde `create table children` ile kurulur, `drop table` yok. A2 `public.children`
+  olarak düzeltildi. Dosya listesi, kabul ölçütleri ve paket sayısı değişmedi. Ders: karta yazılan tablo adı da katalogdan
+  ya da migration'dan doğrulanır.
+- **2026-12-22 — P1 ve P2 raporları geldi; lider denetimi (sanal makine öncesi).**
+  - **Sahiplik:** `git status --short` 11 değişen + 3 yeni yol; hepsi P1 ve P2'nin dosya listelerinde (P1: `paket-deneme.ts`,
+    `paket-kurallari.ts`, `deneme-goc/` beş dosya, iki test, `package.json`, `package-lock.json` 2 + 2 satır,
+    `surum-notlari.md`; P2: altı dosya). Ürün kodu (`apps/desktop/src`, `apps/web`, `supabase/`) değişmedi.
+  - **K1-1 + K2-1:** altı test dosyası birlikte 6 dosya / 280 test geçti. **K1-2, K2-2:** `npm run typecheck` çıkış 0,
+    `npm run lint` çıkış 0. **K1-3:** beş dosya. **K1-4:** `0.9.1`, `2`, `1`. **K1-5:** boş. **K2-4:** `AYRISTIRMA hata=0`.
+    Ana makine betiklerinde BitLocker komutu araması `0`. Yeni dosyalarda CR 0. `apps/web` bekçileri (açık depo, satır
+    atıf, yerel anlatım, bulut) 4 dosya / 148 test geçti.
+  - **Okuma:** deneme aracı `.bin/kaynak` altına yazmıyor (`denemeYollari` `.bin/kaynak-deneme/<tur>`); türetilmiş ayarın tek
+    farkı göç klasörü satırı, satır tam bir kez geçmezse araç `ayar-goc-satiri` ile duruyor. Adım dosyalarındaki her metin
+    `messages.ts`ten okunuyor (koda yazılmış düğme adı yok).
+  - **P2'nin karttan sapmaları (ürüne göre; kabul edildi):** (1) kurucu elle çalıştırılınca göç öncesi yedeğin listedeki
+    adı "Yeni sürüm açılmadan önce alındı"dır (`geriYukleme.nedenler.goc`); "Güncellemeden önce alındı" yedeğini yalnız
+    program içi güncelleme alır. K-19 bu yüzden ilk adı seçer. (2) Aynı bilgisayarda alınmış yedekte sihirbaz parola sormaz;
+    kartın K-19 akışındaki "parola" adımı yanlıştı (rehber doğru: "Yedek bu bilgisayarın geçerli anahtarıyla açılıyorsa bu
+    ekran çıkmaz"). (3) İkinci açılışta göç öncesi yedek yeniden alınmıyor (`goc-yedegi` `durum=var`); "reddedilen yedek"
+    denemesi bu yolda oluşmadığı için yazılmadı (Review Focus 4'ün bu bacağı K-24 sonrası yeniden değerlendirilir).
+  - **Rehber düzeltmesi adayı (P4):** `yedek-ve-geri-yukleme.md` "Bozuk güncellemeden dönüş" 5. adımı yalnız
+    "Güncellemeden önce alındı" adını anıyor; yeni sürüm kurulum dosyasıyla elle kurulduysa listede yalnız
+    "Yeni sürüm açılmadan önce alındı" vardır. İki ad da yazılmalı.
+  - **Tam masaüstü testleri (lider):** `npx vitest run` 108 dosya / 2139 test geçti (1038 sn).
+  - **K1-7 (lider) GEÇTİ:** `apps/web` `npm run build` çıkış 0 → `npm run derle` çıkış 0 → `npm run paket-hazirla`
+    `PAKET_OK dosya=1579 mb=142.6 disBagimlilik=0` → `npm run paket` (taban, `.bin\paket\IlkAdim-Kurulum-0.9.1.exe`) →
+    `PAKET_SONRAKI_OK surum=0.9.2` → `PAKET_DENEME_OK tur=goclu surum=0.9.4 ekGoc=3` · `PAKET_DENEME_OK tur=bozuk surum=0.9.3
+    ekGoc=2` · `PAKET_DENEME_OK tur=yavas surum=0.9.2 ekGoc=1`. Ardından `.bin/kaynak/goc` 293 dosya, `9999` ile başlayan 0;
+    taban paketinin `resources/goc` klasöründe `9999` ile başlayan 0; üç deneme paketinde A2'deki listeler birebir.
+  - **CI kurucusunun korunması:** CI'nın 0.9.0 kurucusu `.bin\paket-ci\IlkAdim-Kurulum-0.9.0.exe` olarak kopyalandı (K-24'ün
+    tabanı; özeti Evre C'de taslaktaki dosyayla karşılaştırılacak). Bu turdaki 0.9.1 kurucuları YERELDE üretildi; Evre C'de
+    CI'nınkiyle değiştirilecek.
+  - **Bu bilgisayarın disk değeri (yalnız okuma):** `System.Volume.BitLockerProtection` `C:` için `1` (açık). Ek B'nin 5.
+    adımı buna göre yansız yazıldı; hatırlatma kaydındaki "ev bilgisayarı BitLocker 🔒" maddesi kullanıcıya sorulacak.
+  - **Küçük bulgu (aynı dosyaların sahibi P3'ün brief'ine yazılacak):** `adim-uret.ts` içinde
+    `lisans: lisansAdimlari(kurucu)` satırının boşluğu silinmiş (`lisans:lisansAdimlari`); paketin işi değil, geri alınacak.
+- **2026-12-22 — K2-6 ve K2-7 (lider, sanal makine) GEÇTİ; ilk koşuda, geri gönderim yok.** Kullanıcı onayı "Evet, başlat".
+  Koşu 13:09 – 13:32 (bağımsız süreç; başlangıçta boş bellek 11,6 GB); kurucular bu turun YEREL üretimi (taban 0.9.1).
+  - `KABUL senaryo=K-18 sonuc=gecti sureSn=344` — 17 / 17 ölçüt. `guncelleme` `kod=0 ileti=0 surum=0.9.4` ·
+    `goc-uygulandi` `kurulum=mevcut uygulanan=3` · `goc-yedegi` `gunluk=alindi dosya=1` · `dosyalar-ayni`
+    `dosya=2/2 ozetAyni=True` · `goc-kalmadi` `uygulanan=0`.
+  - `KABUL senaryo=K-19 sonuc=gecti sureSn=440` — 26 / 26 ölçüt. Hata ekranı üç kez göründü (bozuk sürüm, yeniden açılış,
+    taban sürüm) · `taban-kurulum-kodu` `0` ve `taban-surumu` `0.9.1`: **kurucu eski sürümü yeni sürümün üstüne kuruyor**
+    (Kanıt bölümündeki "ölçülmeyen" kapandı) · `donus-yedegi` `gunluk=alindi,var goc=1 guncelleme=0`: ikinci açılışta yedek
+    yeniden alınmadı · geri yüklemeden sonra `kayit-yerinde` ve `dosyalar-ayni` geçti, `uygulanan=0` ·
+    `tanilama-dosyasi` kişi bilgisi taraması temiz.
+  - `KABUL senaryo=K-20 sonuc=gecti sureSn=412` — 17 / 17 ölçüt. `yedek-boyutu` `bayt=1638847` · `yedek-ozeti-ayni`
+    `dosya=1 ayni=True` · `parola-ekrani-devamsiz` geçti (dosya seçilince ayrı "Devam" yok) ·
+    `kurulum-kimligi-farkli` `ilk=True ikinci=True farkli=True` · `yedek-klasoru-soruldu` geçti.
+  - `KABUL senaryo=K-4 sonuc=gecti sureSn=188` (`kapat` düzeltmesi eski senaryoyu bozmadı).
+  - Her koşunun sonunda ve en sonda `VM_DURUM … durum=Off kontrolNoktalari=temiz`.
+  - **Rehber ↔ senaryo (L-7), ilk bölüm:** `acil-durum-provasi.md` "Ev bilgisayarında" 2 – 6. adımlar K-20'nin
+    `elimde-yedek`, `elimde-yedek-kur`, `elimde-yedek-kilit` adım dosyalarıyla aynı sırada geçti ("Elimde yedek var" →
+    "Başka dosya seç" → parola, "Yedeği aç" → "Kur" → "Devam" → kilit → yedek klasörü sorusu). `yedek-ve-geri-yukleme.md`
+    "Bozuk güncellemeden dönüş" 1 – 3. ve 5. adımlar K-19 ile geçti; 5. adımdaki yedek adı yukarıdaki düzeltme adayıdır.
+    4. adım (eski sürümün doğrudan açılması) bu senaryoda oluşmaz (kapsam dışı).
+  - **Sürücü pencere testleri (lider):** `npm run e2e -- surucu` 5 / 5 geçti (12,0 dakika; `surucu.spec.ts`,
+    `surucu-y7.spec.ts`); koşu sonunda `electron.exe` / `postgres.exe` / `postgrest.exe` süreci 0.
+  - **Evre A KABUL EDİLDİ (P1 ve P2; K1-1 … K1-7, K2-1 … K2-7).** Koşulmayanlar: tam pencere testleri, gömülü pgTAP, duman,
+    `ui:tara`, `ui:dugme`, `apps/web` tam testleri (ürün kodu değişmedi; hepsi Evre C adım 1'de koşulur).

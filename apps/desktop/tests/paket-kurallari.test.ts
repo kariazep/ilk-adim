@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  DENEME_GOCLERI,
+  DENEME_TURLERI,
   PG_SILINEN_GRUPLAR,
+  denemeAyari,
+  denemeSurumu,
+  denemeYollari,
   disBagimliliklar,
   dllKapanisi,
   peIceAktarmalari,
@@ -199,6 +204,48 @@ describe('sonrakiSurum (Y8-6 kartı KU-2, L8)', () => {
     for (const bozuk of ['0.9', 'a.b.c', '0.9.0-beta', '', ' 0.9.0', '0.9.0.1']) {
       expect(() => sonrakiSurum(bozuk), bozuk).toThrow(/^surum-gecersiz$/);
     }
+  });
+});
+
+describe('deneme kurucuları (Y8-10 kartı P1, K1-6)', () => {
+  it('DS-1: denemeSurumu yama sayısına goclu 3, bozuk 2, yavas 1 ekler', () => {
+    expect(denemeSurumu('0.9.1', 'goclu')).toBe('0.9.4');
+    expect(denemeSurumu('0.9.1', 'bozuk')).toBe('0.9.3');
+    expect(denemeSurumu('0.9.1', 'yavas')).toBe('0.9.2');
+    expect(denemeSurumu('1.0.9', 'goclu')).toBe('1.0.12');
+  });
+
+  it('DS-2: üç sayılı olmayan sürüm sonrakiSurum ile aynı hatayı verir (`surum-gecersiz`)', () => {
+    for (const bozuk of ['0.9', 'a.b.c', '0.9.0-beta', '', ' 0.9.0', '0.9.0.1']) {
+      for (const tur of DENEME_TURLERI) expect(() => denemeSurumu(bozuk, tur), bozuk).toThrow(/^surum-gecersiz$/);
+    }
+  });
+
+  it('DS-3: türlerin migration listeleri kartın A2 tablosuyla aynı', () => {
+    expect(DENEME_GOCLERI).toEqual({
+      goclu: ['99990101000001_deneme_bir.sql', '99990101000002_deneme_iki.sql', '99990101000003_deneme_uc.sql'],
+      bozuk: ['99990101000001_deneme_bir.sql', '99990101000004_deneme_bozuk.sql'],
+      yavas: ['99990101000005_deneme_yavas.sql'],
+    });
+    expect(DENEME_TURLERI).toEqual(['goclu', 'bozuk', 'yavas']);
+  });
+
+  it('DS-4: hiçbir türün hedef yolu `.bin/kaynak/` ile başlamaz; türlerin yolları birbirinden ayrıdır', () => {
+    const yollar = DENEME_TURLERI.flatMap((tur) => Object.values(denemeYollari(tur)));
+    for (const yol of yollar) expect(yol.startsWith('.bin/kaynak/'), yol).toBe(false);
+    expect(new Set(yollar).size).toBe(yollar.length);
+    expect(denemeYollari('goclu')).toEqual({
+      goc: '.bin/kaynak-deneme/goclu/goc',
+      ayar: '.bin/kaynak-deneme/goclu/electron-builder.yml',
+      cikti: '.bin/paket-goclu',
+    });
+  });
+
+  it('DS-5: göç klasörü satırı ayarda tam bir kez geçmiyorsa `ayar-goc-satiri` ile düşer', () => {
+    const satir = '  - from: .bin/kaynak/goc\n    to: goc\n';
+    expect(denemeAyari(`extraResources:\n${satir}`, 'yavas')).toBe('extraResources:\n  - from: .bin/kaynak-deneme/yavas/goc\n    to: goc\n');
+    expect(() => denemeAyari('extraResources:\n', 'yavas')).toThrow(/^ayar-goc-satiri$/);
+    expect(() => denemeAyari(`${satir}${satir}`, 'yavas')).toThrow(/^ayar-goc-satiri$/);
   });
 });
 

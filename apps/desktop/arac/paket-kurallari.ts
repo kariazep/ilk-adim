@@ -15,6 +15,9 @@
 //                               her ad, isteyen dosyalarla (G5; deneme K-YW-39).
 //   vcRedistSec                 Visual C++ çalışma dosyalarının klasörü: aday yollardan en yüksek sürüm (Y8-6 kartı L7).
 //   sonrakiSurum                `a.b.c` → `a.b.(c+1)`; sanal makinenin güncelleme kurucusu için (Y8-6 kartı L8).
+//   denemeSurumu, DENEME_GOCLERI, denemeYollari, denemeAyari
+//                               deneme kurucularının (arac/paket-deneme.ts) sürümü, ek migration'ları, yolları ve
+//                               electron-builder ayarı (Y8-10 kartı A1 – A3).
 import path from 'node:path';
 import { yollariCoz, type Yollar } from '../src/cekirdek/yollar.ts';
 
@@ -160,11 +163,48 @@ export function vcRedistSec(adaylar: readonly string[]): { surum: string; dizin:
 
 // --- sürüm ------------------------------------------------------------------------------------------------------------
 
-/** `a.b.c` → `a.b.(c+1)` (Y8-6 kartı L8: sanal makinedeki güncelleme senaryosunun ikinci kurucusu). */
-export function sonrakiSurum(surum: string): string {
+function yamaArtir(surum: string, artis: number): string {
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(surum);
   if (!m) throw new Error('surum-gecersiz');
-  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+  return `${m[1]}.${m[2]}.${Number(m[3]) + artis}`;
+}
+
+/** `a.b.c` → `a.b.(c+1)` (Y8-6 kartı L8: sanal makinedeki güncelleme senaryosunun ikinci kurucusu). */
+export function sonrakiSurum(surum: string): string {
+  return yamaArtir(surum, 1);
+}
+
+// --- deneme kurucuları (Y8-10 kartı A1 – A3; yalnız sanal makine senaryoları içindir) -----------------------------------
+
+export type DenemeTuru = 'goclu' | 'bozuk' | 'yavas';
+export const DENEME_TURLERI: readonly DenemeTuru[] = Object.freeze(['goclu', 'bozuk', 'yavas']);
+
+const DENEME_YAMA_ARTISI: Readonly<Record<DenemeTuru, number>> = Object.freeze({ goclu: 3, bozuk: 2, yavas: 1 });
+
+/** Türün kurucusuna eklenen migration'lar (arac/deneme-goc/ içindeki adlar, damga sırasıyla). */
+export const DENEME_GOCLERI: Readonly<Record<DenemeTuru, readonly string[]>> = Object.freeze({
+  goclu: ['99990101000001_deneme_bir.sql', '99990101000002_deneme_iki.sql', '99990101000003_deneme_uc.sql'],
+  bozuk: ['99990101000001_deneme_bir.sql', '99990101000004_deneme_bozuk.sql'],
+  yavas: ['99990101000005_deneme_yavas.sql'],
+});
+
+/** Yama sayısına goclu 3, bozuk 2, yavas 1 ekler. */
+export function denemeSurumu(surum: string, tur: DenemeTuru): string {
+  return yamaArtir(surum, DENEME_YAMA_ARTISI[tur]);
+}
+
+/** Türün yazdığı yollar, apps/desktop'a göre. `.bin/kaynak/` altında DEĞİLDİR (L-3): `npm run paket` orayı paketler. */
+export function denemeYollari(tur: DenemeTuru): { goc: string; ayar: string; cikti: string } {
+  const kaynak = `.bin/kaynak-deneme/${tur}`;
+  return { goc: `${kaynak}/goc`, ayar: `${kaynak}/electron-builder.yml`, cikti: `.bin/paket-${tur}` };
+}
+
+const AYAR_GOC_SATIRI = /^([ \t]*- from: )\.bin\/kaynak\/goc[ \t]*$/gm;
+
+/** electron-builder.yml metni; yalnız göç klasörünün kaynağı türün klasörüne çevrilir. */
+export function denemeAyari(yml: string, tur: DenemeTuru): string {
+  if ((yml.match(AYAR_GOC_SATIRI) ?? []).length !== 1) throw new Error('ayar-goc-satiri');
+  return yml.replace(AYAR_GOC_SATIRI, `$1${denemeYollari(tur).goc}`);
 }
 
 /**
