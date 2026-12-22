@@ -5393,6 +5393,9 @@ for each row execute function public.handle_new_user();
 - Taahhüt hedefleri: **RPO ≤ 24 saat** (PITR ile pratikte dakikalar) · **RTO ≤ 4 saat**.
 - Runbook: `docs/runbooks/restore.md` (Hafta-17'de yazılır) — 1) PITR noktası seç
   2) yeni projeye restore 3) env/secret güncelle 4) smoke test 5) okullara iletişim.
+  > **REVİZYON 2026-12-22 (Y8-9):** Bu madde bulut dönemini anlatır; `docs/runbooks/restore.md` silindi. Yerel programın
+  > yedek ve geri yükleme rehberi `docs/runbooks/yedek-ve-geri-yukleme.md`, okul bilgisayarı kullanılamadığında izlenecek
+  > yol ve provası `docs/runbooks/acil-durum-provasi.md` dosyasındadır.
 
 **TAMAMLANDI 2026-08-04, Aşama 13 Görev 7 (doküman)** — `docs/runbooks/restore.md`
 yazıldı: 5 adımın her biri somut komut/panel-yolu ile (Supabase Dashboard "Restore to a
@@ -8643,6 +8646,8 @@ bir gelecek iş DEĞİLLER.
   `audit_log`'dan çıkar, (4) etkilenen okulları ve gerekiyorsa KVK Kurumu'nu **72 saat
   içinde** bilgilendir. Taslak bildirim metni `/legal/incident.md` (Hafta-17'de yazılır).
   Sorumlu: platform sahibi.
+  > **REVİZYON 2026-12-22 (Y8-9):** Bu madde bulut dönemini anlatır. Yerel programın olay planı
+  > `docs/runbooks/ihlal-olay-plani.md` dosyasındadır.
 - (REVİZYON 2026-08-02) **İYS:** işlemsel bildirim (davet, şifre, rapor yayını) serbest;
   tanıtım/pazarlama SMS-e-postası için İleti Yönetim Sistemi kaydı gerekir — o güne dek
   pazarlama iletisi YASAK.

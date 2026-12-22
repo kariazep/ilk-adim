@@ -7,7 +7,7 @@ Bu klasör yalnız iki belge tutar; asıl metinler başka yerde yaşar (tek kayn
 | Okul aydınlatma metni + fotoğraf/sağlık açık rızaları (okul = veri sorumlusu) | DB `legal_texts` tablosu, org başına sürümlü. Güncel varsayılanlar (G96, 2026-09-28): aydınlatma **v4.0-2026-09**, sağlık rızası v3.0-2026-09, fotoğraf rızası v2.0-2026-08 — `supabase/migrations/20260928100000_g96_hukuki_metin_v4.sql` (`upgrade_legal_texts_v4`). Önceki sürümler: v3 `20260904100000_g45_hukuki_metin_v3.sql`, v2 `20260826100000_g31_hukuki_metin_v2.sql` | `legal_texts.surum` | `/settings/kayit/kvkk` (owner), veli portalı "Onaylarım", ön kayıt sihirbazı |
 | Platform Aydınlatma Metni + Kullanım Koşulları (platform = hesap sahibinin verisinde veri sorumlusu) | `apps/web/src/features/legal/metinler.ts` (koda gömülü, düz metin) | `apps/web/src/features/legal/surumler.ts` (Platform Aydınlatma `v0.3-2026-10` — G108; Kullanım Koşulları `v0.3-2026-10` — G103) | Auth ekranlarının altbilgisinden herkese açık `/hukuki/aydinlatma` ve `/hukuki/kosullar` sayfaları (G108); `/register`, `/invite/:token` ve `/auth/hukuki-onay` onay kutularındaki "Oku" düğmesi modal açar; onay kaydı `user_legal_acceptances` (teknik-mimari §7.2u) |
 | KVKK veri sorumlusuna başvuru formu | `legal/kvkk-basvuru.md` | TASLAK v0 | Belge (ekranda değil) |
-| Veri ihlali olay planı | `legal/incident.md` | — | Runbook (teknik-mimari §16) |
+| Veri ihlali olay planı | `docs/runbooks/ihlal-olay-plani.md` | — | Runbook (teknik-mimari §16) |
 
 **Sürüm kuralı:** `v<majör>.<minör>-<yıl>-<ay>` (desen `^v\d+\.\d+-\d{4}-\d{2}$`, üç yerde aynı: SQL CHECK, EF `_shared/hukuki-surum.ts`,
 istemci `surumler.ts`; bekçi `apps/web/tests/legal-sql-paritesi.test.ts`). Metin değişince sürüm yükselir; eski metin git geçmişindedir.

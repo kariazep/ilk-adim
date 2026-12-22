@@ -240,7 +240,7 @@ npm run dev                           # http://localhost:5173 — yalnız /dev/s
 
 Geliştirme için ek bir veritabanı sunucusu ya da Supabase komut satırı aracı gerekmez (Y8-7, 2026-12-21).
 
-Sunucu gizli anahtarlarının listesi ve geri yükleme adımları [docs/runbooks/restore.md](docs/runbooks/restore.md) dosyasındadır.
+Yedek alma ve geri yükleme adımları [docs/runbooks/yedek-ve-geri-yukleme.md](docs/runbooks/yedek-ve-geri-yukleme.md) dosyasındadır.
 
 ### Masaüstü uygulamasını geliştirme bilgisayarında çalıştırma
 
@@ -270,7 +270,7 @@ node arac/electron-kos.ts .                    # uygulamayı açar
 | `docs/audit` | Denetim ve aşama / seri kapanış raporları |
 | `docs/plans` | Onaylı uygulama planları |
 | `docs/gorev-kartlari` | Görev kartları |
-| `docs/runbooks` | Operasyon yordamları (ör. `restore.md`) |
+| `docs/runbooks` | Operasyon yordamları (ör. `yedek-ve-geri-yukleme.md`) |
 | `.github/workflows` | CI (`saas-ci.yml`; web e2e iş akışı Y7-7'de, yayına alma iş akışı Y8-7'de kaldırıldı) |
 | `.claude` | Geliştirme ortamı ayarları ve yardımcı denetim betikleri (ürün kodu değildir) |
 

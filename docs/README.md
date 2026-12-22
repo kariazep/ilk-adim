@@ -9,7 +9,7 @@ altındaki dizinlerin ne işe yaradığını özetler.
 | `plans/` | Onaylı uygulama planları (G-serisi görev kartı akışları, tema/güvenlik/KVKK paketleri) |
 | `gorev-kartlari/` | Opus → Sonnet görev kartları; dizin haritası `00-INDEX.md` |
 | `audit/` | Denetim ve aşama/seri kapanış raporları |
-| `runbooks/` | Operasyon yordamları (örn. `restore.md`) |
+| `runbooks/` | Operasyon yordamları (örn. `yedek-ve-geri-yukleme.md`) |
 | `route-redirects.md` | Eski rotalardan yeni rotalara yönlendirme haritası |
 | `superpowers/` | Yerel Windows geçişinin yürürlükteki tasarımı, yol haritası ve koşu kartları + önceki dönemlerin tarihsel arşivi — bkz. `superpowers/README.md` |
 | `superpowers/plans/y7-kartlar/` | Y7 (yerel karşılıklar) aşamasının koşu kartları; her kartın "Koşu kaydı" bölümü o koşunun ölçümlerini taşır. Aşama planı `superpowers/plans/2026-12-11-y7-yerel-karsiliklar-plani.md` |

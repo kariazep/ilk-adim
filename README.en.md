@@ -252,7 +252,7 @@ cd apps/web && npm run dev            # http://localhost:5173 — only for the /
 
 **Warning:** The version of the Supabase command-line tool (CLI) is pinned (pin: 2.122.0); running `npx supabase` without specifying a version can change the behavior of the local stack.
 
-The list of server secrets and the restore steps are in [docs/runbooks/restore.md](docs/runbooks/restore.md).
+The backup and restore steps are in [docs/runbooks/yedek-ve-geri-yukleme.md](docs/runbooks/yedek-ve-geri-yukleme.md) (in Turkish).
 
 ## Repository layout
 
@@ -266,7 +266,7 @@ The list of server secrets and the restore steps are in [docs/runbooks/restore.m
 | `docs/audit` | Audit and stage / series closing reports |
 | `docs/plans` | Approved implementation plans |
 | `docs/gorev-kartlari` | Task cards |
-| `docs/runbooks` | Operations runbooks (e.g. `restore.md`) |
+| `docs/runbooks` | Operations runbooks (e.g. `yedek-ve-geri-yukleme.md`) |
 | `.github/workflows` | CI + deploy (the web e2e workflow `saas-e2e.yml` was removed in Y7-7) |
 | `.claude` | Development environment settings and helper check scripts (not product code) |
 

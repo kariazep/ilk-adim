@@ -730,13 +730,13 @@ describe('satir-atif-bekcisi — belge taraması (gerçek tarama)', () => {
     expect(belgeler, ileti).toBe(0);
   });
 
-  it('belge taraması en az on iki belge görüyor; ana mimari belgesi, restore runbook ve CI workflow dosyası dahil, tarihli grup dosyası yok (kör-tarama sigortası)', () => {
+  it('belge taraması en az on iki belge görüyor; ana mimari belgesi, yedek rehberi ve CI workflow dosyası dahil, tarihli grup dosyası yok (kör-tarama sigortası)', () => {
     const { dosyalar } = gercekBelgeTaramasi();
     // Y7-7 (2026-12-15): `emails/README.md` ve `.github/workflows/saas-e2e.yml` silindi, 15 → 13 (ölçülen değer).
     // Y8-7 (2026-12-21): `.github/workflows/saas-deploy.yml` silindi, 13 → 12 (ölçülen değer).
     expect(dosyalar.length).toBeGreaterThanOrEqual(12);
     expect(dosyalar).toContain('teknik-mimari.md');
-    expect(dosyalar).toContain('docs/runbooks/restore.md');
+    expect(dosyalar).toContain('docs/runbooks/yedek-ve-geri-yukleme.md');
     expect(dosyalar).toContain('.github/workflows/saas-ci.yml');
     expect(dosyalar.filter((yol) => TARIHLI_GRUPLAR.has(grupAdi(yol)))).toEqual([]);
   });
