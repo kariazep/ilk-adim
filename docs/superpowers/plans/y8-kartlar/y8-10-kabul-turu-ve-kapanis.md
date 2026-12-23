@@ -837,3 +837,14 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
   - Y9 girdilerine lider eklemesi (kullanıcıya bildirildi): zamanlamaya bağlı testlerin sağlamlaştırılması (YG-3 ve
     `arka-uc` oturum sonu) ve `ui:dugme` bulguları.
   - Hafıza konu dosyası ve indeks satırı; `graphify update .`.
+- **Kapanış commit'i ve gönderimi (2026-12-23).** Kapanış commit'i `83a78963` (kullanıcı: "Evet, commit at"). Gönderim
+  `f9faf810..83a78963  dev -> dev` (kullanıcı: "Evet, gönder"; iki commit: `d1410bf7`, `83a78963`; ikisi de GitHub'ın gizli
+  adresiyle, uzak dalda yeni commit yoktu). `ci` koşusu 51269776289, ilk deneme: `web` yeşil, `masaustu` KIRMIZI — "Birim
+  testleri" adımında 1 düşüş (107 dosya geçti, 2160 test geçti): `tests/yedek-yonetici.test.ts` YG-3 "yedek sürerken yazılan
+  satırdan sonra true", `expected true to be false` (ilk `kapanistaGerekliMi()` iddiası). Teşhis: önceki iki gönderimde de
+  görülen zamanlamaya bağlı düşüşle aynı test ve aynı iddia; gönderimin `apps` altında dokunduğu iki dosya
+  (`apps/desktop/README.md`, `tests/vm-betik-bekcisi.test.ts`) bu testle ilgisiz ve bekçi testi geçti; ürün kodu değişmedi.
+  Y9 girdisi (zamanlamaya bağlı testlerin sağlamlaştırılması) bu düşüşü kapsar. Kullanıcı onayıyla ("Evet, yeniden koştur")
+  yalnız düşen iş bir kez yeniden koşturuldu: ikinci deneme YEŞİL (`masaustu` 23 dk 21 sn; "Birim testleri" adımı 20 dk 52
+  sn; `web` ilk denemede yeşildi, yeniden koşmadı). Koşunun sonucu `success`. **Adım 11 ve Y8-10 KAPANDI; Y8 KAPANDI
+  (2026-12-23).** Bu kayıt kapanış gönderiminden sonra yazıldı; ayrı bir belge commit'iyle girer.
