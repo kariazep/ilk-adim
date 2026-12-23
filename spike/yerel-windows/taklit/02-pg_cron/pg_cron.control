@@ -1,7 +1,0 @@
-# pg_cron TAKLİDİ (yerel Windows denemesi): saf SQL, zamanlayıcı YOK.
-# goc.mjs taklit bu dosyayı ve pg_cron--1.6.4.sql dosyasını
-# .bin/postgresql/share/extension/ içine kopyalar.
-comment = 'pg_cron taklidi (yerel Windows denemesi)'
-default_version = '1.6.4'
-relocatable = false
-schema = pg_catalog

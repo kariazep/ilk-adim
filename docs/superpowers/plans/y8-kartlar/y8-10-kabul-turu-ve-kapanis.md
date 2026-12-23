@@ -378,7 +378,9 @@ açılması (🔒) · **elektrik kesintisine karşı sağlamlaştırma (kullanı
 bulgusu, ayrıntı koşu kaydında):** (1) güncelleme kurulumundan sonraki ilk dakikada kesinti olursa arayüz dosyaları sıfır
 baytla kalır ve program iletisiz boş pencereyle açılır — kurucunun dosyaları diske boşaltması, açılışta program dosyası
 denetimi ve "programı yeniden kurun" iletisi, rehber satırı; (2) yedek ayarı dosyası (`yedek.json`) kesintide bozulabilir
-ve program seçilmiş yedek klasörünü unutur — nedenin ölçülmesi ve ayarın kesintiye dayanıklı yazılması.
+ve program seçilmiş yedek klasörünü unutur — nedenin ölçülmesi ve ayarın kesintiye dayanıklı yazılması · kabul turunda
+şifrelemesi kapalı makinede sağlık sayfalarının "kilitli" çizildiğini ölçen ölçüt (bugün yalnız pencere testinde;
+KVKK 3a, adım 9).
 
 ## Ek B — Ev provası (kullanıcı; Claude kapalıyken)
 
@@ -751,3 +753,64 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
   kullanıcı yapar, Claude kapalıyken).
 - **Kullanıcı kararı (2026-12-23):** K-23'ün iki ürün bulgusu için sağlamlaştırma Y8'de yapılmaz; Y9 girdisi olarak
   yazıldı ("Kapsam dışı" bölümü).
+- **Yerel commit `f9faf810` ve gönderim (2026-12-23; kullanıcı: "Evet, commit at", "Evet, gönder").** Öncesinde
+  `acik-depo-bekcisi` ve `satir-atif-bekcisi` 129 / 129; `git log --format=%ae origin/dev..dev` üç commit'te de GitHub'ın
+  gizli adresi. Gönderim: `1774cbfa..f9faf810 dev -> dev` (üç commit: `bb820781`, `07e92f29`, `f9faf810`; beş dosya —
+  `adim-uret.ts`, `vm-kabul.ps1`, `vm-adim-uret.test.ts`, `vm-betik-bekcisi.test.ts`, bu kart; ürün kodunda fark 0 dosya).
+- **`ci` koşusu 51247584661, ilk deneme: KIRMIZI.** `web` işi yeşil. `masaustu` işinde tür denetimi, lint, gömülü pgTAP ve
+  duman yeşil; "Birim testleri" adımı kırmızı: 108 dosyanın 106'sı, 2162 testin 2158'i geçti, 3 düştü (1 atlandı).
+  - `tests/yedek-yonetici.test.ts` — `YG-3 — okuma ve yedek sonrası false; …` ve `YG-3 — yedek sürerken yazılan satırdan
+    sonra true`: `expected true to be false`. İlki, önceki gönderimin ilk denemesinde düşen testle aynıdır.
+  - `tests/arka-uc.test.ts` — `arka uç açıkken oturum sonu sorusu: küme temiz durur (shut down); …`:
+    `expected 'shutting down' to be 'shut down'` (küme durumu, kapanış bitmeden okundu). Bu dosyanın seyrek düşmesi
+    "Kapsam dışı" listesinde kayıtlıdır.
+  - Teşhis: üç düşüş de zamanlamaya bağlı iddialardadır. Bu gönderim iki test dosyasına da ürün koduna da dokunmadı;
+    gönderimin değiştirdiği iki test dosyası geçti (`vm-betik-bekcisi` 161, `vm-adim-uret` 81). Adım bu koşuda 27 dk 34 sn
+    sürdü (önceki gönderimde kırmızı deneme 24 dk 15 sn, yeşil deneme 22 dk 9 sn): koşucu yavaşladıkça düşüş artıyor.
+    Yerelde aynı testler tam kapı koşusunda geçmişti (108 dosya / 2161 test).
+  - Kapsam dışı bulgu (Y9 girdisi adayı): YG-3 iddialarının ve `arka-uc` oturum sonu iddiasının zamanlamadan bağımsız
+    yazılması; iki gönderimin ikisinde de ilk deneme bu yüzden kırmızı bitti.
+- **`ci` koşusu 51247584661, ikinci deneme: YEŞİL (kullanıcı: "Evet, yeniden koştur"; yalnız düşen iş, kod değişmeden).**
+  `masaustu` işinin bütün adımları `success`: tür denetimi, lint, birim testleri (23 dk 39 sn), gömülü pgTAP, duman; `web`
+  işi ilk denemeden yeşil. Koşu sonucu `success`. `origin/dev` = `f9faf810`.
+- **Adım 8 — ev provası (2026-12-23; kullanıcı, Claude kapalıyken).** Kullanıcı bildirimi: "Prova yapıldı ve tüm adımlar
+  oldu" (Ek B'nin on iki adımı; fark bildirilmedi, rehber düzeltmesi çıkmadı). Lider doğrulaması (yalnız okuma):
+  `C:\ProgramData\IlkAdim` yok; kurulum klasörü (`%LOCALAPPDATA%\Programs\IlkAdim`) yok; çalışan `IlkAdim` / `postgres` /
+  `postgrest` süreci 0; Windows kaldırma kaydı 0; Başlat menüsü ve masaüstü kısayolu 0. Yedek klasöründeki deneme
+  dosyalarının silindiği kullanıcı beyanıdır (klasör lidere bildirilmedi, ölçülmedi). **Adım 8 KAPANDI.**
+- **Adım 9 — KVKK karşılığı (lider, 2026-12-23).** `docs/runbooks/kvkk-2018-10-karsilik.md` satırlarının bu turdaki ölçümü:
+  - **3a (şifreli saklama; şifreleme açık değilse sağlık bilgisi kilitlenir).** Şifreleme AÇIK yön: K-22 — `disk-sifrelendi`
+    (`birim=FullyEncrypted koruma=On yuzde=100 koruyucu=Tpm`), `saglik-gir` (`SURUCU_OK adim=10`),
+    `saglik-sayfalari-kilitsiz` (`SURUCU_OK adim=17`; gezilen hiçbir sayfada kilitli başlığı yok), `gunluk-disk-durumu`
+    (`acik/1`). Şifreleme KAPALI yön (kilitli durumu) sanal makine turunun ölçütü DEĞİLDİR; karşılığı pencere testidir
+    (`apps/desktop/tests/e2e/saglik-kilidi.spec.ts`, 13 test; tam kapı koşusunda 201 / 201 içinde). Ev provasının 5. adımı
+    (kullanıcı): "oldu". Yedek dosyasının şifreli oluşu: K-20 (yedekten temiz makineye kurulum, parola ve kurtarma anahtarı
+    yolu) geçti.
+  - **3c (işlem kaydı).** K-13 — `imha-onay` (`SURUCU_OK adim=6`) ve `imha-onay-kaydi` (`1`; onaylanan imha işlem kaydına
+    düşer). Satırın değiştirilemezliği gömülü pgTAP'tedir (`74_g26_erisim_logu.sql`; tam kapıda 116 dosya / 4957 iddia).
+    K-10 — `tanilama-kisi-bilgisi` (`bilgisayar=yok kullanici=yok okul=yok ogrenci=yok`): tanılama dosyası kişi bilgisi
+    taşımaz.
+  - **Bilinen eksikler (Y9 girdisi; tablonun açık maddeleriyle aynı):** işlem kaydı her işlemi kapsamaz ve kişiyi ayırt
+    etmez (açık madde 4 ve 10; "Kapsam dışı" listesinde vardı) · okul bilgisayarında BitLocker açılmadı (açık madde 9; 🔒) ·
+    şifrelemesi kapalı sanal makinede "kilitli" durumunu ölçen kabul turu ölçütü yok ("Kapsam dışı" listesine eklendi).
+  **Adım 9 KAPANDI.**
+- **Adım 10 — P4 (2026-12-23; işçi `y8-10-p4`, Opus 5.6, efor `medium`; açılışta model ve efor doğrulandı).**
+  - Yapılan: `apps/desktop/README.md` (deneme kurucuları, `vm-kabul.ps1` satırı, K-18 … K-24 ölçütleri, ölçülen süreler,
+    yayım bölümü) · `teknik-mimari.md` (§0 "Bugünkü durum", §1 Y1 notu ve Y8 ✅, §12.5, §21.9 sürüm, §21.10, yeni §21.22
+    "Y8 kabul turu: K-18 … K-24 ve deneme kurucuları" ve "Bilinen sınır" paragrafı; §19'a dokunulmadı) ·
+    `docs/runbooks/yedek-ve-geri-yukleme.md` "Bozuk güncellemeden dönüş" 5. adım (iki yedek adı; kaynaktaki metinle aynı) ·
+    `apps/desktop/tests/vm-betik-bekcisi.test.ts` (`DENEME_VM` kalktı; iki VB-1 testi sabit SHA-256 özeti ve dokuz sabit
+    değerle karşılaştırır — lider kararı; öbür iddialar aynı) · `spike/yerel-windows/` silindi (K-Y8-47 (a): izlenen 100
+    dosya `git rm`, izlenmeyen yaklaşık 3,5 GB diskten; işçi silmeden önce şablonun iki kopyasının özetinin aynı olduğunu,
+    dokuz sabitin aynı olduğunu ve klasörü kullanan süreç bulunmadığını ölçtü).
+  - İki ek iş (aynı işçi, aynı iki dosya; dosya listesi değişmedi): işçinin kapsam dışı bulgularından belge olanlar —
+    §0 tarihi ve aşama durumu, §21.9 sürümü (0.9.1), README yayım bölümü, ekran turu adres sayısı (doğrusu 31:
+    `tur-beklenen.json` 31 kayıt, `TUR_ADRES_SAYISI = 31`; §21.10'da üç yer ve README K-12 düzeltildi), §0'da internet
+    cümlesi ("kura rastgeleliği ve programın güncellemesi").
+  - Lider ölçümü (son hâlde): `git status --short` yalnız dört paket dosyası, 100 `spike/` silmesi ve bu kart · K4-1 `0` ve
+    klasör yok · K4-2 `ETIKET_DENETIM bulunmayan=0` · K4-3 `"isaretsiz":0` · K4-4 web bekçileri (dört dosya) 148 / 148,
+    `vm-betik-bekcisi` 161 / 161 (`ci-bekcisi` ve `yayim-bekcisi` ile 289 / 289) · K4-5 boş · K4-6 `6 5 2 4 3 5 4` ·
+    `npm run typecheck` 0 · `npm run lint` 0 · `git diff --check` temiz · `teknik-mimari.md` farkının §19 aralığındaki
+    parça sayısı 0 · sabit özet dosyanın özetiyle aynı · README'deki süre sınırları (25 dk; K-21 40, K-22 45; `hepsi` 300)
+    ve üç komut kaynakla aynı. **P4 KABUL EDİLDİ.**
+  - Kapanışa kalanlar (lider): `CLAUDE.md` hâlâ "on yedi senaryo, yaklaşık 85 dakika" ve `v0.9.0` taslağı diyor (adım 11).

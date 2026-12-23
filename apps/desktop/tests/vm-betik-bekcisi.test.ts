@@ -26,7 +26,6 @@ import { denemeSurumu, sonrakiSurum } from '../arac/paket-kurallari.ts';
 import { ISLEMLER, MISAFIR_YEDEK, kapatmaAdimlari, metinleriOku, turAdimlari } from '../arac/vm/adim-uret.ts';
 
 const VM = path.resolve(import.meta.dirname, '..', 'arac', 'vm');
-const DENEME_VM = path.resolve(import.meta.dirname, '..', '..', '..', 'spike', 'yerel-windows', 'arac', 'vm');
 const BETIKLER = fs.readdirSync(VM).filter((ad) => ad.endsWith('.ps1')).sort();
 const YENI = ['misafir-oturum-olcum.ps1', 'misafir-surucu.ps1', 'vm-kabul.ps1', 'vm-oturum-olcum.ps1'];
 const TASINAN = ['misafir-senaryo.ps1', 'vm-durum.ps1', 'vm-geri-al.ps1', 'vm-ortak.ps1'];
@@ -95,22 +94,31 @@ describe('sanal makine betikleri', () => {
     expect(ayristirmaHatasi(path.join(VM, ad))).toBe(0);
   });
 
-  it('VB-1 yanıt dosyası şablonu denemedekiyle bayt bayt aynıdır', () => {
-    const ozet = (dosya: string) => createHash('sha256').update(fs.readFileSync(dosya)).digest('hex');
-    expect(ozet(path.join(VM, 'autounattend.sablon.xml'))).toBe(ozet(path.join(DENEME_VM, 'autounattend.sablon.xml')));
+  it('VB-1 yanıt dosyası şablonunun SHA-256 özeti denemeden taşınan dosyanın özetidir', () => {
+    // Özet, deneme klasörü silinmeden önce iki dosyada da ölçüldü (Y8-10 kartı P4, 2026-12-23).
+    const ozet = createHash('sha256').update(fs.readFileSync(path.join(VM, 'autounattend.sablon.xml'))).digest('hex');
+    expect(ozet).toBe('e6173dd7e2c70d441e92eccf620198e4b8b407f566266e07f0ff767370ed1165');
   });
 
-  it('VB-1 vm-kur.ps1 kurulum sabitleri denemedekiyle aynıdır; VmKok vm-sil.ps1 ile aynıdır', () => {
+  it('VB-1 vm-kur.ps1 dokuz kurulum sabiti denemeden taşınan değerlerdedir; VmKok vm-sil.ps1 ile aynıdır', () => {
     // Lider kararı (2026-12-18): ürünün vm-ortak.ps1 dosyasına dokunulmaz; denemenin vm-ortak.ps1 sabitleri taşınan betiğin içine
-    // yazılır. Ölçüm dosyası .bin/vm altına taşındı; öbür dokuz değer birebir aynıdır.
+    // yazılır. Ölçüm dosyası .bin/vm altına taşındı; öbür dokuz değer deneme klasörü silinmeden önce ölçüldü (Y8-10 kartı P4).
     const sabitler = (metin: string): Map<string, string> =>
       new Map([...metin.matchAll(/^\$script:(\w+) = (.+)$/gm)].map((m) => [m[1], m[2]] as [string, string]));
-    const deneme = sabitler(fs.readFileSync(path.join(DENEME_VM, 'vm-ortak.ps1'), 'utf8'));
+    const deneme: Record<string, string> = {
+      VmKok: "'E:\\SanalMakineler\\IlkAdimDeneme'",
+      IsoYolu: "'E:\\SanalMakineler\\iso\\Windows11_Client_x64_tr-tr_26300_9457.iso'",
+      GoruntuIndeksi: '4',
+      BellekBayt: '[long]8GB',
+      IslemciSayisi: '4',
+      DiskBayt: '[uint64]64GB',
+      AnahtarAdi: "'Default Switch'",
+      GeciciHesapAdi: "'ilkadim-kurulum'",
+      HyperVGrupSid: "'S-1-5-32-578'",
+    };
     const kur = sabitler(oku('vm-kur.ps1'));
     const sil = sabitler(oku('vm-sil.ps1'));
-    for (const ad of ['VmKok', 'IsoYolu', 'GoruntuIndeksi', 'BellekBayt', 'IslemciSayisi', 'DiskBayt', 'AnahtarAdi', 'GeciciHesapAdi', 'HyperVGrupSid']) {
-      expect(kur.get(ad), ad).toBe(deneme.get(ad));
-    }
+    for (const [ad, deger] of Object.entries(deneme)) expect(kur.get(ad), ad).toBe(deger);
     expect(kur.get('OlcumDosyasi')).toBe("Join-Path $script:CalismaDizini 'd5-vm.json'");
     expect(sil.get('VmKok')).toBe(kur.get('VmKok'));
     expect(oku('vm-sil.ps1')).toContain(`if ($script:VmKok -ne ${kur.get('VmKok')}) {`);

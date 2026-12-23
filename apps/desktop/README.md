@@ -171,6 +171,7 @@ yalnız "Güncelle ve yeniden başlat" ile başlar (`teknik-mimari.md` §21.20).
 | `paket-hazirla` | Paket kaynağını `.bin/kaynak/` altında baştan üretir (altı klasör: `goc`, `nobetci`, `postgresql`, `postgrest`, `taklit`, `web`); son satır `PAKET_OK dosya=<n> mb=<n> disBagimlilik=0` (`arac/paket-hazirla.ts`). Derleme yapmaz: `.bin/nobetci/ilkadim-nobetci.exe` yoksa `PAKET_HATA nobetci-yok (npm run nobetci-derle)` ile durur |
 | `paket` | `electron-builder --win --publish never` (yükleme yapmaz; dağıtım deposuna yüklemeyi yayım hattı yapar): kurucuyu `.bin/paket/IlkAdim-Kurulum-<sürüm>.exe` olarak üretir (sürüm `package.json` `version`). Yalnız klasör çıktısı için `npm run paket -- --dir` (`.bin/paket/win-unpacked`) |
 | `paket-sonraki` | Yalnız sanal makinedeki güncelleme senaryosu (K-17) için: aynı kaynaktan sürümü bir artırılmış kurucuyu (a.b.c → a.b.(c+1)) `.bin/paket-sonraki/` altına üretir; son satır `PAKET_SONRAKI_OK surum=<sonraki>` (`arac/paket-sonraki.ts`). Dağıtılmaz |
+| `paket-goclu` · `paket-bozuk` · `paket-yavas` | Deneme kurucuları; yalnız sanal makinedeki K-18, K-19 ve K-23 için (aşağıda "Deneme kurucuları"). Dağıtılmaz |
 
 Paket sırası: `apps/web` içinde `npm run build` → `npm run derle` → `npm run paket-hazirla` → `npm run paket`.
 Ön hazırlık (bir kez, kaynak değişince yeniden): `npm run indir` ve `npm run nobetci-derle`. Yayım hattı aynı sırayı
@@ -182,6 +183,18 @@ GitHub'ın Windows koşucusunda koşar (aşağıda "Yayım hattı"); ayrı bir `
 yapmaz, `C:\ProgramData\IlkAdim` oluşturmaz. Aracın kendi adımıdır, kaçınma yolu yoktur ve her `npm run paket`
 koşusunda yinelenir.
 
+**Deneme kurucuları** (`arac/paket-deneme.ts`, Y8-10): paket kaynağının göç klasörünü `.bin/kaynak-deneme/<tür>/goc` altına
+kopyalar, `arac/deneme-goc/` içindeki deneme migration'larından türün dosyalarını ekler (damgaları `9999…` ile başlar) ve
+kurucuyu `.bin/paket-<tür>/` altına üretir. Önce `npm run paket-hazirla` ister; `.bin/kaynak`, `electron-builder.yml` ve
+`package.json` değişmez, deneme migration'ı ürünün kurucusuna girmez. Son satır
+`PAKET_DENEME_OK tur=<tür> surum=<s> ekGoc=<n>` ya da `PAKET_DENEME_HATA <neden>`.
+
+| Komut | Sürüm (`package.json` a.b.c ise) | Eklenen migration | Senaryo |
+|---|---|---|---|
+| `npm run paket-goclu` | a.b.(c+3) | 3; ikisi tablo kurar, biri sütun ekler | K-18 |
+| `npm run paket-bozuk` | a.b.(c+2) | 2; ikincisi bilerek hata verir | K-19 |
+| `npm run paket-yavas` | a.b.(c+1) | 1; 60 saniye bekler | K-23 |
+
 ## Araçlar (`arac/`)
 
 | Araç | Ne yapar |
@@ -191,6 +204,7 @@ koşusunda yinelenir.
 | `nobetci-derle.ts` | Oturum sonu yardımcısını (`nobetci/ilkadim-nobetci.cs`) `.bin/nobetci/ilkadim-nobetci.exe` olarak derler (pencere alt sistemli, 64 bit) |
 | `ef-derle.ts` | `supabase/functions` programlarını `dist/ef` altına JavaScript'e çevirir |
 | `paket-hazirla.ts` · `paket-kurallari.ts` | Paket kaynağı: PostgreSQL kırpma kuralı, yerleşim tablosu, DLL içe aktarma taraması |
+| `paket-deneme.ts` · `deneme-goc/` | Deneme kurucuları (yukarıda "Deneme kurucuları") ve onların beş deneme migration'ı |
 | `pgtap-kur.ts` · `pgtap-kos.ts` | Depodaki pgTAP dosyalarını (`tests/pgtap`) özet ve sürüm denetiminden sonra gömülü PostgreSQL'in uzantı klasörüne koyar; son satır `PGTAP_KUR_OK dosya=2 surum=1.3.3` ya da `PGTAP_KUR_HATA <neden>` · bütün pgTAP testlerini tek kullanımlık gömülü kümede koşar |
 | `yedek-parite.ts` | Yedeğin birebir geri geldiğini ölçer |
 | `yayim.ts` · `yayim-kurallari.ts` | Yayım hattının denetim aracı (aşağıda "Yayım hattı"): `node arac/yayim.ts on-denetim` ve `node arac/yayim.ts taslak`; son satır `YAYIM_DENETIM_OK …`, `YAYIM_OK …` ya da `YAYIM_HATA <neden>` · saf kurallar (hedef sürüm, sürüm notu, `latest.yml` çözümü, varlık adları, gizleme) |
@@ -250,7 +264,7 @@ etiketi yalnız kaynak depoda hattı başlatır; yeniden denemede etiket silinme
 
 **Aynı sürüm ikinci kez yüklenmez (L-1):** dağıtım deposunda `v<sürüm>` (taslak ya da yayımlanmış) varsa ön denetim
 paketlemeye girmeden `YAYIM_HATA surum-var` ile biter; var olana dokunulmaz. Yenisi için sürüm yükseltilir ya da yarım taslak
-elle silinir. Deneme taslağı Y8-10'a dek taslak kalır (L-10).
+elle silinir. Deneme taslağı Y8-10'a dek taslak kaldı (L-10); kullanıcı 2026-12-23'te önce `v0.9.0`ı, sonra `v0.9.1`i yayımladı.
 
 **Sürüm notu** `surum-notlari.md`: her sürüm için `## <sürüm>` başlığı ve altında yöneticinin okuyacağı düz Türkçe metin (teknik
 terim yok, en çok 4 000 karakter). Program notu dağıtım deposundaki sürümün açıklamasından alır ve düz metne çevirir
@@ -260,7 +274,8 @@ terim yok, en çok 4 000 karakter). Program notu dağıtım deposundaki sürüm�
 testte ağa çıkmaz), `tests/yayim-bekcisi.test.ts` (iş akışının kuralları); eylem yazımı `tests/ci-bekcisi.test.ts`te de denetlenir.
 
 **Koşu bütçesi ve sanal makine (L-8, L-9):** bir sürüm için en çok 3 koşu; kırmızı koşu deneme-yanılmayla düzeltilmez. CI'nın
-kurucusu `.bin\paket` klasörüne konur ve `vm-kabul.ps1` değişmeden K-1'i koşar (aşağıda "Sanal makine kabul turu").
+kurucusu `.bin\paket` klasörüne konur ve `vm-kabul.ps1` onunla koşar: Y8-8'de yalnız K-1, Y8-10'da tam tur (`hepsi`, K-1 … K-23).
+Yayımlanmış sürüme gerçek adresten güncelleme K-24 ile ayrıca ölçülür (aşağıda "Sanal makine kabul turu").
 
 ## Test katmanları
 
@@ -317,7 +332,7 @@ ekran kareleri, sonuçlar. Parola dosyasının içeriği hiçbir çıktıya yaz�
 | Araç | Kullanım (`apps/desktop` içinde) |
 |---|---|
 | `vm-durum.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-durum.ps1` — son satır `VM_DURUM ad=… durum=… kontrolNoktalari=…` (yalnız okur) |
-| `vm-kabul.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-17 \| hepsi>` — her senaryo `temiz`den başlar, sonunda makine kapatılıp `temiz`e döndürülür; son satır `KABUL senaryo=<ad> sonuc=<gecti\|kaldi> sureSn=<n>`, sonuç `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk, `hepsi` 180 dk. Kurucunun adı `package.json` sürümünden üretilir; K-17 için önce `npm run paket-sonraki` |
+| `vm-kabul.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-23 \| hepsi>`; K-24 `hepsi`nin dışındadır, yalnız adıyla koşar: `-Senaryo K-24 -TabanKurucu <IlkAdim-Kurulum-a.b.c.exe yolu> -HedefSurum <a.b.c>` (yanlış çift `KABUL_HATA k24-parametreleri`) — her senaryo `temiz`den başlar, sonunda makine kapatılıp `temiz`e döndürülür; son satır `KABUL senaryo=<ad> sonuc=<gecti\|kaldi> sureSn=<n>`, sonuç `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk (K-21 40, K-22 45), `hepsi` 300 dk; tam tur yaklaşık 130 dk sürer, en az 11 GB boş bellek ister ve 22:45 – 00:00 arasında başlatılmaz. Kurucunun adı `package.json` sürümünden üretilir; K-17 için önce `npm run paket-sonraki`, K-18, K-19 ve K-23 için sırasıyla `npm run paket-goclu`, `npm run paket-bozuk` ve `npm run paket-yavas` (eksikse koşu makineye dokunmadan `onkosul …-kurucu-yok` ile durur) |
 | `vm-kur.ps1` | Makineyi Windows 11 görüntüsünden baştan kurar ve `temiz` kontrol noktasını alır (`-Yeniden`, `-Devam`, `-YalnizHazirla`); aşama süreleri `.bin/vm/d5-vm.json` |
 | `iso-yaz.ps1` | Bir klasörden yanıt dosyasını taşıyan ISO yazar (`vm-kur.ps1` çağırır) |
 | `autounattend.sablon.xml` | Katılımsız Windows kurulumunun yanıt dosyası şablonu (`vm-kur.ps1` doldurur) |
@@ -343,7 +358,7 @@ içinde bilgisayar adı, Windows hesap adı, okul ve öğrenci bilgisi yok (aran
 bulundu / bulunmadı), kapanışta geçici klasör boş · K-11 internet açıkken kura: tören saati gerçek zamanda beklenir
 (bekleme 10 dakikalık boşta kilidini aşar; kilit günlükte görülür ve bulunulan sayfada açılır), Sahne kilitten sonra açılır ve ikinci
 pencerede sonucu gösterir, tutanak PDF'i, yalnız `127.0.0.1` dinlenir, güvenlik duvarı kuralı yok (saate ve
-ağa dokunulmaz) · K-12 internetsiz: panel açılır açılmaz ağ kapatılır, 30 ekranlık tur önce ağ kapalı sonra ağ açık
+ağa dokunulmaz) · K-12 internetsiz: panel açılır açılmaz ağ kapatılır, 31 ekranlık tur önce ağ kapalı sonra ağ açık
 koşar; iki tur adres, başlık, hata durumu ve metin sayısında aynıdır, ağ kapalı tur en çok 1,5 kat sürer; ardından ağ
 kapalı kura (saat +12 dk: "ulaşılamadı" iletisi, saat +11 dk: salon yoluyla çekim, tutanak PDF'i; her sıçrama boşta
 kilidini tetikler, kilit günlükte görülüp bulunulan sayfada açıldıktan sonra tören adımı koşar) · K-13 saat ileri:
@@ -352,7 +367,7 @@ alır) ve misafir saati saklama süresi + 1 ay (her ay 31
 gün) ileri alınır; açılışta üç gece işi birer kez koşar, belge ve fotoğraf onaydan ÖNCE diskte ve onaydan sonra yok,
 günlükte tek `imha-onay`, aynı gün ikinci açılışta gece işi yok. K-5 ve K-9'da yeniden açılışın süresi de geçme
 koşuludur (`arka-uc-hazir` kaydında `sureMs` < 5000). PDF'ler ve tanılama dosyası `.bin/vm/sonuc/` altına iner.
-Y8-6 senaryoları (on yedi senaryonun son dördü): K-14 elle kurulum: lisans sayfasının metni kimliğiyle okunur
+Y8-6 senaryoları: K-14 elle kurulum: lisans sayfasının metni kimliğiyle okunur
 (`lisans.txt`in ilk satırı ve kişisel verilerin korunması cümlesi), kabul düğmesine basılır, çıkış kodu 0, program
 kendiliğinden açılmaz, `UCUNCU-TARAF-LISANSLARI.txt` kurulum klasöründe ve 100 KB'tan büyük · K-15 olağan kaldırma:
 program açıkken kaldırıcı hiçbir şey silmez (çıkış kodu 2, kurulum klasörünün özeti aynı, veri kökünün üst düzey
@@ -374,10 +389,51 @@ koşulu değildir. K-14 … K-17 sanal makinede ilk kez 2026-12-20'de koşuldu. 
 onayı, Y8-6): `vm-kur.ps1`in `Tus-Bas` işlevi Windows kurulumunun "bir tuşa basın" ekranına Hyper-V'nin sanal klavyesiyle
 (`Msvm_Keyboard`) Enter gönderir; tuş bu bilgisayarın klavyesine değil yalnız sanal makineye gider ve öbür on bir betik
 sanal klavyeyi anmaz (`tests/vm-betik-bekcisi.test.ts`).
+
+Y8-10 senaryoları (hepsinde ayrıca `uac-istemi`: yönetici izni istenmez; K-18 – K-21 ve K-24'te `dosyalar-ayni`: `dosyalar`
+klasörünün özeti aynı):
+
+- **K-18 migration'lı güncelleme:** göçlü kurucu güncelleyicinin bayraklarıyla çalışır; `guncelleme` (çıkış kodu 0, ileti yok,
+  yeni sürüm), `kendiliginden-acildi`, `goc-uygulandi` (`kurulum=mevcut uygulanan=3`), `goc-yedegi` (günlükte ve diskte bir
+  tane), `kayit-yerinde`, `yedekler-korundu`; sonraki açılışta `goc-kalmadi` (`uygulanan=0`).
+- **K-19 bozuk güncellemeden dönüş** (`docs/runbooks/yedek-ve-geri-yukleme.md`): migration hata verir, `hata-ekrani` ve
+  yeniden açılışta `hata-ekrani-yeniden` gelir; `tanilama-dosyasi` kişi ve bilgisayar bilgisi taşımaz; taban sürüm üstüne
+  kurulur (`taban-kurulum-kodu` 0, `taban-surumu`), veri programdan yeni olduğu için `hata-ekrani-taban` gelir; `donus-yedegi`
+  (göç öncesi tek yedek), `geri-yukle`, `goc-kalmadi`, `kayit-yerinde`.
+- **K-20 yedekten temiz makineye:** ilk makinede `yedek-al` ve `yedek-boyutu`; ikinci temiz makinede `yedek-ozeti-ayni`,
+  `parola-ekrani-devamsiz` (dosya seçilince parola ekranı ayrı "Devam" olmadan gelir), `yedekten-kur`, `yedek-klasoru-soruldu`,
+  `kayit-yerinde`, `kurulum-kimligi-farkli`.
+- **K-21 acil durum zinciri, iki yönde** (`docs/runbooks/acil-durum-provasi.md`): okul makinesi `okul-gecici` adlı geçici
+  kontrol noktasında saklanır (yalnız bu senaryoda alınır, sonunda silinir). Evde yedekten kurulur: `ev-okul-verisi`,
+  `ev-ikinci-ogrenci`, `ev-kopya-kapat`, `ev-kopya-kullanilamaz` (kapatılan kopya arka ucu başlatmaz). Okulda
+  `ev-yedegi-yukle`, `guvenlik-yedegi-once` (geri yüklemeden önce yedek alınır), `geri-yukleme-tamam`, `okulda-iki-ogrenci`.
+- **K-22 disk şifrelemesi açık makine:** `disk-sifrelendi` (`birim=FullyEncrypted koruma=On`), `windows-degeri` 1,
+  `saglik-gir`, `saglik-sayfalari-kilitsiz` (gezilen hiçbir sağlık sayfası "kilitli" çizilmez), `gunluk-disk-durumu` (her
+  kayıt açık). Şifreleme komutları yalnız misafir betiğinde ve misafir ölçütünün arkasındadır; bu bilgisayarda koşmaz.
+- **K-23 iş ortasında elektrik kesintisi, iki kez.** (1) Yavaş kurucunun migration'ı sürerken: kesintiden önce kurulum
+  klasörünün dosyaları diske yazdırılır (`kurulum-dosyalari-diske-yazildi`; Windows bu dosyaları gecikmeli yazar),
+  `kesinti-goc-icinde`; arayüz dosyalarının kesinti öncesi ve sonrası özeti karşılaştırılır
+  (`kesinti-sonrasi-program-dosyalari`); sonra `goc-uygulandi` (`uygulanan=1`), `yeni-surum`, `goc-sonrasi-kayit`,
+  `goc-sonrasi-dosyalar-ayni`. (2) Geri yükleme sürerken: `kesinti-geri-yukleme-icinde`, `kesinti-sonrasi-acildi`,
+  `veri-karismadi` (veri bütünüyle eski ya da bütünüyle yeni), `yarim-klasor-yok`. Kesintiden sonraki iki kilit açılışı
+  "Yedekler nereye kopyalansın?" sorusunu tanır (`goc-sonrasi-yedek-sorusu`, `kesinti-sonrasi-yedek-sorusu`: soru geldiyse o
+  açılışta `yedek-ayari-bozuk` kaydı vardır, gelmediyse yoktur; adım dosyaları `kilit-acilir.json`, `yedek-sorusu.json`,
+  `panel-bekle.json`).
+- **K-24 gerçek adresten güncelleme** (`hepsi`nin dışında; dağıtım deposunda yayımlanmış sürüme bağlıdır): taban kurucu
+  kurulur, `ag-acik`. Hedef tabandan büyükse `guncelleme-kur`, `kendiliginden-acildi`, `guncelleme-kurulum-adimlari` (yedek,
+  durdurma, kurucu tamam), `guncelleme-yedegi`, `kurtarmasiz-acildi`, `kayit-yerinde`. İki yönde de `acilis-surumu` (hedef
+  sürüm), `denetle-guncel`, `denetim-sonucu-guncel`, `reddedilen-istek-yok` (0).
+
+Ölçülen süreler (sn): tam tur 2026-12-22, `hepsi`, toplam 7802 (yaklaşık 130 dakika) — K-1 85 · K-2 153 · K-3 272 · K-4 184 ·
+K-5 259 · K-6 182 · K-7 185 · K-8 185 · K-9 272 · K-10 288 · K-11 1048 · K-12 619 · K-13 376 · K-14 103 · K-15 335 · K-16 256 ·
+K-17 302 · K-18 296 · K-19 395 · K-20 402 · K-21 597 · K-22 222, hepsi geçti. K-23 o turda kaldı (betiğin ölçmediği iki yan
+etki); betik uyarlandıktan sonra tek başına 590 sn'de geçti. K-24 2026-12-23'te iki yönde geçti: taban 0.9.0 ile hedef 0.9.0
+236, hedef 0.9.1 350. K-5'te açılış süresi 4896 ms ölçüldü (sınır 5000 ms).
+
 Sürücü sanal makineye gitmeden
 önce geliştirme bilgisayarında, paketlenmemiş uygulamaya karşı doğrulanır: `tests/e2e/surucu.spec.ts`; K-10 … K-13
 adımlarının provası `tests/e2e/surucu-y7.spec.ts`. Ölçüm sonuçları Y6-8 kartının koşu kaydında ve aşama planındadır;
-Y7 senaryolarınınki Y7-10 kartının koşu kaydındadır.
+Y7 senaryolarınınki Y7-10, Y8-10 senaryolarınınki Y8-10 kartının koşu kaydındadır.
 
 ## Çalışma kuralları (bu klasör)
 

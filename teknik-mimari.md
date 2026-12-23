@@ -57,10 +57,10 @@ Bu projeyi yazılımcı olmayan biri olarak, Claude ile birlikte yürüteceksin.
    dönemi bölümleri (çok kiracılılık §4, roller §5, abonelik §6 [Y2'de söküldü], Supabase kurulumu §8, CI/CD
    §12, MVP planı §14) o güne dek TARİHÇEDİR ve yeni iş için bağlayıcı değildir. Süreç
    daraltmaları CLAUDE.md "GEÇİŞ" bloğunda.
-   **Bugünkü durum (2026-12-16):** Y0 – Y7 kapandı; sıradaki aşama Y8'dir (dağıtım ve veri güvenliği). Uygulama yalnız
+   **Bugünkü durum (2026-12-23):** Y0 – Y8 kapandı; sıradaki aşama Y9'dur. Uygulama yalnız
    masaüstü penceresinde çalışır ve bulut hizmeti kullanmaz: dosyalar, PDF'ler, gece işleri, kura ve tanılama yerelde
-   yürür; internet yalnız kura rastgeleliği için istenir. Kurulu program temiz bir Windows sanal makinesinde on yedi
-   senaryoyla sınandı (§21.10). Bugünkü mimarinin bağlayıcı anlatımı §21'dir; CI'nın bugünkü adımları §12.1'de.
+   yürür; internet yalnız kura rastgeleliği ve programın güncellemesi için istenir. Kurulu program temiz bir Windows sanal makinesinde yirmi üç
+   senaryoyla ve `hepsi`nin dışındaki K-24 ile sınandı (§21.10, §21.22). Bugünkü mimarinin bağlayıcı anlatımı §21'dir; CI'nın bugünkü adımları §12.1'de.
 
 ### Küçük sözlük
 
@@ -107,14 +107,14 @@ başlarken yazılır ve onaylanır; durum sütununu Fable aşama kapanışında 
 | Aşama | Çıktı | Kabul kapısı | Durum |
 |---|---|---|---|
 | Y0 Hazırlık | kararlar §19'a, yol haritası + Y0/Y2 planları, canlı kapatma 🔒 kontrol listesi, katalog dökümü, G117 kapanışı | planlar onaylı; dağıtım iş akışları kapalı, prod gizlileri silinmiş | ✅ TAMAM 2026-11-11 (Sonnet koşusu 0; 🔒 adım 1–5 aynı gün: yedeksiz kapatma, Netlify/Firebase silindi, Supabase duraklatıldı, anahtarlar iptal) |
-| Y1 Teknik deneme | `spike/yerel-windows/` + deneme raporu (`docs/superpowers/specs/2026-11-11-yerel-windows-deneme-raporu.md`) | DK-1…13 ölçüldü, GO | ✅ TAMAM 2026-11-11 (19 koşu) |
+| Y1 Teknik deneme | `spike/yerel-windows/` + deneme raporu (`docs/superpowers/specs/2026-11-11-yerel-windows-deneme-raporu.md`) | DK-1…13 ölçüldü, GO | ✅ TAMAM 2026-11-11 (19 koşu); `spike/yerel-windows/` Y8-10'da silindi (2026-12-23), eski özel deponun geçmişinde durur |
 | Y2 Abonelik sökümü | 4 tablo, 23 işlev, SQL/EF/arayüz kapıları, deneme e-postası hattı, belgeler | abonelik kalıbı kodda 0 (bekçi); pgTAP + vitest + e2e yeşil | ✅ KAPANDI 2026-11-12 (yedi koşu: Y2-1 `b36d542a` + `f15bdec5`, Y2-2 `17cc3604`, Y2-3 `e040076a`, Y2-4 `4cbbece7`, Y2-5a `0af3153b`, Y2-5b `2a808946`; devir 2 [Y2-3], yükseltme 1 [Y2-1]; migration'lar `20261112100000`…`20261112130000`; katalog BASE TABLE 86 / public işlev 280 / `admin_audit_actions()` 28; pgTAP 142 / 6 572, vitest 518 / 9 597; §19 2026-11-12 satırı) |
 | Y3 Platform ve web yüzeyleri | `/admin`, destek, kimlik akışları (kayıt/şifre/Google/Turnstile/MFA), halka açık sayfalar, hız sınırlayıcı, yapay zekâ ve SMS sökümü | son-gövde taraması bilinen kalıntı listesi hariç boş; testler yeşil | ✅ KAPANDI 2026-11-17 (on bir koşu: Y3-1 `440cbdbd` + `55d31655`, Y3-2b `44bdc4cb`, Y3-2a `60b3a289`, Y3-3 `245fd1be`, Y3-4a `b9fbe2af`, Y3-4b `b95bf7dd`, Y3-5a `debfeee5`, Y3-5b `6aece1e3`, Y3-6 `fc1aa0eb`, Y3-7 `7c8770de`; yedi migration `20261112140000`…`20261112190000`; son-gövde taraması Y3 planının beklenen tablosuyla birebir; katalog BASE TABLE 78 / public işlev 214 / politika 150 / zamanlanmış iş 6 / kova 8 / sunucu programı 18; pgTAP 118 / 5 453, vitest 416 / 7 865, e2e 28 / 61; 🔒 Sentry hesabı kapatıldı; §19 2026-11-17 Y3 satırı) |
 | Y4 Tek yönetici — ekranlar | 21 öğeli menü, 12 blok pano, 15 eylemli "Yeni", Görüşme Notları, Öğretmen Odası dağıtımı, gelişim raporları sökümü | `ui:tara` temiz; testler yeşil | ✅ 2026-12-06 (15 koşu: Y4-1 … Y4-11b; kapanış kaydı §19) |
 | Y5 Tek yönetici — veritabanı | yalnız `owner` üyelik; veli/öğretmen politikaları ve yardımcıları kalkar; satır içi MFA kalıntıları kalkar | pgTAP yeşil; parite bekçileri | ✅ 2026-12-08 (10 koşu: Y5-1 … Y5-7; kapanış kaydı §19) |
 | Y6 Masaüstü çekirdeği | Electron + gömülü PostgreSQL 17 / PostgREST + ağ geçidi + taklit katmanı + ilk açılış sihirbazı + uygulama kilidi + disk şifrelemesi denetimi | temiz sanal makinede kur → aç → kapat; pgTAP gömülüde ≥ %95 | ✅ 2026-12-11 (9 koşu: Y6-0 … Y6-8; kapanış kaydı §19; Windows oturum kapanışında veritabanının temiz duruşu Y7'ye, K-Y6-26) |
 | Y7 Yerel karşılıklar | dosyalar, PDF, zamanlayıcı, kura, yardım kataloğu, giriş → kilit, web barındırma sökümü | "bulut bekçisi" 0 iz; Electron uçtan uca akışlar yeşil | ✅ 2026-12-16 (10 koşu: Y7-1 … Y7-10; kapanış kaydı §19) |
-| Y8 Dağıtım ve veri güvenliği | NSIS kullanıcı başına, electron-updater, yayım hattı (Actions taslak sürüm), şifreli yedek + geri yükleme, KVKK 2018/10 listesi | güncelleme turu (veri korunur); geri yükleme provası | ⬜ |
+| Y8 Dağıtım ve veri güvenliği | NSIS kullanıcı başına, electron-updater, yayım hattı (Actions taslak sürüm), şifreli yedek + geri yükleme, KVKK 2018/10 listesi | güncelleme turu (veri korunur); geri yükleme provası | ✅ 2026-12-23 (koşular Y8-1 … Y8-10; kabul turu §21.22) |
 | Y9 Görünüm | açılış ekranı, simge, kurulum görselleri, erişilebilirlik (token değerleri değişmez) | tasarım/kontrast bekçileri temiz | ⬜ |
 | Y10 Pilot ve geçiş | okul bilgisayarında kurulum, pilot, belgelerin son hâli, `main`'e birleştirme (onayla) | teslim kapısı 9 madde (tasarım §14) | ⬜ |
 
@@ -8038,7 +8038,7 @@ Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`
 - **Önbellek yok (L-4):** `actions/cache` ve `setup-node` önbelleği kullanılmaz; her şey her koşuda indirilir ve özetle
   doğrulanır (bedeli yaklaşık bir dakika).
 - **Testler yeniden koşmaz (L-5):** aynı commit `dev`e push'ta `ci`dan (§12.1) geçmiştir; yayımın kapısı sanal makine turu
-  (§21.10; bu aşamada yalnız K-1, CI'nın kurucusuyla — L-9) ve kullanıcının düğmesidir. Hat yalnız derler, denetler, yükler.
+  (§21.10; Y8-8'de yalnız K-1, Y8-10'da tam tur K-1 … K-23, CI'nın kurucusuyla; deneme kurucuları hatta üretilmez, §21.22) ve kullanıcının düğmesidir. Hat yalnız derler, denetler, yükler.
 - **Eylemler tam commit özetiyle (L-6):** §12.1'deki tablo; eylemler yalnız `actions/checkout`, `actions/setup-node`,
   `actions/upload-artifact` ve `actions/download-artifact`.
 - **Yükleme `gh` ile (L-7):** electron-builder var olan taslağın üstüne yazabildiği için `npm run paket` `--publish never`
@@ -8050,7 +8050,8 @@ Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`
 - **Aynı sürüm ikinci kez yüklenmez (L-1):** dağıtım deposunda `v<sürüm>` (taslak ya da yayımlanmış) varsa ön denetim
   paketlemeye girmeden `YAYIM_HATA surum-var` ile biter; var olana dokunulmaz. Yenisi için sürüm numarası yükseltilir ya da
   taslak elle silinir. Yayımlanmış sürüm geri çekilmez: düzeltme daha yüksek numaralı sürümle gider (eski sürüme düşme
-  kapalıdır, §21.20). Deneme taslağı Y8-10'a dek taslak kalır (L-10).
+  kapalıdır, §21.20). Deneme taslağı Y8-10'a dek taslak kaldı (L-10); kullanıcı 2026-12-23'te
+  önce `v0.9.0`ı, sonra `v0.9.1`i yayımladı ve gerçek adresten güncelleme ölçüldü (K-24, §21.22).
 - **Sürüm notu (A4):** `apps/desktop/surum-notlari.md`; her sürüm için `## <sürüm>` başlığı ve altında yöneticinin okuyacağı
   düz Türkçe metin. Araç başlıktan sonraki başlığa dek olan bölümü alır (baştaki ve sondaki boşluklar atılır); bölüm yoksa ya
   da boşsa `not-yok`, 4 000 karakteri aşarsa `not-uzun`. Program notu sürümün açıklamasından alır ve düz metne çevirir
@@ -9420,7 +9421,7 @@ yedeği ve imha öncesi yedek `--duman`ı bilmez ve olağan koşar (§21.18).
   başarı yazılmaz.
 - **Kurucu:** `npm run paket` (`electron-builder --win`, tek ayar dosyası `apps/desktop/electron-builder.yml`) NSIS
   kurucusu üretir: `apps/desktop/.bin/paket/IlkAdim-Kurulum-<sürüm>.exe`; sürüm `apps/desktop/package.json`
-  `version`dır (Y8-6'dan beri 0.9.0) ve hiçbir araçta elle yazılmaz. Kullanıcı başına kurulur (yönetici izni
+  `version`dır (Y8-6'da 0.9.0, Y8-10'dan (2026-12-22) beri 0.9.1) ve hiçbir araçta elle yazılmaz. Kullanıcı başına kurulur (yönetici izni
   istemez), tek tık, Türkçe; klasör `%LOCALAPPDATA%\Programs\IlkAdim`; Başlat menüsü kısayolu (`IlkAdim`) var, masaüstü
   kısayolu yok; kurulum bitince program kendiliğinden açılmaz. Elle açılan kurucu önce lisans sayfasını gösterir
   (`apps/desktop/kurucu/lisans.txt`, BOM'lu; kişisel verilerin korunması cümlesi dahil). Simge ve imza yoktur (Y9).
@@ -9451,10 +9452,10 @@ noktası `temiz`) kurulup sınanır. Turu yalnız takım lideri koşar; araçlar
 çalışma dizini (koşu günlükleri, ekran kareleri, sonuç dosyaları, hesap parolası dosyası) git dışındaki
 `apps/desktop/.bin/vm/`dir.
 
-- **Koşucu:** `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-17 | hepsi>`
-  (`apps/desktop` içinde). Her senaryo `temiz`den başlar; başarı da hata da olsa sonunda makine kapatılır ve `temiz`e
+- **Koşucu:** `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-23 | hepsi>`
+  (`apps/desktop` içinde; K-18 … K-24 §21.22'de). Her senaryo `temiz`den başlar; başarı da hata da olsa sonunda makine kapatılır ve `temiz`e
   döndürülür (`finally` bloğu); son satır `KABUL senaryo=<ad> sonuc=<gecti|kaldi> sureSn=<n>`, sonuç
-  `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk, `hepsi` için 180 dk. Koşucu her başlatmadan önce
+  `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk (K-21 40, K-22 45), `hepsi` için 300 dk. Koşucu her başlatmadan önce
   makinenin ekranını 1920x1080'e ayarlar ve geri okur; her senaryoda uygulama günlüğüyle birlikte PostgreSQL günlükleri
   (`pg.log`, `pg_ctl.log`) de kanıt olarak iner. Kurucunun adı `package.json` sürümünden üretilir (`Kurucu-Adi`); K-17
   ayrıca `npm run paket-sonraki` çıktısını ister (`Sonraki-Surum`). Durum okuma `arac/vm/vm-durum.ps1`, elle geri
@@ -9471,12 +9472,12 @@ noktası `temiz`) kurulup sınanır. Turu yalnız takım lideri koşar; araçlar
   deseniyle basar; klavye ya da fare benzetimi yoktur. Tek istisna saat alanıdır (Y7-10, kullanıcı onayı): erişilebilirlik
   arayüzü onu dolduramadığı için yalnız uygulamanın kendi penceresine karakter iletisi gönderilir. Windows'un dosya
   seçme pencereleri de pencere iletisiyle doldurulur. Adım listeleri ana makinede uygulamanın kendi metin sabitlerinden
-  üretilir (`arac/vm/adim-uret.ts` `uret`); test parolası her koşuda rastgeledir ve hiçbir çıktıya yazılmaz. 29 adreslik
+  üretilir (`arac/vm/adim-uret.ts` `uret`); test parolası her koşuda rastgeledir ve hiçbir çıktıya yazılmaz. 31 adreslik
   ekran turunun beklenen başlıkları `arac/vm/tur-beklenen.json`dadır. Sürücü önce geliştirme bilgisayarında,
   paketlenmemiş uygulamaya karşı Playwright'ın gördüğüyle karşılaştırılarak doğrulanır:
   `apps/desktop/tests/e2e/surucu.spec.ts`; K-10 – K-13'ün adım listeleri `surucu-y7.spec.ts` ile.
 - **Senaryolar:** K-1 kurulum (yönetici izni istemi yok) · K-2 ilk açılış (sihirbaz → parola → kurtarma anahtarı →
-  panel; dinleme yalnız `127.0.0.1`, veri kökü ASCII) · K-3 29 adreslik ekran turu (başlık, hata durumu yok, konsol
+  panel; dinleme yalnız `127.0.0.1`, veri kökü ASCII) · K-3 31 adreslik ekran turu (başlık, hata durumu yok, konsol
   hatası yok) · K-4 kapat ve yeniden aç (kilit ekranı, süre ve bellek ölçümü) · K-5 program açıkken Windows
   oturumunun kapanması ve programın yeniden açılması (geçme koşulları, Y7-6 kartı G14: oturum kapanmadan önce
   `nobetci-calisiyor` · `oturum-kapandi` · `surec-kalmadi` (program, yardımcı, PostgreSQL ve PostgREST süreci kalmaz) ·
@@ -9491,7 +9492,7 @@ noktası `temiz`) kurulup sınanır. Turu yalnız takım lideri koşar; araçlar
   geçme koşuludur (5 saniyenin altı, K-Y7-40).
 - **Y7 senaryoları (Y7-10):** K-10 dosya, PDF ve tanılama (yüklenen belge ve fotoğraf diskte, "Görüntüle" kopyası, liste
   PDF'i, kaldırılan fotoğrafın diskten gitmesi, tanılama dosyasında kişi ve bilgisayar bilgisi olmaması) · K-11 gerçek
-  internetle kura (tören saati gerçek zamanda beklenir, Sahne ikinci pencerede oynar, tutanak) · K-12 internetsiz: 29
+  internetle kura (tören saati gerçek zamanda beklenir, Sahne ikinci pencerede oynar, tutanak) · K-12 internetsiz: 31
   ekranlık tur ağ kapalıyken ve açıkken aynı sonucu verir, ardından "ulaşılamadı" iletisi ve salon yoluyla çekim · K-13
   saat ileri alınınca gece işlerinin birer kez koşması ve imhanın yalnız onaydan sonra silmesi. Misafirin saatini ve ağını
   değiştiren komutlar, sanal makine olduğunu üç ayrı işaretle doğrulamadan çalışmaz; ana bilgisayarın saatine ve ağına
@@ -9516,7 +9517,7 @@ noktası `temiz`) kurulup sınanır. Turu yalnız takım lideri koşar; araçlar
   katar. Windows kapatılan saat eşitleme hizmetini kendisi açıp saati internetten geri alır; saat ileri alınmadan önce ağ
   kapatılır.
 - Ölçüm sonuçları bu bölüme yazılmaz; Y6-8, Y7-10 ve Y8-6 kartlarının koşu kayıtlarında ve aşama planlarının
-  "ölçülenler" satırlarındadır.
+  "ölçülenler" satırlarındadır. Y8-10 tam turunun değerleri §21.22'dedir.
 
 ### 21.11 Tarayıcı kipinin kapanması (Y7-7, 2026-12-15)
 
@@ -9958,3 +9959,45 @@ aracı projede hiçbir iş için gerekmez. Gerekçe ve kararlar: `docs/superpowe
   sayısının `supabase/tests` altındaki `.sql` sayısına eşit olması, izinli eylem listesi, yasaklar (gizli değer,
   `continue-on-error`, `pull_request_target`, `docker`, Supabase komut satırı aracı, `VITE_`, `npm run e2e`) ve kökteki
   `.gitattributes`in tek kuralı (`* text=auto eol=lf`; Y8-7b L-12: metin dosyaları her bilgisayarda LF ile çıkar).
+
+### 21.22 Y8 kabul turu: K-18 … K-24 ve deneme kurucuları (Y8-10, 2026-12-23)
+
+Kabul turu (§21.10) yirmi üç senaryoya çıktı; K-24 dışarıdaki yayımlanmış sürüme bağlı olduğu için `hepsi`nin dışındadır ve
+yalnız adıyla koşar (`-Senaryo K-24 -TabanKurucu <kurucu yolu> -HedefSurum <a.b.c>`). Ölçüt adları `apps/desktop/README.md`
+"Sanal makine kabul turu" bölümünde, koşu kaydı `docs/superpowers/plans/y8-kartlar/y8-10-kabul-turu-ve-kapanis.md`dedir.
+
+- **Deneme kurucuları:** `npm run paket-goclu`, `paket-bozuk` ve `paket-yavas` (`apps/desktop/arac/paket-deneme.ts`), ürünün
+  göç klasörünün kopyasına `arac/deneme-goc/` altındaki deneme migration'larını ekleyip sürümü sırasıyla 3, 2 ve 1 yama
+  yükseltilmiş kurucu üretir (3 migration · ikincisi bilerek hata veren 2 migration · 60 saniye bekleyen 1 migration).
+  Yalnız sanal makine içindir, dağıtılmaz; `.bin/kaynak` değişmez, deneme migration'ı ürünün kurucusuna girmez.
+- **K-18 migration'lı güncelleme:** göçlü kurucu eski sürümün üstüne kurulur; göç öncesi yedek alınır, üç migration
+  uygulanır, kayıt ve dosyalar aynı kalır.
+- **K-19 bozuk güncellemeden dönüş:** migration hata verince hata ekranı gelir; taban sürüm yeniden kurulur ve göç öncesi
+  yedek hata ekranından geri yüklenir.
+- **K-20 yedekten temiz makineye:** bir makinede alınan yedek, programı hiç görmemiş ikinci makinede "Elimde yedek var"
+  yoluyla açılır; veri aynı, kurulum kimliği farklıdır.
+- **K-21 acil durum zinciri:** okul yedeği evde açılır, evde kayıt eklenir, ev kopyası kapatılır ve ev yedeği okulda geri
+  yüklenir. Okul makinesi bu sırada `okul-gecici` adlı geçici kontrol noktasında durur; senaryonun sonunda silinir.
+- **K-22 disk şifrelemesi açık makine:** sağlık kaydı girilir ve sağlık sayfalarının hiçbiri "kilitli" çizilmez. Şifreleme
+  komutları yalnız misafir betiğinde, misafir ölçütünün arkasındadır.
+- **K-23 iş ortasında elektrik kesintisi:** migration sürerken ve geri yükleme sürerken makinenin elektriği kesilir; program
+  veriyi karıştırmadan açılır. Betik birinci kesintiden önce kurulum klasörünün dosyalarını diske yazdırır ve kesintiden
+  sonra gelebilen yedek klasörü sorusunu tanır (aşağıdaki bilinen sınır).
+- **K-24 gerçek adresten güncelleme:** kurulu taban sürüm dağıtım deposunu (`kariazep/ilk-adim-kurulum`) denetler; yayımlanan
+  son sürüm kendisiyse "güncel" der, daha yeniyse indirir, yedek alır, kurar ve veriyle yeniden açılır.
+
+| Ölçüm | Değer |
+|---|---|
+| Tam tur (2026-12-22, `hepsi`) | 7802 sn, yaklaşık 130 dakika; K-1 … K-22 geçti, K-23 kaldı |
+| K-23, betik uyarlandıktan sonra tek başına | geçti, 590 sn, 30 ölçüm; kullanıcı kararıyla tur bununla tamamlanmış sayıldı |
+| Yeni senaryoların süresi (sn) | K-18 296 · K-19 395 · K-20 402 · K-21 597 · K-22 222 |
+| K-5 yeniden açılış süresi | 4896 ms (sınır 5000 ms) |
+| K-24, taban 0.9.0 ve hedef 0.9.0 (2026-12-23) | geçti, 236 sn, 11 ölçüm; sonuç "güncel" |
+| K-24, taban 0.9.0 ve hedef 0.9.1 (2026-12-23) | geçti, 350 sn, 18 ölçüm; indirme yaklaşık 40 sn, veri yerinde |
+
+**Bilinen sınır — elektrik kesintisi (K-23'ün iki ürün bulgusu):** Windows kurucunun yazdığı dosyaları diske gecikmeli yazar;
+güncelleme kurulumundan sonraki ilk dakikada elektrik kesilirse arayüz dosyaları doğru boyutta ama sıfır baytla dolu
+kalabilir. Program o zaman ileti göstermeden boş pencereyle açılır; veri sağlamdır, çare programı yeniden kurmaktır. İkincisi,
+yedek ayarı dosyası (`yedek.json`) kesintide bozulabilir: program ayarı boş sayar, günlüğe `yedek-ayari-bozuk` yazar ve yedek
+klasörünü yeniden sorar; soru "Şimdilik geç" ile geçilirse yedek kopyaları klasöre gitmez. Nedeni ölçülmedi.
+Sağlamlaştırma Y9 girdisidir.
