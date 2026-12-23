@@ -10,6 +10,8 @@
 > aracı bırakılır · K-Y8-4 (a) ev provası Y8 sonunda, uydurma veriyle, bir kez · K-Y8-5 (a) Y8-7 ve Y8-8 sonunda ara push (her
 > birinde ayrı onay) · paket onayları (`electron-updater` 6.8.12, pgTAP 1.3.3 dosyaları). Lider kararları K-Y8-6 … K-Y8-18
 > itirazsız geçti. Bu kararlar bağlayıcıdır.
+> **KAPANDI 2026-12-23:** on iki koşu (Y8-1 … Y8-10, Y8-7b, Y8-8b); kararlar K-Y8-1 … K-Y8-49; kapanış kaydı
+> `teknik-mimari.md` §19 2026-12-23 satırı ve yol haritası §6.
 
 **Goal:** Y7 sonunda sanal makinede çalışan program, okula verilebilecek bir ürüne döner: veri her gün şifreli tek dosyaya
 yedeklenir ve o dosyadan geri gelir, program kendini veri kaybetmeden günceller, kurucu ve yayım hattı son hâlini alır,
@@ -163,7 +165,14 @@ Lider kararları (itiraz yoksa bağlayıcı):
   metinlerinin yeniden yazımı, belgelerin tam yeniden yazımı, `main`'e birleştirme, 1.0.0 (Y10) · kod imzalama · fark
   yedeği (yalnız değişeni yedekleme) · fotoğraf küçültme (ölçüm gerektiriyorsa kullanıcıya sorulur).
 
-Koşu kartlarında alınan kullanıcı kararları: **K-Y8-33 (a)** (Y8-8, 2026-12-21) — ilk deneme sürümünün notu: "Deneme sürümü.
+Koşu kartlarında alınan kullanıcı kararları: **Y8-10 kapandı (2026-12-23), K-Y8-45 … K-Y8-49 (hepsinde (a))** — K-Y8-45:
+gerçek adresten güncelleme yayımlanmış iki sürümle kanıtlandı (sürüm 0.9.1; kullanıcı önce `v0.9.0`ı, sonra `v0.9.1`i yayımladı;
+K-24 iki yönde geçti). K-Y8-46: K-5'in 5000 ms açılış sınırı değişmedi (turda 4896 ms). K-Y8-47: `spike/yerel-windows/` silindi.
+K-Y8-48: dağıtım deposuna kısa tanıtım yazıldı. K-Y8-49: iki deneme sürümü yayında kalır. Kabul turu 17'den 23 senaryoya çıktı
+(K-18 … K-23; K-24 turun dışında); tam turda 22 senaryo geçti, K-23 betik uyarlandıktan sonra tek başına geçti ve kullanıcı
+kararıyla tur tamamlanmış sayıldı (sapma). K-23'ün iki ürün bulgusu (elektrik kesintisinde arayüz dosyaları ve yedek ayarı)
+kullanıcı kararıyla Y9 girdisidir. Ev provası yapıldı (K-Y8-4 (a)); kart `y8-kartlar/y8-10-kabul-turu-ve-kapanis.md`; sonraki
+karar numarası K-Y8-50. **K-Y8-33 (a)** (Y8-8, 2026-12-21) — ilk deneme sürümünün notu: "Deneme sürümü.
 Kurulum ve güncelleme denemeleri için hazırlandı; okullara dağıtılmaz." Y8-8 kartında dört sapma onaylandı (iki paket; hat testleri
 yeniden koşmaz ve önbellek kullanmaz; dağıtım deposundaki sürüm adı `v<sürüm>`; sanal makinede yalnız K-1, betik değişmez); kart
 `y8-kartlar/y8-8-yayim-hatti.md`. **Y8-8 kapandı (2026-12-22):** yeni depoda `deneme-0.9.0` etiketiyle yayım koşusu yeşil,
@@ -335,3 +344,7 @@ Y9: simge ve kurucu görselleri (yol haritası simgeyi Y8-1 ve Y9'da anıyordu; 
 çubuğu, erişilebilirlik kalemleri. Y10: gerçek donanımda ve gerçek Google Drive klasörüyle yedek, okul bilgisayarında
 kurulum, gerçek salonda tören denemesi, hukuki metinler, belgelerin tam yeniden yazımı, `main`'e birleştirme ve 1.0.0.
 Teslimden sonra: kod imzalama, electron-builder 27, aralık dışı paket yükseltmeleri (K-Y7-3 (a)).
+
+**Y8-10'dan devralınan girdiler (2026-12-23):** elektrik kesintisine karşı sağlamlaştırma (K-23'ün iki ürün bulgusu),
+kabul turu ve test sağlamlaştırmaları, ürün ve belge kalemleri. Liste yol haritasının "Y9 — Görünüm" bölümündedir
+(`2026-11-11-yerel-windows-gecisi-ana-yol-haritasi.md` §2); Y9 planı yazılırken süzülür.

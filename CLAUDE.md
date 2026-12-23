@@ -64,8 +64,13 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   kontrolü, yedek ve geri yükleme, acil durum provası, kurulum; `legal/incident.md` ve `docs/runbooks/restore.md` silindi. Olay
   planının metni kullanıcı onaylıdır, her değişikliği onay ister (K-Y8-43). Rehbere yazılan her düğme ve ekran adı kaynaktaki
   metinle aynen yazılır ve adım sırası ürünün koduna karşı ölçülür: lider aracı `.claude/araclar/rehber-etiket-denetle.mjs`,
-  depo kökünden, son satırı `ETIKET_DENETIM bulunmayan=0`) · tam yeniden yazım Y10'da (K-YW-49).
-- **Masaüstü (`apps/desktop`; Y6 kapanışı 2026-12-11, Y7 kapanışı 2026-12-16; ayrıntı `apps/desktop/README.md`, teknik-mimari §21):**
+  depo kökünden, son satırı `ETIKET_DENETIM bulunmayan=0`) · kabul turu Y8-10'da on yediden yirmi üç senaryoya çıktı, gerçek
+  adresten güncelleme ölçüldü ve Y8 kapandı (2026-12-23, K-Y8-45 … K-Y8-49: sürüm 0.9.1; dağıtım deposunda `v0.9.0` ve `v0.9.1`
+  yayımlandı; Y1 deneme klasörü `spike/yerel-windows/` silindi, eski özel deponun geçmişinde durur. Kabul turu bir ürün kusuru
+  bulursa lider durur ve kanıtıyla kullanıcıya taşır; düzeltme ayrı kart ve ayrı onay ister. Sürücüye yeni bir ekran öğreten iş
+  `apps/desktop/arac/vm/adim-uret.ts` dosyasını ve `apps/desktop/tests/vm-adim-uret.test.ts` testini de dosya listesine alır.
+  "Süreç: push/deploy" bölümü aynı gün yayım hattına göre yeniden yazıldı) · tam yeniden yazım Y10'da (K-YW-49).
+- **Masaüstü (`apps/desktop`; Y6 kapanışı 2026-12-11, Y7 kapanışı 2026-12-16, Y8 kapanışı 2026-12-23; ayrıntı `apps/desktop/README.md`, teknik-mimari §21):**
   Electron YALNIZ `node arac/electron-kos.ts` ile açılır (ortamdaki `ELECTRON_RUN_AS_NODE` değişkenini siler)
   ve her koşuda `ILKADIM_VERI` verilir: mutlak, yalnız ASCII harfli, boş ya da o koşuya ait geçici klasör.
   **Paketlenmiş program (`IlkAdim.exe`) ve kurucu geliştirme bilgisayarında ASLA çalıştırılmaz** — yalnız sanal
@@ -78,9 +83,12 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   uzantı dosyaları depodan `npm run pgtap-kur` ile kurulur — Y8-7, 2026-12-21; veritabanı testlerinin tek yolu budur). Pencere testleri
   `apps/web/dist` klasörünü okur: web kaynağı değiştiyse önce `apps/web` içinde `npm run build`. Arayüz işinde
   `npm run ui:tara` ve `npm run ui:dugme` de koşar. Kurucu (`IlkAdim-Kurulum-<sürüm>.exe`) `npm run paket-hazirla` →
-  `npm run paket` ile üretilir; güncelleme senaryosunun sonraki sürüm kurucusu `npm run paket-sonraki` ile (Y8-6, 2026-12-21;
-  yalnız sanal makine içindir, dağıtılmaz). Kabul turu on yedi senaryodur (`vm-kabul.ps1 -Senaryo hepsi`, yaklaşık 85 dakika,
-  en az 11 GB boş bellek); tur 22:45 – 00:00 arasında başlatılmaz (kura senaryosu gece yarısına denk gelirse düşer). Lider tam `vitest` ve e2e'yi işçiler boştayken koşar (aynı klasörde
+  `npm run paket` ile üretilir; güncelleme senaryosunun sonraki sürüm kurucusu `npm run paket-sonraki` ile (Y8-6, 2026-12-21),
+  deneme kurucuları `npm run paket-goclu`, `npm run paket-bozuk` ve `npm run paket-yavas` ile (Y8-10, 2026-12-22); hepsi
+  yalnız sanal makine içindir, dağıtılmaz. Kabul turu yirmi üç senaryodur (`vm-kabul.ps1 -Senaryo hepsi`, yaklaşık 130 dakika,
+  süre sınırı 300 dakika, en az 11 GB boş bellek; Y8-10, 2026-12-23). Gerçek adresten güncelleme senaryosu K-24 turun
+  dışındadır ve yalnız adıyla koşar (`-Senaryo K-24 -TabanKurucu <kurucu yolu> -HedefSurum <a.b.c>`; dağıtım deposunda
+  yayımlanmış sürüme bağlıdır). Tur 22:45 – 00:00 arasında başlatılmaz (kura senaryosu gece yarısına denk gelirse düşer). Lider tam `vitest` ve e2e'yi işçiler boştayken koşar (aynı klasörde
   eşzamanlı koşu `postgres` / `postgrest` testlerini düşürebilir).
 - **Y7'de gelen yerel karşılıklar ve bekçileri (teknik-mimari §21.11 – §21.16):** dosyalar veri kökünde durur ve
   yalnız ağ geçidinin `/storage/v1` uçlarından geçer (`apps/desktop/tests/gecit-dosya-uclari.test.ts`); gece işlerinin
@@ -143,26 +151,31 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   (bekçi `apps/web/tests/rol-kalinti-bekcisi.test.ts`); erişim denetimi veritabanında (RLS +
   `role_can`) ve sunucu programlarındadır.
 
-## Süreç: push/deploy (KALICI — kullanıcı kararı 2026-07-27; commit onayı 2026-11-17)
+## Süreç: push/deploy (KALICI — kullanıcı kararı 2026-07-27; commit onayı 2026-11-17; yayım hattına göre yeniden yazıldı 2026-12-23)
 
 - **Aşama içinde YALNIZ yerel commit, o da kullanıcının AÇIK onayıyla** (kullanıcı kararı
   2026-11-17; önceden yerel commit onay beklemezdi). Commit Türkçe, Conventional Commits + trailer
-  `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Push/PR/deploy YOK.
+  `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Aşama içinde gönderim (push), etiket ve yayım YOK.
 - Commit-tipi sözlüğü (Aşama 13 Görev 10 — SABİT liste): izinli tipler yalnız
   `feat|fix|docs|test|refactor|chore` (gövde Türkçe, tip İngilizce) — geçmişteki
   `ince`/`düzeltme`/`sertleştirme` gibi TÜRETİLMİŞ tipler TEKRARLANMAZ.
-- **Dal politikası (KALICI — kullanıcı kararı 2026-08-20):** repoda yalnız `dev` ve
-  `main` yaşar; feature/fix dalı AÇILMAZ. Tüm iş doğrudan `dev`'de yapılır; her ayrı iş
+- **Dal politikası (KALICI — kullanıcı kararı 2026-08-20):** depoda yalnız `dev` yaşar; `main` teslimde
+  açılır (K-YW-52). Feature/fix dalı AÇILMAZ. Tüm iş doğrudan `dev`'de yapılır; her ayrı iş
   kendi commit'iyle kapanır; yeni işe SIFIR değişiklikle (temiz çalışma ağacı) başlanır.
 - **Aşama kapanışında** (teknik-mimari.md §1'deki 10 aşama): kullanıcının açık onayıyla `dev`'e
-  toplu push.
-  `main`'e merge YALNIZ MVP kilometre taşlarında ve KULLANICI ONAYIYLA
-  (dev→main PR, merge commit) → Actions → Netlify (auto-build kapalı).
+  toplu gönderim; gönderimden sonra lider `ci` koşusunu okur.
+- **Yayım hattı (K-YW-52; Y8-8'de kuruldu, Y8-10'da baştan sona ölçüldü; adımlar `docs/runbooks/yayimlama.md`):**
+  kullanıcının onayladığı `dev` → `main` birleştirmesi → `yayim.yml` kurucuyu GitHub'ın koşucusunda derler ve dağıtım
+  deposunda (`kariazep/ilk-adim-kurulum`) TASLAK sürüm açar → lider o kurucuyu sanal makinede kabul turundan geçirir →
+  "Publish release" düğmesine YALNIZ kullanıcı basar. Deneme sürümü aynı hattan geçer: `dev`deki commit'e kullanıcı
+  onayıyla `deneme-<sürüm>` etiketi atılır. `main` teslime dek açılmaz. Aynı sürüm ikinci kez yüklenmez (hat `surum-var`
+  ile durur); yeni yayım için sürüm numarası yükseltilir. Yayımlanan sürüm herkese görünür ve kurulu programlar onu
+  kendiliğinden indirir: yayım geri alınamaz sayılır.
 - Tek istisna: kullanıcının açık "şimdi push et" talebi. Force push / `--no-verify` yasak.
-- Ajan `main`'e asla push yapmaz; açık onay olmadan commit atmaz; `dev`'e push yalnız aşama
-  kapanışında kullanıcı onayıyla ya da açık talepte; prod'a migration uygulamaz (yalnız Actions);
-  yeni bağımlılığı önce gerekçesiyle konuşur; CI'yı deneme-yanılmayla düzeltmez;
-  `.env`/anahtarlara dokunmaz.
+- Ajan `main`'e asla push yapmaz; açık onay olmadan commit atmaz, etiket atmaz, sürüm yayımlamaz ve dağıtım deposuna
+  yazmaz; `dev`'e push yalnız aşama kapanışında kullanıcı onayıyla ya da açık talepte; yeni bağımlılığı önce gerekçesiyle
+  konuşur; CI'yı deneme-yanılmayla düzeltmez (kırmızı koşunun nedeni günlükten okunur; kod değişmeden yeniden koşturma
+  yalnız teşhisten sonra, kullanıcı onayıyla ve bir kez yapılır); `.env`/anahtarlara dokunmaz.
 
 ## Çalışma düzeni (KALICI — takım lideri + Opus 5.6 alt oturumları; kullanıcı kararı 2026-11-17; önceki Fable → Opus → Sonnet iş akışı düzeni aynı gün emekli)
 
@@ -271,9 +284,12 @@ doğru kaynaktır** — kod onunla çelişirse ya doküman güncellenir ya kod d
   denetimi, lint, birim testleri, gömülü pgTAP, duman; süre sınırı 120 dakika). Pencere testleri (`npm run e2e`) CI'da KOŞMAZ
   (K-Y8-31, Y8-7b, 2026-12-21): lider her koşu sonunda yerelde koşar. İkinci iş akışı `yayim.yml`dir (Y8-8): yalnız `main`e
   push'ta ve `deneme-*` etiketinde koşar, kurucuyu derler ve dağıtım deposunda taslak sürüm açar. `saas-deploy.yml` silindi.
-  Dağıtım deposundaki deneme taslağı `v0.9.0` (2026-12-22) Y8-10'a dek taslak olarak durur: o güne dek silinmez ve
-  yayımlanmaz; Y8-10'da gerçek adresten güncelleme kanıtı için kullanıcı yayımlar (aynı sürüm yeniden gönderilirse hat
-  `surum-var` ile durur ve taslağa dokunmaz; yeni deneme için sürüm numarası yükseltilir).
+  Dağıtım deposunda iki deneme sürümü yayımdadır: `v0.9.0` ve `v0.9.1` (kullanıcı 2026-12-23'te yayımladı; Y8-10'da gerçek
+  adresten güncelleme bu ikisiyle ölçüldü). İkisi de yayında kalır (K-Y8-49); sürüm notları "okullara dağıtılmaz" der. Aynı
+  sürüm yeniden gönderilirse hat `surum-var` ile durur ve var olana dokunmaz; yeni deneme için sürüm numarası yükseltilir.
+  Dağıtım deposunun `README.md` dosyası kısa bir tanıtımdır (K-Y8-48, 2026-12-23); "deneme sürümü" cümlesi teslimde güncellenir.
+  `ci`nin ilk denemesi zamanlamaya bağlı testlerden düşebilir (`yedek-yonetici` ve `arka-uc`; Y8-10'da iki gönderimde de
+  görüldü): sağlamlaştırma Y9 girdisidir.
 - **Yayında site ve bulut veritabanı YOK (Y0, 2026-11-11, K-YW-14; kullanıcı bildirimi):** iki Netlify sitesi ve
   Firebase projesi silindi; Supabase'in iki projesi (dev, prod) duraklatıldı, silinmedi; Turnstile, Google ve Gemini
   anahtarları iptal edildi; Sentry hesabı 2026-11-17'de kapatıldı (K-YW-50). Kalan hesap kapatmaları Y10'dadır 🔒.

@@ -814,3 +814,26 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
     parça sayısı 0 · sabit özet dosyanın özetiyle aynı · README'deki süre sınırları (25 dk; K-21 40, K-22 45; `hepsi` 300)
     ve üç komut kaynakla aynı. **P4 KABUL EDİLDİ.**
   - Kapanışa kalanlar (lider): `CLAUDE.md` hâlâ "on yedi senaryo, yaklaşık 85 dakika" ve `v0.9.0` taslağı diyor (adım 11).
+  - Yerel commit `d1410bf7` (kullanıcı: "Evet, commit at"; 105 dosya: dört paket dosyası, kart, 100 silme).
+- **Adım 10 (devam) — dağıtım deposu tanıtım metni (K-Y8-48 (a); 2026-12-23).** Öncesi: dağıtım deposunda tek dal `main`,
+  tek dosya 18 baytlık `README.md` (yalnız deponun adı). Lider sekiz satırlık taslağı sundu (ne olduğu, indirme, kurulum
+  rehberi ve kaynak kod bağlantıları, "0.9.x sürümleri deneme sürümüdür; okullara dağıtılmaz"); kullanıcı: "Evet, gönder".
+  Gönderim GitHub'ın içerik ucuyla tek commit: `ba7323be` (yazar ve gönderen adresi GitHub'ın gizli adresi). Doğrulama:
+  depodaki metin taslakla bayt bayt aynı; üç bağlantı açılıyor; sürümler değişmedi (son sürüm `v0.9.1`, taslak değil);
+  dağıtım deposunda iş akışı yok. Not: son cümle teslimde (1.0.0) güncellenir — Y10 girdisi. **Adım 10 KAPANDI.**
+- **Adım 11 — Y8 kapanışı (lider, 2026-12-23).** Yazılanlar:
+  - `CLAUDE.md`: kural değişikliği takvimine Y8-10 maddesi (yirmi üç senaryo, gerçek adresten güncelleme, deneme
+    klasörünün silinmesi, "kabul turunda bulunan ürün kusuru aynı kartta düzeltilmez", "sürücüye yeni ekran öğreten iş adım
+    üreticisini de dosya listesine alır") · masaüstü maddesinde deneme kurucuları, yirmi üç senaryo / yaklaşık 130 dakika /
+    300 dakika sınırı ve K-24'ün çağrısı · "Süreç: push/deploy" bölümü yayım hattına göre yeniden yazıldı (MVP / Netlify
+    anlatımı ve "prod'a migration" cümlesi kalktı; dal politikasında `main` teslimde açılır; yayım hattının adımları; etiket,
+    yayım ve dağıtım deposuna yazım onaya bağlı; kırmızı `ci` koşusu yalnız teşhisten sonra, onayla ve bir kez yeniden
+    koşturulur) · "Hesap/altyapı durumu"nda iki deneme sürümünün yayımda oluşu, dağıtım deposu tanıtımı ve `ci`nin
+    zamanlamaya bağlı düşüşü.
+  - `teknik-mimari.md` §19: 2026-12-23 Y8-10 / Y8 kapanış satırı.
+  - Aşama planı (`2026-12-16-y8-dagitim-ve-veri-guvenligi-plani.md`): "KAPANDI 2026-12-23" notu, Y8-10 kararları, Y9'a
+    devralınan girdilere işaret.
+  - Yol haritası: §1 Y8 satırı (gerçek 12 koşu, ✅), §2 "Y9 — Görünüm" altında Y8'den devralınan girdiler, §6 Y8 satırı.
+  - Y9 girdilerine lider eklemesi (kullanıcıya bildirildi): zamanlamaya bağlı testlerin sağlamlaştırılması (YG-3 ve
+    `arka-uc` oturum sonu) ve `ui:dugme` bulguları.
+  - Hafıza konu dosyası ve indeks satırı; `graphify update .`.
