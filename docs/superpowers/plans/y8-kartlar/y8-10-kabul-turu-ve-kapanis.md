@@ -374,7 +374,11 @@ kapalı kopya ekranındaki kaldırma sorusunun adı · `teknik-mimari.md` §8.7'
 `npm audit` iki orta bulgu (`semver`) · İngilizce kod sayfalı Windows'ta Türkçe harfli program yolu · kaldırıcının kopyasız
 yolu ve "Veriler silinemedi" iletisi · `vm-oturum-olcum.ps1` ölçüm dosyası · bozuk migration ilk sırada olduğunda (veri
 değişmeden) eski sürümün doğrudan açılması · okul bilgisayarında kurulum (teslim) · BitLocker'ın ev ve okul bilgisayarında
-açılması (🔒).
+açılması (🔒) · **elektrik kesintisine karşı sağlamlaştırma (kullanıcı kararı 2026-12-23: Y9 girdisi; K-23'ün iki ürün
+bulgusu, ayrıntı koşu kaydında):** (1) güncelleme kurulumundan sonraki ilk dakikada kesinti olursa arayüz dosyaları sıfır
+baytla kalır ve program iletisiz boş pencereyle açılır — kurucunun dosyaları diske boşaltması, açılışta program dosyası
+denetimi ve "programı yeniden kurun" iletisi, rehber satırı; (2) yedek ayarı dosyası (`yedek.json`) kesintide bozulabilir
+ve program seçilmiş yedek klasörünü unutur — nedenin ölçülmesi ve ayarın kesintiye dayanıklı yazılması.
 
 ## Ek B — Ev provası (kullanıcı; Claude kapalıyken)
 
@@ -716,3 +720,34 @@ Kılavuz: `docs/runbooks/kurulum.md` ve `docs/runbooks/acil-durum-provasi.md`. U
     `npx playwright test surucu` → `5 passed (11.9m)`, çıkış 0; kalan süreç 0.
   - Açık: (1) "tam turda 22 senaryo + K-23 tek başına" sonucunun adım 5'in ölçütü ("23 senaryoda `sonuc=gecti`") yerine
     sayılıp sayılmayacağı kullanıcı kararıdır; (2) iki ürün bulgusu için sağlamlaştırma kartının zamanı.
+- **Yerel commit `07e92f29` (2026-12-22; kullanıcı: "Evet, commit at"):** P5'in dört dosyası ve kartın kayıtları. Öncesinde
+  `acik-depo-bekcisi` 8 / 8; yazar ve gönderen adresi GitHub'ın gizli adresi. Gönderilmedi.
+- **Sapma — adım 5'in ölçütü (kullanıcı kararı 2026-12-22: "Evet, say"):** "tek turda 23 senaryoda `sonuc=gecti`" yerine
+  "tam turda 22 senaryo (19:50 – 22:00) + betik uyarlandıktan sonra K-23 tek başına (23:14 – 23:24)" sayıldı. Dayanak: betik
+  yalnız `Senaryo-K23`te ve onun yardımcılarında değişti; öbür senaryoların akış listeleri bekçi testinde aynı kaldı
+  (242 / 242). **Adım 5 KAPANDI.** `spike/yerel-windows/` klasörünün silinme koşulu (K-Y8-47 (a): tam tur geçince) bu
+  kararla sağlanmış sayılır; silme P4'tedir.
+- **Adım 6 — `v0.9.0` yayımı ve K-24 (hedef 0.9.0), 2026-12-23.** Kullanıcı `v0.9.0` taslağını yayımladı ("Yayımladım,
+  başlat"). Lider doğrulaması (kimliksiz istek): dağıtım deposunun son sürümü `v0.9.0`, taslak değil; varlıklar
+  `IlkAdim-Kurulum-0.9.0.exe`, `.blockmap`, `latest.yml`; `v0.9.1` hâlâ taslak. K-24 (00:05 – 00:09; öncesinde makine
+  `Off` / `temiz`, kalan süreç 0, boş bellek 12,3 GB): `-TabanKurucu .bin\paket-ci\IlkAdim-Kurulum-0.9.0.exe -HedefSurum 0.9.0`
+  → `KABUL senaryo=K-24 sonuc=gecti sureSn=236`; 11 ölçümün 11'i geçti: `ag-acik` = `acik=1 kapali=0`, `acilis-surumu` =
+  `0.9.0`, `denetle-guncel` = `SURUCU_OK adim=4`, `denetim-sonucu-guncel` = `once=0 sonra=1`, `reddedilen-istek-yok` = 0,
+  `dosyalar-ayni` = `dosya=2/2 ozetAyni=True`. Program günlüğü: `guncelleme-denetim` `kendiliginden` → `guncel`, `elle` →
+  `guncel`. Sonrası `VM_DURUM … durum=Off kontrolNoktalari=temiz`, kalan süreç 0. Sırada: kullanıcı `v0.9.1` taslağını
+  yayımlar → K-24 `-HedefSurum 0.9.1` (program gerçek adresten 0.9.1'i indirip kurmalı).
+- **Adım 6 (devam) — `v0.9.1` yayımı ve K-24 (hedef 0.9.1), 2026-12-23.** Kullanıcı `v0.9.1` taslağını yayımladı
+  ("Yayımladım, başlat"). Lider doğrulaması (kimliksiz istek): son sürüm `v0.9.1`, taslak değil; varlıklar
+  `IlkAdim-Kurulum-0.9.1.exe`, `.blockmap`, `latest.yml`. K-24 (00:12 – 00:18; öncesinde makine `Off` / `temiz`, kalan
+  süreç 0, boş bellek 12,9 GB): `-TabanKurucu .bin\paket-ci\IlkAdim-Kurulum-0.9.0.exe -HedefSurum 0.9.1` →
+  `KABUL senaryo=K-24 sonuc=gecti sureSn=350`; 18 ölçümün 18'i geçti: `guncelleme-kur` = `SURUCU_OK adim=7`,
+  `kendiliginden-acildi` = `acildi`, `guncelleme-kurulum-adimlari` = `yedek=tamam durdurma=tamam kurucu=tamam`,
+  `guncelleme-yedegi` = `once=0 sonra=1`, `kurtarmasiz-acildi` = `kurtarma=0 … kurulum=mevcut sureMs=13615`,
+  `kayit-yerinde` = `SURUCU_OK adim=2`, `acilis-surumu` = `0.9.1`, `denetim-sonucu-guncel` = `once=0 sonra=1`,
+  `reddedilen-istek-yok` = 0, `dosyalar-ayni` = `dosya=2/2 ozetAyni=True`, `uac-istemi` = `False`. Program günlüğü:
+  denetim `yeni` (0.9.1) → indirme 40 sn'de `tamam` → güncelleme yedeği → `yedek` / `durdurma` / `kurucu` adımları `tamam`
+  → yeniden açılış → elle denetim `guncel`. Sonrası `VM_DURUM … durum=Off kontrolNoktalari=temiz`, kalan süreç 0.
+  **Gerçek adresten güncelleme kanıtı tamam; K-24'ün iki yönü geçti. Adım 6 ve 7 KAPANDI.** Sırada: ev provası (Ek B;
+  kullanıcı yapar, Claude kapalıyken).
+- **Kullanıcı kararı (2026-12-23):** K-23'ün iki ürün bulgusu için sağlamlaştırma Y8'de yapılmaz; Y9 girdisi olarak
+  yazıldı ("Kapsam dışı" bölümü).
