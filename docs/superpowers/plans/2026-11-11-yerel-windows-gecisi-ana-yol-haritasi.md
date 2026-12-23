@@ -260,6 +260,10 @@ denetimi kararı; (6) kabul turu: eski → yeni güncelleme, geri yükleme prova
 
 ### Y9 — Görünüm (plan Y8 kapanışında; K-YW-11)
 
+> **Y9 planı ONAYLI 2026-12-23:** `docs/superpowers/plans/2026-12-23-y9-gorunum-ve-saglamlastirma-plani.md` (altı koşu;
+> kartlar `plans/y9-kartlar/`). Aşağıdaki girdilerin süzülmesi planın K-Y9-1 kararındadır: işlem kaydının kapsamı, 24 saati
+> geçen kura taslağı, İngilizce kod sayfalı Windows ve `teknik-mimari.md` §8.7 Y10'a bırakıldı.
+
 Açılış ekranı, pencere çubuğu, simge, kurulum ve ilerleme görselleri, pencere düzeni, erişilebilirlik (G113 dalga 2'den
 süzülen kalemler, §5); token değerleri değişmez. 2–4 koşu.
 
