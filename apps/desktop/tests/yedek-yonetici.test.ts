@@ -201,6 +201,12 @@ beforeAll(async () => {
     anahtarKaliciMi: () => true,
   }));
   pg = postgresDenetcisi({ yollar, sirlar });
+  // Ürünün değişiklik izi veritabanının işlem numarasıdır; PostgreSQL'in bakım işi (autovacuum) de numara harcar. Bu dosya
+  // "yazma yokken yedek gerekmez" kuralını ölçer, bu yüzden kendi kümesinde bakım işini kapatır; bakım işinin üründeki
+  // etkisi (veri değişmeden de yedek gerekebilir) K-Y9-15 kaydındadır.
+  await sql('alter system set autovacuum = off;');
+  await sql('select pg_reload_conf();');
+  await bekleKadar(async () => (await sql('show autovacuum;')) === 'off');
   gunluk = gunlukAc({ dizin: yollar.gunlukDizini });
   sahip = await sql("select user_id::text from public.organization_members where role = 'owner' limit 1;");
   expect(sahip).toMatch(/^[0-9a-f-]{36}$/);
@@ -266,7 +272,9 @@ describe('yedek yöneticisi — ne zaman (G1 – G4)', () => {
       expect((await y.al('elle')).tamam).toBe(true);
       expect(await y.kapanistaGerekliMi()).toBe(false);
       const is = y.al('elle');
-      await bekleKadar(() => y.durum().suren !== null, 60_000, 5);
+      // Ürün `suren`i değişiklik izini (`izOku`) okumadan önce doldurur; yazma, döküm bitip dosya adımı başlayınca
+      // yapılır ki satır yedeğin dışında kalsın.
+      await bekleKadar(() => y.durum().suren === 'dosyalar', 60_000, 5);
       await yaz();
       expect((await is).tamam).toBe(true);
       expect(await y.kapanistaGerekliMi()).toBe(true);
@@ -340,6 +348,7 @@ describe('yedek yöneticisi — ne zaman (G1 – G4)', () => {
       return satirlar.slice(hazir + 1).some((s) => s.o === 'yedek-turu' && s.a?.ilk === true);
     });
     expect(a.kilit.durum()).toBe('kilitli');
+    expect(await sql('show autovacuum;')).toBe('off');
     expect(await a.yedek.kapanistaGerekliMi()).toBe(false);
     expect(await a.kilit.ac(PAROLA)).toEqual({ tamam: true });
   }, SURE);

@@ -157,6 +157,19 @@ Lider kararları (itiraz yoksa bağlayıcı):
   tık kalır) · telefon / dar ekran düzeni · K-Y9-1 (a)'da Y10'a bırakılanlar · hukuki metinlerin yeniden yazımı, belgelerin
   tam yeniden yazımı, `main`'e birleştirme, yayım (Y10).
 
+Koşu kartlarında alınan kullanıcı kararları: **Y9-1 kapandı (2026-12-24), K-Y9-15 (a)** — K-Y9-15: veritabanının bakım
+işi (autovacuum) işlem numarası harcadığı için program, veri değişmeden de kapanışta fazladan bir yedek alabilir; ürün bu
+koşuda değişmedi, davranış "bilinen davranış" olarak kayda geçti ve Y9-2 kartı yazılırken seçenekleriyle yeniden sorulur.
+Lider kararları K-Y9-16 … K-Y9-23 itirazsız geçti (kart `docs/superpowers/plans/y9-kartlar/y9-1-zamanlamaya-bagli-testler.md`).
+Koşu içinde kullanıcı onayıyla bir sapma oldu: yük altında yineleme ölçütü "20 turda düşen 0" yerine "hedef iddialarda
+düşüş 0" olarak uygulandı (P1'de hedef dışı iki düşüş görüldü, nedeni kanıtlanmadı; P2'de düşüş yok). Değişen iki test
+dosyası: `tests/yedek-yonetici.test.ts` (kendi kümesinde bakım işi kapalı, bekleme gözlenen adıma bağlı) ve
+`tests/arka-uc.test.ts` (oturum sonu testi `postmaster.pid` kalkana dek bekler); ürün kodu değişmedi (K-Y9-12).
+"YY-6, YG-7" testi ve `tests/kilit-yonetici.test.ts` yük altında ölçüldü, değişmedi (K-Y9-19). `ci` kanıtı ara gönderimde
+okunur (K-Y9-4, K-Y9-22). Y9-2'ye girdiler: K-Y9-15'in yeniden sorulması ve ağır yükte istemci aracının yerel bağlantı
+zaman aşımı (`PGCONNECT_TIMEOUT`). Masaüstü `vitest` tabanı 108 dosya / 2 162 testtir (yukarıdaki tablodaki 2 161, Y8-10'un
+son test eklemesinden önceki sayımdır). Sonraki karar numarası K-Y9-24.
+
 ## Paket onayları
 
 Yeni npm paketi YOK. Tek olası dış indirme: electron-builder'ın program dosyasına simge yazarken kullandığı yardımcı

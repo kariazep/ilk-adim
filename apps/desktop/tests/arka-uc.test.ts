@@ -1385,6 +1385,13 @@ describe('arkaUcuBaslat — oturum sonu yardımcısı (tohumsuz kök)', () => {
       const { yanit } = await oturumSonuSorusuGonder(pid);
       expect(yanit).not.toBe(0);
 
+      // Yardımcı yanıtı en çok 4 sn tutar (tasarım). Yavaş makinede kapanış daha uzun sürebilir: test kapanışın
+      // bittiğini gözler (postmaster.pid kalkar), öyle ölçer.
+      const son = Date.now() + 60_000;
+      while (fs.existsSync(path.join(yollar.pgKumesi, 'postmaster.pid'))) {
+        if (Date.now() > son) throw new Error('küme 60 saniyede durmadı (postmaster.pid duruyor)');
+        await new Promise((c) => setTimeout(c, 100));
+      }
       expect(kumeDurumu(yollar)).toBe('shut down');
       expect(fs.existsSync(path.join(yollar.pgKumesi, 'postmaster.pid'))).toBe(false);
       const yeni = fs.readFileSync(pgLog).subarray(oncekiBoyut).toString('utf8');

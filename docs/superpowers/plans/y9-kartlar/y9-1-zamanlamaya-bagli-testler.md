@@ -260,3 +260,105 @@ Yok. (Karar: K-Y9-15; onaylar: kart, commit.)
   `ilkadim-nobetci.exe` 0.
 - **2026-12-23 — onay (kullanıcı).** Kart K-Y9-15 = (a) ile onaylandı; kartın ve lider aracının tek commit olarak yerel
   `dev`e alınması da onaylandı (gönderim yok).
+- **2026-12-23 — koşu ana klasöre taşındı (lider).** Kartı yazan oturum ve ardılı çalışma ağacında doğdu (telefondan
+  açılan oturumu uygulama çalışma ağacına koyuyor); oradan ana klasör düzenlenemediği için P1 yürümedi (yalnız taban:
+  `16 passed (16)`, 53 sn; dosya değişmedi). Koşu ana klasördeki lider oturumundan sürdü: kimlik `claude-fable-5-2` /
+  `high`, HEAD `dbdbef9d`, çalışma ağacı temiz, kalan süreç 0, `%TEMP%` `ilkadim-*` 159. P1 işçisi ana klasörde açıldı
+  (`claude-opus-5-6`, `high`; `get_session` ile doğrulandı). Kullanıcı isteğiyle artık oturumlar arşivlendi (üçü; çalışma
+  ağacındaki üç lider oturumunu uygulama "canlı iş var" diyerek reddetti — kullanıcıya bırakıldı).
+- **2026-12-23 — P1 durdu, YT-2 genişledi (kullanıcı onayı "Evet, ekle").** İşçi adım 1 – 5'i yazdı (bakım işinin
+  kapatılması ve yeniden açılış iddiası; yüksüz `16 passed (16)`). YT-4'ün 5 turunda 2 düşüş (tur 2 ve 5; süreler 183,
+  187, 202, 182, 187 sn): ikisinde de yalnız "YG-3 — yedek sürerken yazılan satırdan sonra true", testin son
+  `kapanistaGerekliMi()` iddiasında `expected false to be true` (lider tur günlüklerini okudu). İşçi düzeltme yapmadı,
+  durdu ve sordu. **Teşhis (lider, kaynaktan):** test `y.durum().suren !== null` olunca satır yazıyor; ürün `suren`i
+  değişiklik izini okumadan ÖNCE dolduruyor (`yonetici.ts` `yedekIs`: `surerken('dokum', …)` → sonra `izOku()`; `al.ts`
+  adım sırası `dokum` → `dosyalar`). Yük altında yazma iz okumasından önce bitiyor, satır yedeğin içine giriyor ve ürün
+  doğru olarak "yedek gerekmez" diyor. Bakım işinden ayrı, ikinci bir test yarışıdır; ürün kusuru değildir. Koşucudaki
+  düşüşlerle aynı iddia değildir (onlar ilk `false` iddiasındaydı). **Ek iş:** aynı testte bekleme koşulu
+  `y.durum().suren === 'dosyalar'` olur (tek satır ve kısa yorumu); iddialar, başlıklar, yardımcılar ve ürün kodu
+  değişmez. **YT-2'nin yeni hâli:** fark yalnız adım 3, adım 4 ve bu bekleme koşulu. Dosya listesi ve paket sayısı
+  değişmedi. Sonraki karar numarası K-Y9-24 (değişmedi).
+- **2026-12-23 — P1 işçi raporu ve lider ölçümü.** İşçi: bekleme koşulu değişti; yüksüz `16 passed (16)`; yük altında 5
+  tur `YINELEME tur=5 dusen=0 yuk=16` (207, 194, 192, 191, 200 sn); YT-1 kırmızı kanıtı 3 / 3 (bakım işi sıklaştırılınca
+  `expected true to be false`; süreler 33,5 / 33,5 / 34,4 sn — işçinin beyanı, lider yeniden üretmedi). Lider: sahiplik
+  tek dosya (`tests/yedek-yonetici.test.ts`, +10 / −1), ürün farkı 0, ölçüm kalıntısı 0, test sayısı 16; fark üç yerde
+  (bakım işinin kapatılması ve yorumu; "durdur → aç" testinde yeniden açılıştan sonra `show autovacuum` iddiası; bekleme
+  koşulu ve yorumu); YT-3 `16 passed (16)` 48 sn; typecheck 0; lint 0; satır atıf üç kip `"isaretsiz":0`; süreç 0;
+  `%TEMP%` `ilkadim-*` 159 (değişmedi).
+- **2026-12-23 — YT-4 lider koşusu: 20 turda 2 düşüş (16:27 – 17:30).** `YINELEME tur=20 dusen=2 yuk=16`; 18 tur geçti
+  (178 – 202 sn). Düşen iki tur hedef iddialarda DEĞİL: **tur 14** — `beforeAll` içinde arka uç açılırken
+  `GocHatasi: migration uygulanamadı: 20260923220000_g85_import_staff.sql` (`goc.ts` `psqlBasarili`: `psql` çıkış kodu
+  sıfır değil; 16 test atlandı, 152 sn) · **tur 20** — ilk YG-3 testinde ilk `y.al('elle')` sonucu
+  `{ tamam: false, hata: 'bilinmeyen' }` (test 19,5 sn sürdü; öbür 15 test geçti). İkisi de PostgreSQL istemci aracının
+  (psql, pg_dump) başarısız dönmesidir. Hedef iddialar (yedekten sonraki `false` iddiaları ve "yedek sürerken yazılan
+  satır" iddiası) 20 turda da, işçinin son 5 turunda da düşmedi. **Olası neden (ölçülmedi):** istemci araçlarının
+  bağlantı süre sınırı 15 sn'dir (`surec/postgres.ts`, `PGCONNECT_TIMEOUT`); 16 iş parçacıklı yükte bağlantı kurulamayıp
+  sınır aşılmış olabilir — tur 20'deki 19,5 sn bu sınırla uyumludur; aracın hata çıktısı günlüğe yazılmadığı için
+  kanıtlanamadı (testin geçici kökü silindi). Kalan süreç 0. **YT-4'ün "düşen 0" ölçütü karşılanmadı; karar kullanıcıda.**
+- **2026-12-23 — karar (kullanıcı): "Önce nedeni ölç".** P1 kabulü ve P2 bekler. **Ek ölçüm işi (aynı P1 işçisi, aynı
+  tek dosya; ürün kodu değişmez):** `tests/yedek-yonetici.test.ts` içine GEÇİCİ bir ölçüm testi yazılır: ürünün kendi
+  istemci yolundan (`pg.psql`; bağlantı süre sınırı aynı) art arda çok sayıda küçük sorgu atılır; her çağrının süresi, çıkış
+  kodu ve başarısız çağrının hata çıktısının ilk satırı kaydedilir. Yük altında (16) en çok 5 tur. Karar kuralı: başarısız
+  çağrı yakalanırsa hata çıktısı nedeni adlandırır; yakalanmazsa en büyük süre ve dağılım raporlanır, deneme uzatılmaz.
+  Ölçümden sonra dosyanın farkı ölçümden önceki farkla bayt bayt aynı olmalıdır (ÖT-3). Ölçütler: ÖT-1 turların özet
+  satırları · ÖT-2 karar kuralının sonucu · ÖT-3 fark aynı · ÖT-4 süreç 0 ve `%TEMP%` `ilkadim-*` sayısı.
+- **2026-12-23 — ek ölçümün sonucu.** Yüksüz 3 000 `psql` çağrısı: başarısız 0, en uzun 175 ms, ortanca 56 ms (işçinin
+  beyanı). Yük altında (16) 5 tur, 15 000 çağrı (lider ölçüm dosyasını okudu): **1 başarısız** — `connection to server at
+  "127.0.0.1" … failed: timeout expired`, çıkış kodu 2, 34 787 ms. Aynı turda iki çağrı daha 15 sn'yi aştı ama başarılı
+  döndü (18 565 ve 15 161 ms). Öbür dört turda en uzun çağrı 807 – 4 784 ms; ortanca 91 – 252 ms. **Sonuç:** ağır yükte
+  istemci aracının yerel bağlantısı seyrek olarak takılıp zaman aşımıyla düşebiliyor; genel bir yavaşlık değildir.
+  **Kanıtlanmayanlar:** tur 14 ve tur 20'nin bu nedenle düştüğü (iki günlükte de `timeout expired` geçmiyor; belirtiler
+  uyumlu, kanıt değil) · `pg_dump` yolu (yalnız `psql` ölçüldü) · takılmanın kök nedeni · 15 sn'lik ayara karşın çağrının
+  neden 34,8 sn sürdüğü. Ölçüm testi kaldırıldı; dosyada ölçüm kalıntısı 0, test sayısı 16, ürün farkı 0, kalan süreç 0,
+  `%TEMP%` `ilkadim-*` 159. **YT-4 kararı kullanıcıda.**
+- **2026-12-23 — P1 KABUL EDİLDİ, sapmayla (kullanıcı: "Evet, sapmayla kabul").** YT-4'ün yeni hâli: yük altında 20 turda
+  **hedef iddialarda düşüş 0** (karşılandı). Hedef dışı iki düşüş (tur 14, tur 20) kayıtlıdır; nedenleri kanıtlanmadı.
+  **Aynı kural P2'nin yük koşularına da uygulanır (AT-2, AT-4):** hedef testte iddia düşüşü 0; hedef dışı düşüş
+  günlüğünden okunur, iletisiyle raporlanır ve hedef sayılmaz; hangisi olduğu belirsizse işçi durur. **Y9-2 girdisi:** ağır
+  yükte istemci aracının yerel bağlantısı seyrek olarak zaman aşımıyla düşebiliyor (`surec/postgres.ts`
+  `PGCONNECT_TIMEOUT`); çok yavaş bilgisayarda yedek "bilinmeyen hata" ile, ilk kurulum ya da güncelleme migration
+  adımında başarısız olabilir. Y9-2 kartı yazılırken seçenekleriyle sorulur (`pg_dump` yolu ve kök neden ölçülmedi).
+- **2026-12-24 — koşu sürdü, P2 açıldı (lider).** Yeni lider oturumu ana klasörde: kimlik `claude-fable-5-2` / `high`,
+  HEAD `dbdbef9d`, çalışma ağacında yalnız P1 dosyası ve bu kart, ürün farkı 0, kalan süreç 0, `%TEMP%` `ilkadim-*` 159.
+  P2 işçisi ana klasörde açıldı (`claude-opus-5-6`, `high`; `get_session` ile doğrulandı). Brief'e P1'de alınan yük
+  kuralı girdi (hedef testte iddia düşüşü 0; hedef dışı düşüş sınıflanır ve raporlanır).
+- **2026-12-24 — P2 işçi raporu ve lider ölçümü.** İşçi: oturum sonu testine `postmaster.pid` kalkana dek bekleyen döngü
+  ve yorumu eklendi (100 ms aralık; 60 sn'de `küme 60 saniyede durmadı (postmaster.pid duruyor)` hatası). "DUR" kuralı
+  tetiklenmedi; 25 yük turunda düşen 0, hedef dışı düşüş de yok. **AT-1** (lider tur günlüklerinden okudu): yük altında
+  kapanış 3 952, 1 685, 1 718, 2 857, 3 366 ms; beşinde de olay `pid-kalkti`, durum `shut down`; yüksüz tek koşuda
+  1 536 ms (işçinin beyanı). En uzun değer yardımcının 4 000 ms sınırına 48 ms uzaktadır: koşucudaki düşüşün açıklamasıyla
+  (Kanıt 1, 6) uyumludur. `sure-asildi` yerelde yine üretilemedi; yeni döngünün uzun beklediği bir durum yerelde
+  görülmedi — düzeltmenin koşucudaki etkisi ara gönderimde okunur (K-Y9-22). İlk beş tur ölçüm satırı vermedi (vitest
+  geçen testin `console.log` çıktısını gizledi); ölçüm `--reporter=default --silent=false` ile yeniden koşuldu (ek beş
+  tur; ikisinde de düşen 0). **AT-3** (günlükten): `birakilma` 2,49 · 955,95 · 1,85 · 2,80 · 2,77 ms; en büyüğü
+  < 1 500 ms → "YY-6, YG-7" testi DEĞİŞMEDİ (K-Y9-19: kapanmış). **AT-4** (günlükten): `kilit-yonetici` 5 turda düşen 0,
+  her turda 50 / 50 (103 – 113 sn) → dosya DEĞİŞMEDİ (K-Y9-19: kapanmış). **AT-2** işçi: `YINELEME tur=5 dusen=0 yuk=16`
+  (56 – 71 sn). **AT-5** işçi: `61 passed (61)`, 825 sn (kartın öngörüsü 7 – 8 dk idi; neden ölçülmedi). Lider: sahiplik
+  tek dosya (`tests/arka-uc.test.ts`, +7 / −0), `tests/kilit-yonetici.test.ts` farkı 0, ürün farkı 0, `OLCUM` ve
+  `console.log` kalıntısı 0; bekleme hiçbir iddianın yerine geçmiyor (`shut down` iddiası döngüden sonra koşuyor, sonraki
+  iddialar yardımcının hangi olayla döndüğüne bağlı değil); typecheck 0; lint 0; satır atıf üç kip `"isaretsiz":0`;
+  süreç 0; `%TEMP%` `ilkadim-*` 159 (işçi kendi oluşturduğu 210 boş klasörü sildi).
+- **2026-12-24 — AT-2 lider koşusu: 20 turda düşen 0 (20:38 – 21:02).** `YINELEME tur=20 dusen=0 yuk=16`; turlar
+  53 – 111 sn. Hedef dışı düşüş de çıkmadı. Sonda kalan süreç 0. **P2 KABUL EDİLDİ.**
+- **2026-12-24 — tam kapılar yeşil (lider; işçiler boşta, 21:02 – 22:11).** `apps/web`: `npx tsc --noEmit` 0 ·
+  `npm run lint` 0 · `npx vitest run` 412 dosya / 7 524 test geçti (117 sn) · `npm run build` 0. `apps/desktop`:
+  `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run` **108 dosya / 2 162 test geçti, atlanan 0, düşen 0**
+  (1 187,5 sn) · `npm run pgtap-kur` `PGTAP_KUR_OK dosya=2 surum=1.3.3` · gömülü pgTAP
+  `PGTAP dosya=116 kirilan=0 toplam=4957 gecen=4957 basarisiz=0 veriDegisti=0` · `npm run duman`
+  `DUMAN_OK electron=45.7.0` · `npm run e2e` **201 geçti** (43,8 dk). AT-5 lider tarafında bu tam koşuda ölçüldü
+  (`tests/arka-uc.test.ts` dosyasının tamamı yeşil). Ürün farkı 0 satır
+  (`git diff --name-only -- apps/desktop/src apps/web packages supabase`); çalışma ağacında yalnız iki test dosyası ve bu
+  kart; sonda kalan süreç 0; `%TEMP%` `ilkadim-*` 159 (lider koşularının bıraktığı 200 boş klasör silindi).
+  `graphify update .` koşuldu.
+  - **Sayım düzeltmesi (kart yazım hatası, lider).** "Lider adımları" 4'teki beklenen "2 161 geçen + 1 atlanan" GitHub
+    koşucusunun biçimidir: koşucunun kod sayfası 1252 olduğundan Türkçe program yolu testi orada atlanır. Bu bilgisayarın
+    kod sayfası 1254'tür (kayıt defterinden ölçüldü) ve koşullu iki test de koşar: yerelde doğru beklenen **2 162 geçen,
+    atlanan 0**dır. Y8 tabanındaki "2 161", Y8-10 Evre C'nin eklediği son testten (commit `07e92f29`, bir test) önceki
+    yerel koşunun sayımıdır. Bu koşuda test eklenmedi ve silinmedi (iki dosyanın farkında test tanımı satırı 0).
+- **2026-12-24 — Y9-1 kapanış belgeleri yazıldı; commit onayı kullanıcıda.** Aşama planına Y9-1 paragrafı,
+  `teknik-mimari.md` §19'a Y9-1 satırı (K-Y9-15'in "bilinen davranış" kaydı) ve hafıza yazıldı. Gönderim yok (K-Y9-22).
+  **Açık kalanlar:** (1) `sure-asildi` yerelde üretilemedi; oturum sonu düzeltmesinin koşucudaki etkisi ara gönderimde
+  okunur ve bu karta eklenir (K-Y9-4, K-Y9-22). (2) P1'in yük koşusundaki hedef dışı iki düşüşün (tur 14, tur 20) nedeni
+  kanıtlanmadı. (3) İşçinin AT-5 koşusunun 825 sn sürmesinin nedeni ölçülmedi. **Y9-2 girdileri:** K-Y9-15'in ürün
+  davranışı seçenekleriyle yeniden sorulur; ağır yükte istemci aracının yerel bağlantısının zaman aşımı
+  (`PGCONNECT_TIMEOUT`) seçenekleriyle sorulur.
