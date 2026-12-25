@@ -45,7 +45,7 @@ export function surumNotu(metin: string, surum: string): string {
   return not;
 }
 
-/** Dağıtım deposunda bu sürümün kaydı (taslak ya da yayımlanmış) var mı (L-1). */
+/** Okunan sürüm listesinde bu sürümün kaydı (taslak ya da yayımlanmış) var mı (L-1). */
 export function surumVarMi(surumler: ReadonlyArray<{ tag_name: string }>, surum: string): boolean {
   return surumler.some((s) => s.tag_name === `v${surum}`);
 }

@@ -139,10 +139,10 @@ describe('agIstegiKarari', () => {
   });
 });
 
-// Y8-5 kartı L4, G9: güncelleme kütüphanesinin oturum bölümündeki istekler. Yalnız dağıtım deposunun github.com
+// Y8-5 kartı L4, G9: güncelleme kütüphanesinin oturum bölümündeki istekler. Yalnız güncelleme deposunun github.com
 // adresleri ve sunucu adı .githubusercontent.com ile biten HTTPS adresleri; test kipinde yalnız verilen yerel köken.
 describe('guncellemeIstegiKarari', () => {
-  const DEPO = 'https://github.com/kariazep/ilk-adim-kurulum';
+  const DEPO = 'https://github.com/kariazep/ilk-adim';
 
   it('GN-21: deponun releases.atom, releases/latest ve releases/download adresleri izin', () => {
     for (const url of [
@@ -165,26 +165,27 @@ describe('guncellemeIstegiKarari', () => {
     }
   });
 
-  it('GN-21: başka depo, http, benzer ad, api.github.com, port, kullanıcı bilgisi ve bozuk adres engel', () => {
+  it('GN-21: eski dağıtım deposu, başka depo, http, benzer ad, api.github.com, port, kullanıcı bilgisi ve bozuk adres engel', () => {
     for (const url of [
+      'https://github.com/kariazep/ilk-adim-kurulum/releases/latest',
       'https://github.com/kariazep/baska-depo/releases/latest',
-      'https://github.com/baska/ilk-adim-kurulum/releases/latest',
-      'https://github.com/kariazep/ilk-adim-kurulum-sahte/releases/latest',
-      'https://github.com/kariazep/ilk-adim-kurulum',
-      'https://github.com/kariazep/ilk-adim-kurulum/../baska-depo/releases/latest',
-      'https://github.com/kariazep/ilk-adim-kurulum/%2e%2e/baska-depo/releases/latest',
+      'https://github.com/baska/ilk-adim/releases/latest',
+      'https://github.com/kariazep/ilk-adim-sahte/releases/latest',
+      'https://github.com/kariazep/ilk-adim',
+      'https://github.com/kariazep/ilk-adim/../baska-depo/releases/latest',
+      'https://github.com/kariazep/ilk-adim/%2e%2e/baska-depo/releases/latest',
       'https://github.com/',
-      'http://github.com/kariazep/ilk-adim-kurulum/releases/latest',
-      'https://github.com.ornek.com/kariazep/ilk-adim-kurulum/releases/latest',
+      'http://github.com/kariazep/ilk-adim/releases/latest',
+      'https://github.com.ornek.com/kariazep/ilk-adim/releases/latest',
       'https://githubusercontent.com.ornek.com/x',
       'https://githubusercontent.com/x',
       'http://release-assets.githubusercontent.com/x',
       'https://release-assets.githubusercontent.com:8443/x',
-      'https://api.github.com/repos/kariazep/ilk-adim-kurulum/releases',
-      'https://www.github.com/kariazep/ilk-adim-kurulum/releases/latest',
-      'https://kullanici@github.com/kariazep/ilk-adim-kurulum/releases/latest',
-      'https://github.com:444/kariazep/ilk-adim-kurulum/releases/latest',
-      'wss://github.com/kariazep/ilk-adim-kurulum/',
+      'https://api.github.com/repos/kariazep/ilk-adim/releases',
+      'https://www.github.com/kariazep/ilk-adim/releases/latest',
+      'https://kullanici@github.com/kariazep/ilk-adim/releases/latest',
+      'https://github.com:444/kariazep/ilk-adim/releases/latest',
+      'wss://github.com/kariazep/ilk-adim/',
       'http://127.0.0.1:54490/besleme/latest.yml',
       'https://ornek.com/',
       'bozuk',

@@ -238,7 +238,7 @@ const IZINLI_SUNUCULAR: ReadonlyMap<string, SunucuIzni> = new Map([
   // Kura rastgeleliği (drand); yalnız HTTPS.
   ['api.drand.sh', { semalar: new Set(['https']) }],
   ['drand.cloudflare.com', { semalar: new Set(['https']) }],
-  // Güncelleme denetimi (Y8-5 kartı L4): dağıtım deposunun adresleri; yalnız HTTPS.
+  // Güncelleme denetimi (Y8-5 kartı L4; Y9-1b, K-Y9-24): kaynak deponun sürümler sayfasının adresleri; yalnız HTTPS.
   ['github.com', { semalar: new Set(['https']) }],
   // Yerel ağ geçidi ve PostgREST; yalnız HTTP.
   ['127.0.0.1', { semalar: new Set(['http']) }],

@@ -2,6 +2,10 @@
 
 Her sürümün notu programın Güncelleme sayfasında okula görünür: sade Türkçe yazılır, teknik terim kullanılmaz.
 
+## 0.9.2
+
+Deneme sürümü. Güncellemelerin yeni adresten alınması denemesi için hazırlandı; okullara dağıtılmaz.
+
 ## 0.9.1
 
 Deneme sürümü. Güncelleme denemesi için hazırlandı; okullara dağıtılmaz.

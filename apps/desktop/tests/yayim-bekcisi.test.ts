@@ -1,17 +1,19 @@
-// Yayım iş akışı bekçisi (Y8-8 kartı A1, A3, L-3, L-4, L-6, L-7): `.github/workflows/yayim.yml` kartın arayüzünden sapmaz.
+// Yayım iş akışı bekçisi (Y8-8 kartı A1, A3, L-3, L-4, L-6, L-7; izin ve jeton düzeni Y9-1b kartı K-Y9-29):
+// `.github/workflows/yayim.yml` kartların arayüzünden sapmaz.
 // Yöntem `ci-bekcisi.test.ts` ile aynıdır: dosya metin olarak okunur (YAML kütüphanesi yok), kurallar saf `denetle`
 // işleviyle ölçülür, işlev gerçek dosyaya ve her kural için gerçek dosyadan bozularak üretilen örneğe uygulanır; bozulmuş
 // örnek yalnız gerçek dosyada OLMAYAN ihlali taşıyınca geçer.
 //
-// Kurallar: tetikleyici yalnız `main` dalına ve `deneme-*` etiketine push · izin yalnız `contents: read` · `concurrency`
-// A1'deki gibi · iki iş, bu sırayla (kartın koşu kaydı, "Ek paket — yükleme ayrı işte"; L-3'ün düzeltilmiş hâli):
+// Kurallar: tetikleyici yalnız `main` dalına ve `deneme-*` etiketine push · üstteki izin yalnız `contents: read`; `taslak`
+// işinin kendi izni yalnız `contents: write`; `derleme` işi izin bloğu taşımaz (salt okur) · `concurrency` A1'deki gibi ·
+// iki iş, bu sırayla (kartın koşu kaydı, "Ek paket — yükleme ayrı işte"; L-3'ün düzeltilmiş hâli):
 // `derleme` (`windows-2025`, 30 dakika) kurucuyu üretir ve yalnız üç varlığı `kurucu` adlı çıktıya koyar; `taslak`
 // (`windows-2025`, 10 dakika, `needs: derleme`) o üç dosyayı alır ve taslağı açar · her işin adım adları, sırası,
-// klasörleri, komutları ve eylem seçenekleri kartın tablosundaki gibi · jeton (`secrets.` tam iki kez, ikisi de `GH_TOKEN`
-// adıyla `DAGITIM_JETONU`) yalnız `derleme`nin `Ön denetim` adımında ve `taslak`ın `Taslak sürüm` adımında; `Ön denetim`den
-// önce komut koşan adım yok; `derleme`de başka adım ve işin kendi ortamı gizli değer almaz · `taslak` işinde `npm` ve `npx`
+// klasörleri, komutları ve eylem seçenekleri kartın tablosundaki gibi · jeton iş akışının kendi jetonudur ve tek yazımla
+// verilir (`secrets.` tam iki kez, ikisi de `GH_TOKEN` adıyla `GITHUB_TOKEN`; `github` bağlamından okunmaz);
+// yalnız `derleme`nin `Ön denetim` adımında ve `taslak`ın `Taslak sürüm` adımında; `Ön denetim`den önce komut koşan adım yok; `derleme`de başka adım ve işin kendi ortamı gizli değer almaz · `taslak` işinde `npm` ve `npx`
 // hiç geçmez (jetonu gören adımdan önce yalnız özetle sabitlenmiş üç eylem koşar) · `Paket çıktısı` tam üç dosya yolu taşır,
-// paket klasörünün tamamını vermez · iş akışının kendi jetonu geçmez · `run:` satırlarında ifade yok · yasak listesi (koşul,
+// paket klasörünün tamamını vermez · `run:` satırlarında ifade yok · yasak listesi (koşul,
 // hatayı yutan adım, önbellek, paketleyicinin yayım bayrağı ve adı, öbür tetikleyiciler) tüm metne, yorumlar dahil, iki işe
 // birden uygulanır · iki `Kaynak` adımı da kimlik bilgisini diskte bırakmaz · eylemler yalnız dördü ve A3'teki özet + sürüm
 // yorumuyla · her `npm run <ad>` betiği adımın klasöründeki package.json'da var · sekme karakteri yok.
@@ -34,7 +36,7 @@ const betikler = (dizin: string): ReadonlySet<string> | undefined => {
 const TETIKLEYICI = ['push:', 'branches: [main]', "tags: ['deneme-*']"];
 const CONCURRENCY = ['group: yayim', 'cancel-in-progress: false'];
 const KOSUCU = 'windows-2025';
-const JETON_SATIRI = '          GH_TOKEN: ${{ secrets.DAGITIM_JETONU }}';
+const JETON_SATIRI = '          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}';
 const KIMLIK_SATIRI = '          persist-credentials: false';
 const PAKET_KLASORU = 'apps/desktop/.bin/paket';
 // Yalnız üç varlık yüklenir; açılmış program klasörü (`win-unpacked`) ve paketleyicinin ara dosyaları yüklenmez.
@@ -63,6 +65,8 @@ interface BeklenenIs {
   ad: string;
   sure: number;
   ihtiyac?: string;
+  /** İşin kendi `permissions:` bloğu; yoksa iş üstteki salt okur izinle koşar. */
+  izin?: string;
   adimlar: readonly BeklenenAdim[];
 }
 const KAYNAK: BeklenenAdim = { ad: 'Kaynak', eylem: 'actions/checkout', secenekler: ['persist-credentials: false'] };
@@ -97,6 +101,7 @@ const ISLER: readonly BeklenenIs[] = [
     ad: 'taslak',
     sure: 10,
     ihtiyac: 'derleme',
+    izin: 'contents: write',
     adimlar: [
       KAYNAK,
       NODE,
@@ -116,7 +121,6 @@ const YASAKLAR: readonly { ad: string; desen: RegExp; ornek: string }[] = [
   { ad: '--publish', desen: /--publish/i, ornek: '        run: npx paket --publish always' },
   { ad: 'paketleyici', desen: new RegExp(PAKETLEYICI, 'i'), ornek: `        run: npx ${PAKETLEYICI} --win` },
   { ad: 'github.token', desen: /github\.token/i, ornek: '          GH_TOKEN: ${{ github.token }}' },
-  { ad: 'GITHUB_TOKEN', desen: /GITHUB_TOKEN/i, ornek: '          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}' },
   { ad: 'pull_request', desen: /pull_request/i, ornek: '  pull_request:' },
   { ad: 'workflow_dispatch', desen: /workflow_dispatch/i, ornek: '  workflow_dispatch:' },
   { ad: 'schedule', desen: /\bschedule\b/i, ornek: '  schedule:' },
@@ -156,6 +160,19 @@ const blok = (metin: string, anahtar: string): string[] | undefined => {
     if (satir.trim() !== '' && !satir.trim().startsWith('#')) sonuc.push(satir.trim());
   }
   return sonuc;
+};
+
+/** İşin kendi `permissions:` bloğunun yorum dışı satırları (kırpılmış, `|` ile bitişik); blok yoksa `undefined`. */
+const isIzni = (ust: string): string | undefined => {
+  const satirlar = ust.split('\n');
+  const bas = satirlar.findIndex((s) => /^ {4}permissions:/.test(s));
+  if (bas < 0) return undefined;
+  const sonuc = [satirlar[bas].slice('    permissions:'.length).trim()];
+  for (const satir of satirlar.slice(bas + 1)) {
+    if (/^ {0,4}\S/.test(satir)) break;
+    if (satir.trim() !== '' && !satir.trim().startsWith('#')) sonuc.push(satir.trim());
+  }
+  return sonuc.filter((s) => s !== '').join('|');
 };
 
 const isleriAyir = (metin: string): Is[] => {
@@ -237,7 +254,8 @@ const denetle = (g: Girdi): string[] => {
   if (blok(metin, 'on')?.join('|') !== TETIKLEYICI.join('|')) ihlaller.push('tetikleyici');
 
   const izinSayisi = metin.match(/^\s*permissions:/gm)?.length ?? 0;
-  if (izinSayisi !== 1 || blok(metin, 'permissions')?.join('|') !== 'contents: read') ihlaller.push('izin');
+  const beklenenIzinSayisi = 1 + ISLER.filter((i) => i.izin !== undefined).length;
+  if (izinSayisi !== beklenenIzinSayisi || blok(metin, 'permissions')?.join('|') !== 'contents: read') ihlaller.push('izin');
 
   const esZamanlilikSayisi = metin.match(/^\s*concurrency:/gm)?.length ?? 0;
   if (esZamanlilikSayisi !== 1 || blok(metin, 'concurrency')?.join('|') !== CONCURRENCY.join('|')) {
@@ -253,6 +271,7 @@ const denetle = (g: Girdi): string[] => {
     if (/^ {4}runs-on:\s*(\S+)\s*$/m.exec(ust)?.[1] !== KOSUCU) ihlaller.push(`kosucu:${beklenenIs.ad}`);
     if (/^ {4}timeout-minutes:\s*(\d+)\s*$/m.exec(ust)?.[1] !== String(beklenenIs.sure)) ihlaller.push(`sure:${beklenenIs.ad}`);
     if (/^ {4}needs:\s*(.*?)\s*$/m.exec(ust)?.[1] !== beklenenIs.ihtiyac) ihlaller.push(`needs:${beklenenIs.ad}`);
+    if (isIzni(ust) !== beklenenIs.izin) ihlaller.push(`izin:${beklenenIs.ad}`);
 
     const adimlar = is?.adimlar ?? [];
     if (adimlar.map((a) => a.ad ?? '').join('|') !== beklenenIs.adimlar.map((a) => a.ad).join('|')) {
@@ -346,6 +365,8 @@ const isteDegistir = (metin: string, isAdi: string, eski: string | RegExp, yeni:
   const son = sonraki < 0 ? metin.length : bas + 1 + sonraki;
   return metin.slice(0, bas) + degistir(metin.slice(bas, son), eski, yeni) + metin.slice(son);
 };
+// Eski kişisel jetonun adı iki parçadan kurulur: ad depoda aranınca yalnız gerçek bir kullanım bulunsun.
+const ESKI_JETON_ADI = 'DAGITIM' + '_JETONU';
 /** Bir adımın ortamındaki jetonu kaldırır. */
 const jetonuKaldir = (metin: string, komut: string): string =>
   degistir(metin, `        env:\n${JETON_SATIRI}\n        run: ${komut}`, `        run: ${komut}`);
@@ -360,12 +381,37 @@ const BOZUK_ORNEKLER: readonly { ad: string; ihlal: string; boz: (metin: string)
     ihlal: 'tetikleyici',
     boz: (m) => degistir(m, "    tags: ['deneme-*']\n", "    tags: ['deneme-*']\n  workflow_dispatch:\n"),
   },
-  { ad: 'izin genişler', ihlal: 'izin', boz: (m) => degistir(m, /^ {2}contents: read$/m, '  contents: write') },
-  { ad: 'izine ikinci hak eklenir', ihlal: 'izin', boz: (m) => degistir(m, /^ {2}contents: read$/m, '  contents: read\n  id-token: write') },
+  { ad: 'üstteki izin yazmaya genişler', ihlal: 'izin', boz: (m) => degistir(m, /^ {2}contents: read$/m, '  contents: write') },
+  { ad: 'üstteki izne ikinci hak eklenir', ihlal: 'izin', boz: (m) => degistir(m, /^ {2}contents: read$/m, '  contents: read\n  id-token: write') },
   {
-    ad: 'işe ayrı izin bloğu eklenir',
+    ad: 'derleme işine izin bloğu eklenir',
+    ihlal: 'izin:derleme',
+    boz: (m) => isteDegistir(m, 'derleme', `runs-on: ${KOSUCU}`, `runs-on: ${KOSUCU}\n    permissions:\n      contents: write`),
+  },
+  {
+    ad: 'derleme işine adımlardan sonra izin bloğu eklenir',
     ihlal: 'izin',
-    boz: (m) => degistir(m, `runs-on: ${KOSUCU}`, `runs-on: ${KOSUCU}\n    permissions:\n      contents: write`),
+    boz: (m) => degistir(m, /^ {2}taslak:$/m, '    permissions:\n      contents: write\n  taslak:'),
+  },
+  {
+    ad: 'taslak işinin izin bloğu kalkar',
+    ihlal: 'izin:taslak',
+    boz: (m) => isteDegistir(m, 'taslak', /^ {4}permissions:\n {6}contents: write\n/m, ''),
+  },
+  {
+    ad: 'taslak iznine ikinci hak eklenir',
+    ihlal: 'izin:taslak',
+    boz: (m) => isteDegistir(m, 'taslak', /^ {6}contents: write$/m, '      contents: write\n      id-token: write'),
+  },
+  {
+    ad: 'taslak izni okumaya iner',
+    ihlal: 'izin:taslak',
+    boz: (m) => isteDegistir(m, 'taslak', /^ {6}contents: write$/m, '      contents: read'),
+  },
+  {
+    ad: 'taslak izni bütün haklara açılır',
+    ihlal: 'izin:taslak',
+    boz: (m) => isteDegistir(m, 'taslak', /^ {4}permissions:\n {6}contents: write$/m, '    permissions: write-all'),
   },
   { ad: 'eşzamanlı koşu iptal edilir', ihlal: 'concurrency', boz: (m) => degistir(m, 'cancel-in-progress: false', 'cancel-in-progress: true') },
   { ad: 'eşzamanlılık grubu dala bağlanır', ihlal: 'concurrency', boz: (m) => degistir(m, 'group: yayim', 'group: yayim-${{ github.ref }}') },
@@ -579,7 +625,12 @@ const BOZUK_ORNEKLER: readonly { ad: string; ihlal: string; boz: (metin: string)
     },
   },
   { ad: 'jeton başka adla verilir', ihlal: 'jeton-bicim', boz: (m) => degistir(m, JETON_SATIRI, JETON_SATIRI.replace('GH_TOKEN', 'JETON')) },
-  { ad: 'başka gizli değer okunur', ihlal: 'jeton-bicim', boz: (m) => degistir(m, JETON_SATIRI, JETON_SATIRI.replace('DAGITIM_JETONU', 'BASKA_JETON')) },
+  { ad: 'başka gizli değer okunur', ihlal: 'jeton-bicim', boz: (m) => degistir(m, JETON_SATIRI, JETON_SATIRI.replace('GITHUB_TOKEN', ESKI_JETON_ADI)) },
+  {
+    ad: 'jeton github bağlamından okunur',
+    ihlal: 'yasak:github.token',
+    boz: (m) => degistir(m, JETON_SATIRI, JETON_SATIRI.replace('secrets.GITHUB_TOKEN', 'github.token')),
+  },
   {
     ad: 'jeton komut satırına girer',
     ihlal: 'run-ifade',

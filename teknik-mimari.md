@@ -7989,21 +7989,24 @@ doğrulaması) repo dışı olduğundan HÂLÂ AÇIK.
 
 ### 12.5 `yayim.yml` — yayım hattı (YENİ, Y8-8 — 2026-12-21)
 
-Kurucu geliştirme bilgisayarında değil GitHub'ın Windows koşucusunda derlenir ve dağıtım deposunda
-(`kariazep/ilk-adim-kurulum`, `apps/desktop/src/cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU`) TASLAK sürüm olarak bekler;
-yayımlama düğmesine ("Publish release") yalnız kullanıcı basar (K-YW-52, K-Y8-15). Bağlayıcı kaynak
+Kurucu geliştirme bilgisayarında değil GitHub'ın Windows koşucusunda derlenir ve kaynak deponun sürümler
+sayfasında (`kariazep/ilk-adim`, `apps/desktop/src/cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU`) TASLAK sürüm olarak
+bekler (K-Y9-24, 2026-12-24; ondan önce eski dağıtım deposundaydı, `kariazep/ilk-adim-kurulum`); yayımlama düğmesine
+("Publish release") yalnız kullanıcı basar (K-YW-52, K-Y8-15). Bağlayıcı kaynak
 `.github/workflows/yayim.yml`dir (iş akışının adı `yayim`); kuralları `apps/desktop/tests/yayim-bekcisi.test.ts` kilitler.
-Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`. Kullanıcı rehberi:
+Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`; K-Y9-24 – K-Y9-35:
+`docs/superpowers/plans/y9-kartlar/y9-1b-dagitimin-kaynak-depoya-tasinmasi.md`. Kullanıcı rehberi:
 `docs/runbooks/yayimlama.md`. İş akışı incedir; kural ve denetim `apps/desktop/arac/yayim.ts` aracındadır (saf kurallar
 `yayim-kurallari.ts`), böylece testle ölçülür.
 
 - **Tetikleyici:** yalnız `push` → `branches: [main]` (asıl sürüm) ve `tags: ['deneme-*']` (deneme sürümü). `pull_request`,
   `pull_request_target`, `workflow_dispatch` ve `schedule` yoktur. Teslime dek `main`e birleştirme yapılmadığından o güne dek
   hat yalnız deneme etiketleriyle koşar.
-- **İzin ve sıra:** `permissions: contents: read`; `concurrency: group: yayim`, `cancel-in-progress: false` (koşular sıraya
+- **İzin ve sıra:** üstte `permissions: contents: read`; `concurrency: group: yayim`, `cancel-in-progress: false` (koşular sıraya
   girer, yarıda kesilmez). Kabuk `pwsh`. İki iş:
-  - `derleme`: `runs-on: windows-2025`, `timeout-minutes: 30`.
-  - `taslak`: `needs: derleme`, `runs-on: windows-2025`, `timeout-minutes: 10`. `derleme` düşerse koşmaz.
+  - `derleme`: `runs-on: windows-2025`, `timeout-minutes: 30`. Kendi izin bloğu yoktur, salt okur (K-Y9-29).
+  - `taslak`: `needs: derleme`, `runs-on: windows-2025`, `timeout-minutes: 10`, `permissions: contents: write` (K-Y9-29).
+    `derleme` düşerse koşmaz.
 - **Adımlar** (bu adlarla ve bu sırayla; hiçbir adım ve iş `if:` ya da `continue-on-error` taşımaz, bir adım düşerse
   sonrakiler koşmaz; `run:` satırlarında `${{ … }}` yoktur, araç dalı ve etiketi `GITHUB_REF` ortam değişkeninden okur):
 
@@ -8011,7 +8014,7 @@ Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`
 |---|---|---|---|---|---|
 | `derleme` | 1 | `Kaynak` | — | `actions/checkout` (§12.1 özeti), `persist-credentials: false` | — |
 | `derleme` | 2 | `Node` | — | `actions/setup-node` (§12.1 özeti), `node-version: 24`, önbellek yok | — |
-| `derleme` | 3 | `Ön denetim` | `apps/desktop` | `node arac/yayim.ts on-denetim` | `GH_TOKEN` = `DAGITIM_JETONU` |
+| `derleme` | 3 | `Ön denetim` | `apps/desktop` | `node arac/yayim.ts on-denetim` | `GH_TOKEN` = `secrets.GITHUB_TOKEN` (salt okur) |
 | `derleme` | 4 | `Arayüz derlemesi` | `apps/web` | `npm ci && npm run build` | — |
 | `derleme` | 5 | `Masaüstü bağımlılıkları` | `apps/desktop` | `npm ci` | — |
 | `derleme` | 6 | `İkililer` | `apps/desktop` | `npm run indir && npm run nobetci-derle` | — |
@@ -8020,21 +8023,23 @@ Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`
 | `taslak` | 1 | `Kaynak` | — | `actions/checkout` (§12.1 özeti), `persist-credentials: false` | — |
 | `taslak` | 2 | `Node` | — | `actions/setup-node` (§12.1 özeti), `node-version: 24`, önbellek yok | — |
 | `taslak` | 3 | `Paket çıktısını al` | — | `actions/download-artifact` (§12.1 özeti); ad `kurucu`; hedef `apps/desktop/.bin/paket` | — |
-| `taslak` | 4 | `Taslak sürüm` | `apps/desktop` | `node arac/yayim.ts taslak` | `GH_TOKEN` = `DAGITIM_JETONU` |
+| `taslak` | 4 | `Taslak sürüm` | `apps/desktop` | `node arac/yayim.ts taslak` | `GH_TOKEN` = `secrets.GITHUB_TOKEN` (yazma izinli) |
 
-- **Jeton yalnız iki adımda (L-3; ek paketle düzeltilmiş hâli):** `DAGITIM_JETONU` (kaynak deponun Actions gizli değeri;
-  yalnız dağıtım deposuna, yalnız `Contents: Read and write` izinli, 90 günlük ince ayarlı jeton) yalnız `derleme`nin
+- **Jeton yalnız iki adımda (L-3; ek paketle düzeltilmiş hâli):** iş akışının kendi jetonu (`GITHUB_TOKEN`, K-Y9-25; GitHub her
+  koşu için üretir, koşu bitince geçersizdir; saklanan ve yenilenen gizli değer yoktur) yalnız `derleme`nin
   `Ön denetim` ve `taslak`ın `Taslak sürüm` adımlarının ortamına `GH_TOKEN` adıyla verilir; bu iki adım yalnız
   `node arac/yayim.ts …` koşar. `Ön denetim` üçüncü taraf kod koşmadan önce, taze çıkarılmış depoda koşar (ondan önce `run:`
   adımı yoktur). `Taslak sürüm` ayrı işte koşar: o işte `npm` hiç koşmaz, jetonu gören adımdan önce yalnız özetle sabitlenmiş
   üç eylem koşar ve iş derlemenin diskini görmez, yalnız üç dosyayı alır. Böylece `npm ci`, derleme ya da paketleme sırasında
-  koşan bir bağımlılık diskteki aracı ya da `gh`yi değiştirip jetonu ele geçiremez (commit sonrası güvenlik incelemesinin
-  bulgusu, 2026-12-21). `secrets.` iş akışında tam iki kez geçer; `github.token` ve `GITHUB_TOKEN` geçmez. `checkout` kimlik
-  bilgisini diskte bırakmaz. Jetonun değeri hiçbir çıktıya, günlüğe, teste ve belgeye yazılmaz; yalnız adı yazılır. İncelemenin
+  koşan bir bağımlılık diskteki aracı ya da `gh`yi değiştirip yazma izinli jetonu ele geçiremez (commit sonrası güvenlik
+  incelemesinin bulgusu, 2026-12-21). `secrets.` iş akışında tam iki kez, ikisinde de `secrets.GITHUB_TOKEN` olarak geçer;
+  `github.token` yazımı geçmez. `checkout` kimlik bilgisini diskte bırakmaz. Jetonun değeri hiçbir çıktıya, günlüğe,
+  teste ve belgeye yazılmaz; yalnız adı yazılır. İncelemenin
   öbür iki önerisi alınmadı: `gh`yi tam yoluyla çağırmak (ayrı işte `PATH`i değiştirecek üçüncü taraf kod koşmaz) ve onay
   isteyen GitHub ortamı (özel depoda ücretsiz planda yok; insan kapısı zaten yayımlama düğmesi).
 - **Kalan risk:** ele geçirilmiş bir bağımlılık kurucunun kendisini bozabilir; buna karşı kilit dosyası + `npm ci` ve özetle
-  doğrulanan ikililer vardır, başka savunma yoktur.
+  doğrulanan ikililer vardır, başka savunma yoktur. `taslak` işinin izni sürüm kaydıyla sınırlı değildir: iş koşarken kaynak
+  deponun içeriğine yazabilir (GitHub daha dar bir izin sunmaz; K-Y9-25).
 - **Önbellek yok (L-4):** `actions/cache` ve `setup-node` önbelleği kullanılmaz; her şey her koşuda indirilir ve özetle
   doğrulanır (bedeli yaklaşık bir dakika).
 - **Testler yeniden koşmaz (L-5):** aynı commit `dev`e push'ta `ci`dan (§12.1) geçmiştir; yayımın kapısı sanal makine turu
@@ -8043,15 +8048,17 @@ Kararlar (L-1 – L-10): `docs/superpowers/plans/y8-kartlar/y8-8-yayim-hatti.md`
   `actions/upload-artifact` ve `actions/download-artifact`.
 - **Yükleme `gh` ile (L-7):** electron-builder var olan taslağın üstüne yazabildiği için `npm run paket` `--publish never`
   kalır (§21.9); `--publish` ve `electron-builder` iş akışında geçmez. Taslağı araç açar ve açtıktan sonra doğrular.
-- **Sürüm adı (L-2):** dağıtım deposunda sürümün etiketi `v<sürüm>` (güncelleyicinin aradığı ad, §21.20), başlığı
-  `İLK ADIM <sürüm>`. `deneme-*` etiketi yalnız kaynak depoda hattı başlatır, dağıtım deposuna taşınmaz; biçimi
-  `deneme-<sürüm>` ya da `deneme-<sürüm>-<sayı>` (yeniden denemede etiket silinmez, sayı eklenir); sürüm bölümü
+- **Sürüm adı (L-2):** sürümün etiketi `v<sürüm>` (güncelleyicinin aradığı ad, §21.20), başlığı `İLK ADIM <sürüm>`. Etiket
+  kurucunun derlendiği commit'i gösterir (`--target <GITHUB_SHA>`, K-Y9-28) ve hiçbir iş akışının tetikleyicisine uymaz.
+  `deneme-*` etiketi yalnız hattı başlatır; biçimi `deneme-<sürüm>` ya da `deneme-<sürüm>-<sayı>` (yeniden
+  denemede etiket silinmez, sayı eklenir); sürüm bölümü
   `apps/desktop/package.json` `version`a eşit olmak zorundadır.
-- **Aynı sürüm ikinci kez yüklenmez (L-1):** dağıtım deposunda `v<sürüm>` (taslak ya da yayımlanmış) varsa ön denetim
-  paketlemeye girmeden `YAYIM_HATA surum-var` ile biter; var olana dokunulmaz. Yenisi için sürüm numarası yükseltilir ya da
+- **Aynı sürüm ikinci kez yüklenmez (L-1, K-Y9-30):** `v<sürüm>` yayımlanmışsa ön denetim paketlemeye girmeden
+  `YAYIM_HATA surum-var` ile biter. Salt okur jeton taslakları görmediği için aynı sürümün yalnız taslağı varsa hat aynı
+  hatayla paketlemeden sonra, `Taslak sürüm` adımında durur. Var olana dokunulmaz. Yenisi için sürüm numarası yükseltilir ya da
   taslak elle silinir. Yayımlanmış sürüm geri çekilmez: düzeltme daha yüksek numaralı sürümle gider (eski sürüme düşme
   kapalıdır, §21.20). Deneme taslağı Y8-10'a dek taslak kaldı (L-10); kullanıcı 2026-12-23'te
-  önce `v0.9.0`ı, sonra `v0.9.1`i yayımladı ve gerçek adresten güncelleme ölçüldü (K-24, §21.22).
+  önce `v0.9.0`ı, sonra `v0.9.1`i eski dağıtım deposunda yayımladı ve gerçek adresten güncelleme orada ölçüldü (K-24, §21.22).
 - **Sürüm notu (A4):** `apps/desktop/surum-notlari.md`; her sürüm için `## <sürüm>` başlığı ve altında yöneticinin okuyacağı
   düz Türkçe metin. Araç başlıktan sonraki başlığa dek olan bölümü alır (baştaki ve sondaki boşluklar atılır); bölüm yoksa ya
   da boşsa `not-yok`, 4 000 karakteri aşarsa `not-uzun`. Program notu sürümün açıklamasından alır ve düz metne çevirir
@@ -8065,14 +8072,16 @@ Son satır sonuçtur; hata satırı `YAYIM_HATA <neden>`, çıkış kodu 1. `gh`
 - **`on-denetim`** → `YAYIM_DENETIM_OK surum=<s> tur=<deneme ya da ana>`. Sıra: `GH_TOKEN` boşsa `jeton-yok` · hedef sürüm
   (`refs/heads/main` → `ana`; `refs/tags/deneme-<a.b.c>` ve `refs/tags/deneme-<a.b.c>-<sayı>` → `deneme`; başka her şey
   `ref-izinsiz`; sürüm yalnız rakamlı `a.b.c` değilse `surum-gecersiz`; etiketteki sürüm paket sürümünden farklıysa
-  `etiket-surum-uyusmuyor`) · sürüm notu (`not-yok`, `not-uzun`) · dağıtım deposunun sürüm listesi okunamazsa `depo-erisim` ·
-  `v<sürüm>` varsa `surum-var`.
-- **`taslak`** → `YAYIM_OK surum=<s> taslak=true varlik=3`. Sıra: `.bin/paket` içinde üç varlık
+  `etiket-surum-uyusmuyor`) · sürüm notu (`not-yok`, `not-uzun`) · kaynak deponun sürüm listesi okunamazsa `depo-erisim` ·
+  `v<sürüm>` yayımlanmışsa `surum-var`.
+- **`taslak`** → `YAYIM_OK surum=<s> taslak=true varlik=3`. Sıra: `GITHUB_SHA` tam commit özeti (40 onaltılık hane)
+  değilse `commit-yok` · `.bin/paket` içinde üç varlık
   (`IlkAdim-Kurulum-<s>.exe`, aynı adın `.blockmap`'i, `latest.yml`; eksikse `paket-eksik <ad>`) · `latest.yml` çözülür
   (`version`, `path`, en üst düzey `sha512`, `files` altındaki `size`; eksik ya da biçimsiz alan `latest-bozuk`) ve kurucuyla
   karşılaştırılır: sürüm, ad, boyut, SHA-512 (`latest-uyusmuyor`) · `YAYIM_OZET dosya=<ad> sha256=<hex> boyut=<n>` · sürüm
-  listesi yeniden okunur (`surum-var`) · `gh release create v<s> <üç dosya> --repo <depo> --draft --title "İLK ADIM <s>"
-  --notes-file <geçici dosya>` (`yukleme-hatasi`) · liste yeniden okunur ve kayıt doğrulanır: taslak, tam üç varlık, adlar
+  listesi taslaklarla birlikte yeniden okunur (`surum-var`) · `gh release create v<s> <üç dosya> --repo <depo>
+  --target <GITHUB_SHA> --draft --title "İLK ADIM <s>" --notes-file <geçici dosya>` (`yukleme-hatasi`) · liste
+  yeniden okunur ve kayıt doğrulanır: taslak, tam üç varlık, adlar
   ve boyutlar aynı (değilse `dogrulama`; yarım taslak kalır, sonraki koşu `surum-var` der, taslak elle silinir).
 - **Visual C++:** koşucuda Visual C++ dosyaları yoksa ya da 14.51'den eskiyse `Paketleme` `PAKET_HATA vcredist-…` ile kırmızı
   olur, `Taslak sürüm` koşmaz; kodla çözülmez, ilk koşuda `VCREDIST surum=` satırıyla ölçülür (sürüm sabitleme yoktur).
@@ -8081,9 +8090,9 @@ Son satır sonuçtur; hata satırı `YAYIM_HATA <neden>`, çıkış kodu 1. `gh`
   ve sırası, jetonun yalnız iki adımda olması, `run:` satırlarında `${{` olmaması, yasaklar — `if:`, `continue-on-error`,
   `|| true`, `actions/cache`, `cache:`, `--publish`, `electron-builder` —, `persist-credentials: false`, eylem özetleri, her
   `npm run` betiğinin var olması, sekme karakteri olmaması).
-- **🔒 Kullanıcı adımları** (bir kez; rehberde adım adım): GitHub hesabında iki adımlı giriş · herkese açık dağıtım deposu
-  `ilk-adim-kurulum` (README dosyasıyla; boş depoda taslak açılamaz) · jeton ve `DAGITIM_JETONU` gizli değeri (90 günde bir
-  yenilenir; süresi dolunca hat `depo-erisim` ile durur).
+- **🔒 Kullanıcı adımı** (bir kez; rehberde adım adım): GitHub hesabında iki adımlı giriş. Ayrı depo açma ve jeton yenileme
+  adımları Y9-1b'de kalktı; eski dağıtım deposu (`kariazep/ilk-adim-kurulum`) arşivlenecek (K-Y9-27). `v0.9.0` ve `v0.9.1`
+  orada yayında kalır, yeni sürüm yüklenmez (K-Y9-32).
 
 ---
 
@@ -9876,7 +9885,7 @@ Program yeni sürümü kendisi bulur ve arka planda indirir; kurulum yalnız kul
 | `ana/guncelleyici.ts` `guncelleyiciKur` | Kütüphaneye dokunan TEK dosya; kütüphane yalnız güncelleme etkinse, ilk denetimden hemen önce dinamik ithalle yüklenir |
 | `ana/guncelleme-akisi.ts` `guncellemeAkisi` | Kurulum sırası ve engeller |
 | `ana/kopruler/guncelleme.ts` | Üç köprü üyesi (§21.6) |
-| `cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU` | Dağıtım deposu `kariazep/ilk-adim-kurulum` (K-Y8-23 (a)); `electron-builder.yml` `publish` bloğu aynı değeri taşır |
+| `cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU` | Sürümlerin yayımlandığı kaynak depo `kariazep/ilk-adim` (K-Y9-24 (a)); `electron-builder.yml` `publish` bloğu aynı değeri taşır |
 
 - **Ne zaman:** arka uç ilk kez hazır olduktan 60 sn sonra, sonra 24 saatte bir (sayaç yöneticidedir; gece işleri listesine
   girmez). Yeni sürüm varsa indirme hemen başlar; bitince uyarı şeridi çıkar. Kurulum kendiliğinden başlamaz; program
@@ -9916,7 +9925,7 @@ Program yeni sürümü kendisi bulur ve arka planda indirir; kurulum yalnız kul
   kabul eder. Test kipinde kütüphanenin ayar dosyası `userData` altına (`guncelleme-test.yml`, `generic` sağlayıcı, ayrı
   önbellek klasörü `ilkadim-guncelleme-test`) yazılır. Paketsiz programda kurucu HİÇBİR koşulda başlatılmaz: akış günlüğe
   `kurucu` adımını `paketsiz` yazar ve program kapanır.
-- **Yayım:** `npm run paket` `--publish never` ile koşar (yükleme yapmaz); kurucuyu dağıtım deposuna yayım hattı
+- **Yayım:** `npm run paket` `--publish never` ile koşar (yükleme yapmaz); kurucuyu kaynak deponun sürümler sayfasına yayım hattı
   (`yayim.yml`, Y8-8, §12.5) `v<sürüm>` adlı TASLAK sürüm olarak yükler; güncelleyici taslağı görmez, sürüm kullanıcı
   "Publish release"e basınca görünür olur.
 - **Testler:** `apps/desktop/tests/guncelleme-yonetici.test.ts`, `guncelleme-surum.test.ts`, `guncelleme-notlar.test.ts`,
@@ -9985,7 +9994,7 @@ yalnız adıyla koşar (`-Senaryo K-24 -TabanKurucu <kurucu yolu> -HedefSurum <a
 - **K-23 iş ortasında elektrik kesintisi:** migration sürerken ve geri yükleme sürerken makinenin elektriği kesilir; program
   veriyi karıştırmadan açılır. Betik birinci kesintiden önce kurulum klasörünün dosyalarını diske yazdırır ve kesintiden
   sonra gelebilen yedek klasörü sorusunu tanır (aşağıdaki bilinen sınır).
-- **K-24 gerçek adresten güncelleme:** kurulu taban sürüm dağıtım deposunu (`kariazep/ilk-adim-kurulum`) denetler; yayımlanan
+- **K-24 gerçek adresten güncelleme:** kurulu taban sürüm kaynak deponun sürümler sayfasını (`kariazep/ilk-adim`) denetler; yayımlanan
   son sürüm kendisiyse "güncel" der, daha yeniyse indirir, yedek alır, kurar ve veriyle yeniden açılır.
 
 | Ölçüm | Değer |
@@ -9994,8 +10003,8 @@ yalnız adıyla koşar (`-Senaryo K-24 -TabanKurucu <kurucu yolu> -HedefSurum <a
 | K-23, betik uyarlandıktan sonra tek başına | geçti, 590 sn, 30 ölçüm; kullanıcı kararıyla tur bununla tamamlanmış sayıldı |
 | Yeni senaryoların süresi (sn) | K-18 296 · K-19 395 · K-20 402 · K-21 597 · K-22 222 |
 | K-5 yeniden açılış süresi | 4896 ms (sınır 5000 ms) |
-| K-24, taban 0.9.0 ve hedef 0.9.0 (2026-12-23) | geçti, 236 sn, 11 ölçüm; sonuç "güncel" |
-| K-24, taban 0.9.0 ve hedef 0.9.1 (2026-12-23) | geçti, 350 sn, 18 ölçüm; indirme yaklaşık 40 sn, veri yerinde |
+| K-24, taban 0.9.0 ve hedef 0.9.0 (2026-12-23, eski dağıtım deposundan) | geçti, 236 sn, 11 ölçüm; sonuç "güncel" |
+| K-24, taban 0.9.0 ve hedef 0.9.1 (2026-12-23, eski dağıtım deposundan) | geçti, 350 sn, 18 ölçüm; indirme yaklaşık 40 sn, veri yerinde |
 
 **Bilinen sınır — elektrik kesintisi (K-23'ün iki ürün bulgusu):** Windows kurucunun yazdığı dosyaları diske gecikmeli yazar;
 güncelleme kurulumundan sonraki ilk dakikada elektrik kesilirse arayüz dosyaları doğru boyutta ama sıfır baytla dolu

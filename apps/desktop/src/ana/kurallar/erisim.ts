@@ -42,7 +42,7 @@ export function agIstegiKarari(girdi: { url: string; apiKokenleri: readonly stri
   return girdi.apiKokenleri.includes(ayrik.origin) ? 'izin' : 'engel';
 }
 
-// Y8-5 kartı L4, G9: güncelleme kütüphanesinin oturum bölümündeki istek. İzinli: dağıtım deposunun github.com altındaki
+// Y8-5 kartı L4, G9: güncelleme kütüphanesinin oturum bölümündeki istek. İzinli: güncelleme deposunun github.com altındaki
 // adresleri ve sunucu adı `.githubusercontent.com` ile biten HTTPS adresleri (indirme sunucusu; tek alt alan YAZILMAZ —
 // GitHub adı değiştirirse güncelleme kilitlenir, düzeltmesi de güncellemeyle gelemezdi). Varsayılan kapı dışı port ve
 // kullanıcı bilgisi engeldir (`URL` yolu `..` bölümlerini önceden çözer). Test kipinde yalnız verilen yerel köken.

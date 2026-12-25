@@ -120,7 +120,7 @@ Güncellemeden önce her zaman yedek alınır. Yeni sürüm açılmazsa program 
 
 1. Bilgisayarı yeniden başlatın ve programı bir kez daha açın.
 2. Yine açılmazsa hata ekranında "Tanılama dosyası kaydet" düğmesine basın ve dosyayı destek aldığınız kişiye iletin.
-3. Önceki sürümün kurulum dosyasını [sürümler sayfasından](https://github.com/kariazep/ilk-adim-kurulum/releases) indirip kurun; adımlar [kurulum rehberinde](kurulum.md) yazılıdır. Kurulum kayıtlarınıza dokunmaz.
+3. Önceki sürümün kurulum dosyasını [sürümler sayfasından](https://github.com/kariazep/ilk-adim/releases) indirip kurun; adımlar [kurulum rehberinde](kurulum.md) yazılıdır. Kurulum kayıtlarınıza dokunmaz.
 4. Program önceki sürümle açılırsa kayıtlarınız güncellemeden önceki hâlindedir. Çalışmayı sürdürebilirsiniz.
 5. Yine açılmazsa hata ekranında "Yedekten geri yükle" düğmesine basın ve listeden yedeği seçin: güncellemeyi programın içinden yaptıysanız "Güncellemeden önce alındı", yeni sürümü kurulum dosyasıyla kendiniz kurduysanız "Yeni sürüm açılmadan önce alındı" yazan yedeği. Bu yedekten sonra girilmiş kayıt varsa silinir.
 

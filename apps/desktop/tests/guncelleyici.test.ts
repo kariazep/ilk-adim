@@ -204,7 +204,7 @@ describe('guncelleyiciKur — oturum bölümü ve süzgeç (G9, L4)', () => {
       });
       return sonuc as { cancel?: boolean };
     };
-    expect(yanit('https://github.com/kariazep/ilk-adim-kurulum/releases/latest')).toEqual({});
+    expect(yanit('https://github.com/kariazep/ilk-adim/releases/latest')).toEqual({});
     expect(yanit('https://release-assets.githubusercontent.com/a/b?sig=x')).toEqual({});
     expect(yanit('https://ornek.com/a/gizli-yol?x=1')).toEqual({ cancel: true });
     expect(yanit('https://ornek.com/baska')).toEqual({ cancel: true });
@@ -222,7 +222,7 @@ describe('guncelleyiciKur — oturum bölümü ve süzgeç (G9, L4)', () => {
     const suzgec = izler.dinleyiciler[0];
     const sonuclar: Array<{ cancel?: boolean }> = [];
     suzgec({ url: `${TEST_ADRESI}/latest.yml` }, (y) => void sonuclar.push(y));
-    suzgec({ url: 'https://github.com/kariazep/ilk-adim-kurulum/releases/latest' }, (y) => void sonuclar.push(y));
+    suzgec({ url: 'https://github.com/kariazep/ilk-adim/releases/latest' }, (y) => void sonuclar.push(y));
     expect(sonuclar).toEqual([{}, { cancel: true }]);
   });
 

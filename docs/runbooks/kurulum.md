@@ -21,7 +21,7 @@ Windows'un kurtarma anahtarı ile İLK ADIM'ın kurtarma anahtarı iki ayrı şe
 
 ## Kurucuyu indirme
 
-1. Tarayıcıda [İLK ADIM sürümler sayfasını](https://github.com/kariazep/ilk-adim-kurulum/releases) açın. Kurulum dosyasını başka bir yerden indirmeyin, size gönderilen bir kopyayı kullanmayın.
+1. Tarayıcıda [İLK ADIM sürümler sayfasını](https://github.com/kariazep/ilk-adim/releases) açın. Kurulum dosyasını başka bir yerden indirmeyin, size gönderilen bir kopyayı kullanmayın.
 2. En üstteki sürümün altında **Assets** başlığındaki dosya listesini bulun.
 3. Adı `IlkAdim-Kurulum-` ile başlayıp `.exe` ile biten dosyaya tıklayın. Aradaki sayı sürüm numarasıdır, örneğin `IlkAdim-Kurulum-0.9.0.exe`. Listedeki öbür dosyalar programın kendi kullanımı içindir; indirmeniz gerekmez.
 4. İndirme bitince dosyayı **İndirilenler** klasöründe bulun.

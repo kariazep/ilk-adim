@@ -2,15 +2,18 @@
 // buradadır ki testle ölçülsün (`tests/yayim-araci.test.ts`, saf kurallar `arac/yayim-kurallari.ts`).
 //
 //   node arac/yayim.ts on-denetim  → paketlemeden önce: jeton var mı, başvuru (dal / etiket) ve sürüm uygun mu, sürüm notu
-//                                    yazılmış mı, dağıtım deposu okunuyor mu, bu sürüm orada zaten var mı.
-//   node arac/yayim.ts taslak      → paketlemeden sonra: `.bin/paket` içindeki üç varlık ve `latest.yml`ın kurucuya
-//                                    uyduğu denetlenir, özet yazılır, dağıtım deposunda TASLAK sürüm açılır ve doğrulanır.
+//                                    yazılmış mı, sürüm kayıtları okunuyor mu, bu sürüm zaten yayımlanmış mı.
+//   node arac/yayim.ts taslak      → paketlemeden sonra: derlenen commit belli mi, `.bin/paket` içindeki üç varlık ve
+//                                    `latest.yml` kurucuya uyuyor mu denetlenir, özet yazılır, aynı sürümün kaydı yoksa
+//                                    TASLAK sürüm açılır ve doğrulanır.
 //
-// Dağıtım deposu `src/cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU`dur. Sürüm `v<sürüm>` adıyla, `İLK ADIM <sürüm>`
-// başlığıyla açılır (L-2); var olan kayda hiçbir koşulda dokunulmaz (L-1). Yükleme `gh` ile yapılır (L-7). Jeton
-// `GH_TOKEN` ortam değişkeninden `gh`ye kendiliğinden geçer: araç onu hiçbir yere yazmaz, komut satırı argümanı yapmaz;
-// `gh`nin hata çıktısı jetonu gizlenerek ve en çok 300 karakter yazılır. `gh` çağrıları tek işlevden geçer (`Baglam.gh`);
-// testler sahtesini verir.
+// Sürüm kaydı kaynak depoda açılır (`src/cekirdek/guncelleme/depo.ts` `GUNCELLEME_DEPOSU`; Y9-1b kartı, K-Y9-24). Sürüm
+// `v<sürüm>` adıyla, `İLK ADIM <sürüm>` başlığıyla açılır (L-2) ve hedefi derlenen commit'tir (`GITHUB_SHA`, K-Y9-28):
+// yayımlanınca etiket kurucunun üretildiği kaynağı gösterir. Var olan kayda hiçbir koşulda dokunulmaz (L-1). `on-denetim`in
+// jetonu salt okurdur ve taslakları görmez: aynı sürümün taslağı varsa hat `taslak` adımında `surum-var` ile durur
+// (K-Y9-30). Yükleme `gh` ile yapılır (L-7). Jeton `GH_TOKEN` ortam değişkeninden `gh`ye kendiliğinden geçer: araç onu
+// hiçbir yere yazmaz, komut satırı argümanı yapmaz; `gh`nin hata çıktısı jetonu gizlenerek ve en çok 300 karakter yazılır.
+// `gh` çağrıları tek işlevden geçer (`Baglam.gh`); testler sahtesini verir.
 //
 // Yalnız Node'un kendi modüllerini ve depodaki `.ts` dosyalarını ithal eder: `Ön denetim` adımı `npm ci`dan önce koşar.
 // Son satır: `YAYIM_DENETIM_OK surum=<s> tur=<deneme|ana>` ya da `YAYIM_OK surum=<s> taslak=true varlik=3` (çıkış 0);
@@ -24,6 +27,7 @@ import { GUNCELLEME_DEPOSU } from '../src/cekirdek/guncelleme/depo.ts';
 import { gizle, hedefSurum, latestYmlCoz, surumNotu, surumVarMi, varlikAdlari } from './yayim-kurallari.ts';
 
 const DEPO = `${GUNCELLEME_DEPOSU.sahip}/${GUNCELLEME_DEPOSU.depo}`;
+const COMMIT_OZETI = /^[0-9a-f]{40}$/;
 const AYRINTI_AZAMI = 300;
 const GH_SURESI_MS = 30 * 60_000;
 
@@ -67,7 +71,10 @@ function hedef(b: Baglam): { surum: string; tur: 'deneme' | 'ana'; not: string }
   return { surum, tur, not: surumNotu(fs.readFileSync(notDosyasi, 'utf8'), surum) };
 }
 
-/** Dağıtım deposunun bütün sürüm kayıtları (taslaklar dahil; jetonun yazma izni olduğu için listelenir). */
+/**
+ * Deponun, jetonun görebildiği sürüm kayıtları (K-Y9-30): `on-denetim`in salt okur jetonu yalnız yayımlanmış sürümleri,
+ * `taslak`ın yazma izinli jetonu taslakları da listeler.
+ */
 function surumleriOku(b: Baglam): Kayit[] {
   const sonuc = b.gh(['api', '--paginate', '--slurp', `repos/${DEPO}/releases?per_page=100`]);
   if (sonuc.kod !== 0) throw new YayimHatasi('depo-erisim', sonuc.hata);
@@ -92,6 +99,8 @@ function onDenetim(b: Baglam): string {
 
 function taslak(b: Baglam): string {
   const { surum, not } = hedef(b);
+  const commit = b.ortam.GITHUB_SHA ?? '';
+  if (!COMMIT_OZETI.test(commit)) throw new YayimHatasi('commit-yok');
   const paket = path.join(b.kok, '.bin', 'paket');
   const adlar = varlikAdlari(surum);
   for (const ad of adlar) if (!fs.existsSync(path.join(paket, ad))) throw new YayimHatasi(`paket-eksik ${ad}`);
@@ -119,6 +128,8 @@ function taslak(b: Baglam): string {
       ...yollar,
       '--repo',
       DEPO,
+      '--target',
+      commit,
       '--draft',
       '--title',
       `İLK ADIM ${surum}`,

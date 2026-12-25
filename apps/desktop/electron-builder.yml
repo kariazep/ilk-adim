@@ -67,14 +67,14 @@ nsis:
   language: "1055"
   license: kurucu/lisans.txt
   include: kurucu/installer.nsh
-# Güncelleme adresi (Y8-5 kartı, K-Y8-23 (a)): electron-builder bu bloktan paketli programa resources\app-update.yml
-# yazar; güncelleyici yeni sürümü buradan arar. Sahip ve depo src/cekirdek/guncelleme/depo.ts ile aynıdır
-# (tests/paket-yerlesim-bekcisi.test.ts). Paketleme yüklemez: paket betiği --publish never taşır; kurucuyu ve
-# latest.yml'i depoya Y8-8'in yayım hattı yükler.
+# Güncelleme adresi (Y8-5 kartı; Y9-1b kartı, K-Y9-24 (a)): kaynak deponun sürümler sayfası. electron-builder bu bloktan
+# paketli programa resources\app-update.yml yazar; güncelleyici yeni sürümü buradan arar. Sahip ve depo
+# src/cekirdek/guncelleme/depo.ts ile aynıdır (tests/paket-yerlesim-bekcisi.test.ts). Paketleme yüklemez: paket betiği
+# --publish never taşır; kurucuyu ve latest.yml'i sürüm kaydına Y8-8'in yayım hattı yükler.
 publish:
   provider: github
   owner: kariazep
-  repo: ilk-adim-kurulum
+  repo: ilk-adim
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true

@@ -15,7 +15,7 @@ const GUN = 24 * SAAT;
 const KURULU = '0.9.0';
 const SIMDI = Date.parse('2026-12-18T07:00:00.000Z');
 // Hata iletisi adres ve yol taşır: günlüğe düşmemeli (GN-13).
-const ADRESLI_HATA = 'https://github.com/kariazep/ilk-adim-kurulum/releases C:\\Users\\kisi\\AppData';
+const ADRESLI_HATA = 'https://github.com/kariazep/ilk-adim/releases C:\\Users\\kisi\\AppData';
 const NOT_METNI = 'Gizli not metni';
 
 interface Satir {

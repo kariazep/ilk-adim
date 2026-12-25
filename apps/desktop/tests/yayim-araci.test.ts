@@ -1,5 +1,5 @@
 // Yayım aracı (Y8-8 kartı A2, L-1, L-3, L-7; Review Focus 1, 2, 3, 5): `on-denetim` ve `taslak` komutları geçici bir
-// klasörde, sahte `gh` ile koşar — testler ağa çıkmaz, `gh`yi çağırmaz. Sahte `gh` dağıtım deposunun sürüm listesini
+// klasörde, sahte `gh` ile koşar — testler ağa çıkmaz, `gh`yi çağırmaz. Sahte `gh` kaynak deponun sürüm listesini
 // bellekte tutar; `release create` çağrısı kaydı ve (istenirse eksik) varlıklarını bu listeye ekler. Sahte jeton değeri
 // gerçek bir jeton kalıbına benzemez.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ import { calistir, type Baglam, type GhSonucu } from '../arac/yayim.ts';
 import { GUNCELLEME_DEPOSU } from '../src/cekirdek/guncelleme/depo.ts';
 
 const JETON = 'SAHTE-JETON-0123';
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const DEPO = `${GUNCELLEME_DEPOSU.sahip}/${GUNCELLEME_DEPOSU.depo}`;
 const NOT = 'Deneme sürümü. Kurulum ve güncelleme denemeleri için hazırlandı; okullara dağıtılmaz.';
 const KURUCU = 'IlkAdim-Kurulum-0.9.0.exe';
@@ -76,7 +77,7 @@ function ghCalistir(argumanlar: readonly string[]): GhSonucu {
 
 const baglam = (ortam: Record<string, string | undefined> = {}): Baglam => ({
   kok,
-  ortam: { GH_TOKEN: JETON, GITHUB_REF: 'refs/tags/deneme-0.9.0', ...ortam },
+  ortam: { GH_TOKEN: JETON, GITHUB_REF: 'refs/tags/deneme-0.9.0', GITHUB_SHA: COMMIT, ...ortam },
   gh: ghCalistir,
   yaz: (satir) => satirlar.push(satir),
 });
@@ -249,6 +250,8 @@ describe('YH-3 taslak', () => {
       paketYolu('latest.yml'),
       '--repo',
       DEPO,
+      '--target',
+      COMMIT,
       '--draft',
       '--title',
       'İLK ADIM 0.9.0',
@@ -260,6 +263,20 @@ describe('YH-3 taslak', () => {
     // Okuma → yükleme → okuma: yüklemeden önce liste yeniden okunur, sonra kayıt doğrulanır.
     expect(gh.cagrilar.map((c) => c[0])).toEqual(['api', 'release', 'api']);
     jetonSizmadi();
+  });
+
+  it.each([
+    ['tanımsız', undefined],
+    ['boş', ''],
+    ['kısa özet', COMMIT.slice(0, 7)],
+    ['39 hane', COMMIT.slice(1)],
+    ['41 hane', `${COMMIT}8`],
+    ['onaltılık olmayan 40 hane', `g${COMMIT.slice(1)}`],
+    ['dal adı', 'dev'],
+  ])('K-Y9-28: GITHUB_SHA tam commit özeti değilse commit-yok ve gh çağrılmaz: %s', (_ad, commit) => {
+    expect(calistir('taslak', baglam({ GITHUB_SHA: commit }))).toBe(1);
+    expect(sonSatir()).toBe('YAYIM_HATA commit-yok');
+    expect(gh.cagrilar).toEqual([]);
   });
 
   it('Review Focus 2: yükleme yarıda kalırsa (listede iki varlık) dogrulama; sonraki koşu surum-var der', () => {

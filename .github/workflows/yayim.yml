@@ -1,16 +1,19 @@
 name: yayim
-# Yayım hattı (Y8-8, K-YW-52, K-Y8-15): kurucu GitHub'ın Windows koşucusunda derlenir ve dağıtım deposunda TASLAK sürüm
-# olarak bekler; yayımlama düğmesine yalnız kullanıcı basar. İki durumda koşar: `main` dalına push (asıl sürüm) ve
-# `deneme-<sürüm>` ya da `deneme-<sürüm>-<sayı>` etiketi (deneme sürümü). Kural ve denetim `apps/desktop/arac/yayim.ts`
-# aracındadır; bu dosyanın kuralları `apps/desktop/tests/yayim-bekcisi.test.ts` ile kilitlidir (Y8-8 kartı A1).
+# Yayım hattı (Y8-8, K-YW-52, K-Y8-15): kurucu GitHub'ın Windows koşucusunda derlenir ve bu deponun sürümler sayfasında
+# TASLAK sürüm olarak bekler (Y9-1b, K-Y9-24); yayımlama düğmesine yalnız kullanıcı basar. İki durumda koşar: `main`
+# dalına push (asıl sürüm) ve `deneme-<sürüm>` ya da `deneme-<sürüm>-<sayı>` etiketi (deneme sürümü). Kural ve denetim
+# `apps/desktop/arac/yayim.ts` aracındadır; bu dosyanın kuralları `apps/desktop/tests/yayim-bekcisi.test.ts` ile
+# kilitlidir (Y8-8 kartı A1).
 #
 # Hat testleri yeniden koşmaz (L-5): aynı commit `dev`e push'ta `ci`dan geçmiştir. Önbellek yoktur (L-4): her şey her
 # koşuda indirilir ve özetle doğrulanır. Paketleyici yüklemez, taslağı araç açar (L-7). Adımlar ve işler koşul taşımaz:
 # biri düşerse sonrakiler koşmaz. Eylemler tam commit özetiyle yazılır (L-6).
 #
 # İki iş (L-3'ün düzeltilmiş hâli; kartın koşu kaydı, "Ek paket — yükleme ayrı işte"): `derleme` kurucuyu üretir ve yalnız
-# üç varlığı (`kurucu` adlı çıktı) bırakır; `taslak` başka bir koşucuda o üç dosyayı alır ve taslağı açar. Dağıtım jetonu
-# yalnız iki adımın ortamındadır: `derleme`de `Ön denetim` (taze çıkarılmış depoda, bağımlılık kuran adımlardan ÖNCE) ve
+# üç varlığı (`kurucu` adlı çıktı) bırakır; `taslak` başka bir koşucuda o üç dosyayı alır ve taslağı açar. Jeton iş
+# akışının kendi jetonudur (K-Y9-25, K-Y9-29): koşu bitince geçersiz olur, saklanan gizli değer yoktur. Yazma izni yalnız
+# `taslak` işindedir; `derleme` salt okur, bu yüzden `Ön denetim` taslakları görmez (K-Y9-30). Jeton yalnız iki adımın
+# ortamındadır: `derleme`de `Ön denetim` (taze çıkarılmış depoda, bağımlılık kuran adımlardan ÖNCE) ve
 # `taslak`ta `Taslak sürüm`. Bağımlılık kuran, derleyen ve paketleyen kod jetonu gören adımla aynı diski paylaşmaz:
 # `taslak` işinde paket yöneticisi hiç koşmaz, jetonlu adımdan önce yalnız özetle sabitlenmiş üç eylem koşar.
 on:
@@ -39,11 +42,12 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # Paketlemeden önce durur: jeton, etiket ile sürüm, sürüm notu, dağıtım deposuna erişim, aynı sürümün yokluğu.
+      # Paketlemeden önce durur: jeton, etiket ile sürüm, sürüm notu, sürüm kayıtlarına erişim, aynı sürümün
+      # yayımlanmamış olması.
       - name: Ön denetim
         working-directory: apps/desktop
         env:
-          GH_TOKEN: ${{ secrets.DAGITIM_JETONU }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node arac/yayim.ts on-denetim
       - name: Arayüz derlemesi
         working-directory: apps/web
@@ -75,6 +79,9 @@ jobs:
     needs: derleme
     runs-on: windows-2025
     timeout-minutes: 10
+    # Sürüm kaydı açmak depo içeriğine yazma izni ister; başka iş bu izni almaz.
+    permissions:
+      contents: write
     defaults:
       run: { shell: pwsh }
     steps:
@@ -96,5 +103,5 @@ jobs:
       - name: Taslak sürüm
         working-directory: apps/desktop
         env:
-          GH_TOKEN: ${{ secrets.DAGITIM_JETONU }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node arac/yayim.ts taslak
