@@ -58,7 +58,7 @@ Geliştirme tohumuyla (örnek okul verisi, `supabase/seed.sql`) açmak için bo�
 | `src/cekirdek/yedek/` | Şifreli yedek dosyası (alma, açma, geri yükleme) ve günlük kullanımını yöneten yedek yöneticisi (aşağıda) |
 | `src/mesajlar/ana.ts` | Ana süreçten kullanıcıya giden bütün Türkçe metinler (`ANA_MESAJLAR`) |
 | `src/onyukleme/onyukleme.cts` | Preload: sayfaya yalnız `window.ilkadim` köprüsünü açar |
-| `nobetci/` | Oturum sonu yardımcısının tek dosyalık C# kaynağı (`ilkadim-nobetci.cs`): Windows oturumu program açıkken kapanırken veritabanını temiz durdurur (`teknik-mimari.md` §21.3) |
+| `nobetci/` | Oturum sonu yardımcısının tek dosyalık C# kaynağı (`ilkadim-nobetci.cs`): Windows oturumu program açıkken kapanırken önce PostgREST'i durdurur, sonra veritabanını temiz durdurur. Komut satırı `ilkadim-nobetci.exe <ustPid> <kumeDizini> <gunlukDosyasi> <postgrestPidDosyasi>`; PostgREST adımının günlük olayı `postgrest-durdu`, `postgrest-yok`, `postgrest-baska` ya da `postgrest-hatasi`dır. Kapanış başlamadan hemen önce açılmış bir bağlantıyı ve ana sürecin kendi `psql` çağrılarını kesmez (ayrıntı `teknik-mimari.md` §21.3, olaylar §21.7) |
 | `taklit/` | Supabase taklit katmanı (gömülü PostgreSQL'de Supabase'in rol, şema ve `auth` / `storage` iskeleti) |
 | `arac/` | Geliştirme ve paketleme araçları (aşağıda) |
 | `arac/vm/` | Sanal makine kabul turu araçları (aşağıda) |
@@ -340,7 +340,7 @@ ekran kareleri, sonuçlar. Parola dosyasının içeriği hiçbir çıktıya yaz�
 | Araç | Kullanım (`apps/desktop` içinde) |
 |---|---|
 | `vm-durum.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-durum.ps1` — son satır `VM_DURUM ad=… durum=… kontrolNoktalari=…` (yalnız okur) |
-| `vm-kabul.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-23 \| hepsi>`; K-24 `hepsi`nin dışındadır, yalnız adıyla koşar: `-Senaryo K-24 -TabanKurucu <IlkAdim-Kurulum-a.b.c.exe yolu> -HedefSurum <a.b.c>` (yanlış çift `KABUL_HATA k24-parametreleri`) — her senaryo `temiz`den başlar, sonunda makine kapatılıp `temiz`e döndürülür; son satır `KABUL senaryo=<ad> sonuc=<gecti\|kaldi> sureSn=<n>`, sonuç `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk (K-21 40, K-22 45), `hepsi` 300 dk; tam tur yaklaşık 130 dk sürer, en az 11 GB boş bellek ister ve 22:45 – 00:00 arasında başlatılmaz. Kurucunun adı `package.json` sürümünden üretilir; K-17 için önce `npm run paket-sonraki`, K-18, K-19 ve K-23 için sırasıyla `npm run paket-goclu`, `npm run paket-bozuk` ve `npm run paket-yavas` (eksikse koşu makineye dokunmadan `onkosul …-kurucu-yok` ile durur) |
+| `vm-kabul.ps1` | `powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 … K-23 \| hepsi>`; K-24 `hepsi`nin dışındadır, yalnız adıyla koşar: `-Senaryo K-24 -TabanKurucu <IlkAdim-Kurulum-a.b.c.exe yolu> -HedefSurum <a.b.c>` (yanlış çift `KABUL_HATA k24-parametreleri`); K-25 de `hepsi`nin dışındadır: `-Senaryo K-25 [-Tur <1 … 20>]` (verilmezse 5 tur; yanlış değer `KABUL_HATA k25-parametreleri`) — her senaryo `temiz`den başlar, sonunda makine kapatılıp `temiz`e döndürülür; son satır `KABUL senaryo=<ad> sonuc=<gecti\|kaldi> sureSn=<n>`, sonuç `.bin/vm/sonuc/<senaryo>.json`. Süre sınırı senaryo başına 25 dk (K-21 40, K-22 45, K-25 60), `hepsi` 300 dk; tam tur yaklaşık 130 dk sürer, en az 11 GB boş bellek ister ve 22:45 – 00:00 arasında başlatılmaz. Kurucunun adı `package.json` sürümünden üretilir; K-17 için önce `npm run paket-sonraki`, K-18, K-19 ve K-23 için sırasıyla `npm run paket-goclu`, `npm run paket-bozuk` ve `npm run paket-yavas` (eksikse koşu makineye dokunmadan `onkosul …-kurucu-yok` ile durur) |
 | `vm-kur.ps1` | Makineyi Windows 11 görüntüsünden baştan kurar ve `temiz` kontrol noktasını alır (`-Yeniden`, `-Devam`, `-YalnizHazirla`); aşama süreleri `.bin/vm/d5-vm.json` |
 | `iso-yaz.ps1` | Bir klasörden yanıt dosyasını taşıyan ISO yazar (`vm-kur.ps1` çağırır) |
 | `autounattend.sablon.xml` | Katılımsız Windows kurulumunun yanıt dosyası şablonu (`vm-kur.ps1` doldurur) |
@@ -431,6 +431,13 @@ klasörünün özeti aynı):
   kurulur, `ag-acik`. Hedef tabandan büyükse `guncelleme-kur`, `kendiliginden-acildi`, `guncelleme-kurulum-adimlari` (yedek,
   durdurma, kurucu tamam), `guncelleme-yedegi`, `kurtarmasiz-acildi`, `kayit-yerinde`. İki yönde de `acilis-surumu` (hedef
   sürüm), `denetle-guncel`, `denetim-sonucu-guncel`, `reddedilen-istek-yok` (0).
+
+Y9-1c senaryosu:
+
+- **K-25 istek yükü altında bilgisayarı kapatma** (`hepsi`nin dışında, yalnız adıyla): her turda PostgREST sürekli istek
+  yanıtlarken Windows kapatılır. Tur başına (`tur<i>-` önekli) `yuk-ulasti`, `temiz-durus`, `nobetci-kaydi`, `cokme-kodu`
+  (`pg.log`da `0xC000026B` sayısı 0: kapanışta hiçbir PostgreSQL alt süreci bu kodla ölmez), `kilit-panel`,
+  `kurtarmasiz-acildi`. Her turun günlükleri `K-25-tur<i>-pg.log` ve `K-25-tur<i>-nobetci.log` adıyla iner.
 
 Ölçülen süreler (sn): tam tur 2026-12-22, `hepsi`, toplam 7802 (yaklaşık 130 dakika) — K-1 85 · K-2 153 · K-3 272 · K-4 184 ·
 K-5 259 · K-6 182 · K-7 185 · K-8 185 · K-9 272 · K-10 288 · K-11 1048 · K-12 619 · K-13 376 · K-14 103 · K-15 335 · K-16 256 ·

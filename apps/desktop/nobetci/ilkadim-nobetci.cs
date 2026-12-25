@@ -2,18 +2,23 @@
 //
 // Windows ends a logon session by asking every top-level window WM_QUERYENDSESSION, in the order of the processes'
 // shutdown levels, and terminates the PostgreSQL processes about 200 ms after asking the program. This helper raises its
-// own shutdown level to the highest application level (0x3FF), so Windows asks it first; on the question it writes 2 (fast
-// shutdown) to the postmaster's signal pipe and holds the answer until postmaster.pid is gone (at most 4 s). The answer is
-// always TRUE: the helper never blocks the session end.
+// own shutdown level to the highest application level (0x3FF), so Windows asks it first; on the question it stops PostgREST,
+// writes 2 (fast shutdown) to the postmaster's signal pipe and holds the answer until postmaster.pid is gone (at most 4 s
+// in all). The answer is always TRUE: the helper never blocks the session end.
 //
-// Command line: ilkadim-nobetci.exe <parentPid> <clusterDir> <logFile>. Exit code 2 when the argument count is not three,
-// parentPid is not a number or the parent process cannot be opened; 0 when the parent exits (the helper then exits too and
-// never touches the database). It does nothing else: no network, no registry, no child process; the only file it writes
-// is its own log.
+// PostgREST goes first (Y9-1c card, P2): a connection it opens during the shutdown makes PostgreSQL start a child process,
+// which Windows kills with 0xC000026B while the session ends; PostgreSQL takes that for a crash and may exit without the
+// shutdown checkpoint. Not covered (K-Y9-38): a connection opened just before the question, and the program's own psql calls.
+//
+// Command line: ilkadim-nobetci.exe <parentPid> <clusterDir> <logFile> <postgrestPidFile>. Exit code 2 when the argument
+// count is not four, parentPid is not a number or the parent process cannot be opened; 0 when the parent exits (the helper
+// then exits too and never touches the database). It does nothing else: no network, no registry, no child process; the only
+// file it writes is its own log, the only process it ends is the postgrest.exe named by <postgrestPidFile>.
 //
 // Log: one line per event, "<UTC ISO time with milliseconds> <event> [key=value ...]", written through at once. Events:
-// basladi, soru, kume-calismiyor, boru-yazildi, boru-hatasi, pid-kalkti, sure-asildi, bitis, ust-cikti. A log larger than
-// 256 KB is emptied at start. No path, environment variable or secret is written to the log.
+// basladi, soru, kume-calismiyor, postgrest-durdu, postgrest-yok, postgrest-baska, postgrest-hatasi, boru-yazildi,
+// boru-hatasi, pid-kalkti, sure-asildi, bitis, ust-cikti; ms counts from the start of the session-end work. A log larger
+// than 256 KB is emptied at start. No path, environment variable or secret is written to the log.
 //
 // Built by arac/nobetci-derle.ts with the C# 5 compiler of .NET Framework 4 (csc.exe /target:winexe /platform:x64).
 using System;
@@ -27,6 +32,10 @@ using System.Threading;
 public static class IlkAdimNobetci
 {
     const uint SYNCHRONIZE = 0x00100000;
+    const uint PROCESS_TERMINATE = 0x0001;
+    const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    const uint WAIT_OBJECT_0 = 0;
+    const int ERROR_INVALID_PARAMETER = 87;
     const uint INFINITE = uint.MaxValue;
     const uint WM_DESTROY = 0x0002;
     const uint WM_CLOSE = 0x0010;
@@ -34,6 +43,7 @@ public static class IlkAdimNobetci
     const uint WM_ENDSESSION = 0x0016;
     const uint WS_OVERLAPPEDWINDOW = 0x00CF0000;
     const long GUNLUK_SINIRI = 256 * 1024;
+    const int POSTGREST_SURESI_MS = 500;
     const int BORU_SURESI_MS = 1000;
     const int BEKLEME_SINIRI_MS = 4000;
     const int BEKLEME_ADIMI_MS = 50;
@@ -54,6 +64,12 @@ public static class IlkAdimNobetci
     static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateProcess(IntPtr process, uint exitCode);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref uint size);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern bool CallNamedPipe(string name, byte[] inBuffer, int inSize, byte[] outBuffer, int outSize, out int read, int timeout);
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -80,6 +96,7 @@ public static class IlkAdimNobetci
     static readonly object kilit = new object();
     static string gunlukYolu = "";
     static string pidYolu = "";
+    static string postgrestPidYolu = "";
     static PencereIslevi islev;
     static IntPtr pencere = IntPtr.Zero;
 
@@ -113,12 +130,13 @@ public static class IlkAdimNobetci
         catch { }
     }
 
-    // First line of postmaster.pid: the postmaster's process id. -1 when the file is missing, 0 when it cannot be read.
-    static int PostmasterOku()
+    // First line of a pid file (postmaster.pid, postgrest.pid): the process id. -1 when the file is missing, 0 when it
+    // cannot be read.
+    static int PidOku(string yol)
     {
         try
         {
-            using (FileStream akis = new FileStream(pidYolu, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (FileStream akis = new FileStream(yol, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (StreamReader okuyucu = new StreamReader(akis))
             {
                 int no;
@@ -132,13 +150,50 @@ public static class IlkAdimNobetci
         catch { return 0; }
     }
 
-    // The session-end work (A5), on every question: no postmaster.pid, nothing to do; otherwise 2 (SIGINT, fast shutdown) to
-    // the postmaster's signal pipe, then wait until postmaster.pid is gone, at most 4 s.
+    // Ends the process in postgrest.pid if it is alive and named postgrest.exe (the number may have been given to another
+    // program), then waits for its exit, at most 500 ms. One handle serves the name check and the end, so the number cannot
+    // change hands in between. Every outcome is logged and none stops the session-end work.
+    static void PostgrestDurdur(Stopwatch saat)
+    {
+        int no = PidOku(postgrestPidYolu);
+        if (no <= 0) { Kaydet("postgrest-yok"); return; }
+        IntPtr surec = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, false, no);
+        if (surec == IntPtr.Zero)
+        {
+            int kod = Marshal.GetLastWin32Error();
+            Kaydet(kod == ERROR_INVALID_PARAMETER ? "postgrest-yok" : "postgrest-hatasi kod=" + kod.ToString(CultureInfo.InvariantCulture));
+            return;
+        }
+        try
+        {
+            // An ended process can still be opened while someone holds a handle to it.
+            if (WaitForSingleObject(surec, 0) == WAIT_OBJECT_0) { Kaydet("postgrest-yok"); return; }
+            StringBuilder ad = new StringBuilder(1024);
+            uint boy = (uint)ad.Capacity;
+            int kod = 0;
+            if (!QueryFullProcessImageName(surec, 0, ad, ref boy)) { kod = Marshal.GetLastWin32Error(); }
+            else if (!ad.ToString().EndsWith("\\postgrest.exe", StringComparison.OrdinalIgnoreCase)) { Kaydet("postgrest-baska"); return; }
+            else if (!TerminateProcess(surec, 1)) { kod = Marshal.GetLastWin32Error(); }
+            else
+            {
+                uint bekleme = WaitForSingleObject(surec, POSTGREST_SURESI_MS);
+                if (bekleme == WAIT_OBJECT_0) { Kaydet("postgrest-durdu ms=" + saat.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)); return; }
+                kod = (int)bekleme; // 258: still alive after the wait
+            }
+            Kaydet("postgrest-hatasi kod=" + kod.ToString(CultureInfo.InvariantCulture));
+        }
+        finally { CloseHandle(surec); }
+    }
+
+    // The session-end work (A5), on every question: no postmaster.pid, nothing to do (PostgREST is left alone too);
+    // otherwise PostgREST is stopped, 2 (SIGINT, fast shutdown) goes to the postmaster's signal pipe, then wait until
+    // postmaster.pid is gone, at most 4 s from the start.
     static void OturumSonu()
     {
-        int postmaster = PostmasterOku();
+        int postmaster = PidOku(pidYolu);
         if (postmaster < 0) { Kaydet("kume-calismiyor"); return; }
         Stopwatch saat = Stopwatch.StartNew();
+        PostgrestDurdur(saat);
         byte[] giden = new byte[] { 2 };
         byte[] gelen = new byte[1];
         int okunan;
@@ -153,7 +208,7 @@ public static class IlkAdimNobetci
         }
         while (saat.ElapsedMilliseconds < BEKLEME_SINIRI_MS)
         {
-            if (PostmasterOku() < 0) { Kaydet("pid-kalkti ms=" + saat.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)); return; }
+            if (PidOku(pidYolu) < 0) { Kaydet("pid-kalkti ms=" + saat.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)); return; }
             Thread.Sleep(BEKLEME_ADIMI_MS);
         }
         Kaydet("sure-asildi ms=" + saat.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
@@ -186,13 +241,14 @@ public static class IlkAdimNobetci
 
     public static int Main(string[] args)
     {
-        if (args.Length != 3) { return 2; }
+        if (args.Length != 4) { return 2; }
         int ustPid;
         if (!int.TryParse(args[0], NumberStyles.None, CultureInfo.InvariantCulture, out ustPid) || ustPid <= 0) { return 2; }
         IntPtr ust = OpenProcess(SYNCHRONIZE, false, ustPid);
         if (ust == IntPtr.Zero) { return 2; }
         pidYolu = Path.Combine(args[1], "postmaster.pid");
         gunlukYolu = args[2];
+        postgrestPidYolu = args[3];
         GunluguSinirla();
 
         bool oncelik = SetProcessShutdownParameters(0x3FF, 0);

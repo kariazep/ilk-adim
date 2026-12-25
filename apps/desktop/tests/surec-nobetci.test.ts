@@ -4,17 +4,31 @@
 // açık mesajla düşer). Veri kökü os.tmpdir() altında tek kullanımlıktır; küme kurulmaz (yardımcı yalnız oturum sonu
 // sorusunda kümeye bakar). Testin başlattığı her yardımcı sarmalayıcının durdur() çağrısıyla (süreç tanıtıcısı
 // üzerinden) sonlandırılır; çıplak numara kullanılmaz, çünkü çıkmış sürecin numarasını Windows başka bir sürece
-// verebilir. Kök silinir.
+// verebilir. Kök silinir. `spawn` gerçektir; yalnız argümanları kaydeden bir sarmalayıcıdan geçer (Y9-1c kartı P2-4).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Gunluk } from '../src/cekirdek/gunluk.ts';
 import { nobetciBaslat, type Nobetci } from '../src/cekirdek/surec/nobetci.ts';
+import { postgrestPidDosyasi } from '../src/cekirdek/surec/postgrest.ts';
 import { yollariCoz, type Yollar } from '../src/cekirdek/yollar.ts';
 import { kimlikCanliMi, MASAUSTU_KOKU, surecKimligi } from './yardimci/gecici-kok.ts';
 
 const UZUN = 60_000;
+
+const baslatmalar = vi.hoisted((): Array<{ exe: string; argumanlar: readonly string[] }> => []);
+
+vi.mock('node:child_process', async (asliniAl) => {
+  const asil = await asliniAl<typeof import('node:child_process')>();
+  return {
+    ...asil,
+    spawn: (exe: string, argumanlar: readonly string[], secenek: Parameters<typeof asil.spawn>[2]) => {
+      baslatmalar.push({ exe, argumanlar });
+      return asil.spawn(exe, argumanlar, secenek);
+    },
+  };
+});
 
 type Kayit = { d: 'bilgi' | 'uyari' | 'hata'; o: string; a?: Record<string, unknown> };
 
@@ -100,6 +114,29 @@ describe('nobetciBaslat', () => {
       await expect(n.durdur()).resolves.toBeUndefined();
       // durdur ile çıkış uyarı değildir.
       expect(kayitlar.map((k) => k.o)).toEqual(['nobetci-basladi']);
+    } finally {
+      await n.durdur();
+    }
+  }, UZUN);
+
+  it('yardımcı dört argümanla başlar; dördüncüsü PostgREST sarmalayıcısının numara dosyasının yoludur', async () => {
+    const { gunluk } = bellekGunlugu();
+    baslatmalar.length = 0;
+    const n = nobetciBaslat({ yollar, gunluk });
+    if (n.pid !== null) baslatilanlar.push(n);
+    try {
+      expect(baslatmalar).toEqual([
+        {
+          exe: yollar.nobetciExe,
+          argumanlar: [
+            String(process.pid),
+            yollar.pgKumesi,
+            path.join(yollar.gunlukDizini, 'nobetci.log'),
+            path.join(yollar.calismaDizini, 'postgrest.pid'),
+          ],
+        },
+      ]);
+      expect(baslatmalar[0].argumanlar[3]).toBe(postgrestPidDosyasi(yollar));
     } finally {
       await n.durdur();
     }

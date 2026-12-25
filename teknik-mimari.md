@@ -9221,23 +9221,31 @@ açılışlar:** kilit ekranı (`features/masaustu/kilit-ekrani.tsx`) → parola
 yardımcısı; en çok 20 sn), sonra program düzgün çıkar. Arka uç hâlâ açılıyorsa önce açılışın bitmesi beklenir; ilk
 kurulum yarıda kesilmez.
 **Oturum sonu yardımcısı (Y7-6, K-Y7-27):** arka uç, disk izleyiciden hemen sonra ve veritabanından ÖNCE küçük bir
-yardımcı program başlatır: `ilkadim-nobetci.exe <ustPid> <kumeDizini> <gunlukDosyasi>` (kaynak
+yardımcı program başlatır: `ilkadim-nobetci.exe <ustPid> <kumeDizini> <gunlukDosyasi> <postgrestPidDosyasi>` (kaynak
 `apps/desktop/nobetci/ilkadim-nobetci.cs`; sarmalayıcı `apps/desktop/src/cekirdek/surec/nobetci.ts` `nobetciBaslat`;
-yol `Yollar.nobetciExe`). Yardımcı Windows'un kendi C# derleyicisiyle (.NET Framework 4,
+yol `Yollar.nobetciExe`; dördüncü argüman `postgrest.ts` `postgrestPidDosyasi`, Y9-1c). Yardımcı Windows'un kendi C# derleyicisiyle (.NET Framework 4,
 `Framework64\v4.0.30319\csc.exe`) pencere alt sistemli ve 64 bit derlenir (`npm run nobetci-derle`). Açılışta kapanış
 önceliğini en yükseğe alır (`SetProcessShutdownParameters(0x3FF, 0)`) ve gizli bir üst düzey pencere açar (sınıf
 `IlkAdimNobetci`); böylece Windows oturum sonu sorusunu önce ona sorar. Soru gelince `postmaster.pid`in ilk satırını
-okur: dosya yoksa hemen "kapanabilir" der; varsa `\\.\pipe\pgsignal_<numara>` borusuna PostgreSQL'in hızlı kapanış
-işaretini yazar ve dosya kalkana dek en çok 4 sn bekler; her durumda "kapanabilir" yanıtı verir, yani kapanışı
-engellemez. Üst süreç (program) çıkınca kendisi de çıkar; veritabanını başka hiçbir durumda durdurmaz; ağ, kayıt
+okur: dosya yoksa hiçbir sürece dokunmadan hemen "kapanabilir" der; varsa önce PostgREST'i durdurur (aşağıda), sonra
+`\\.\pipe\pgsignal_<numara>` borusuna PostgreSQL'in hızlı kapanış işaretini yazar ve dosya kalkana dek bekler (PostgREST
+adımı dahil toplam en çok 4 sn); her durumda "kapanabilir" yanıtı verir, yani kapanışı engellemez. Üst süreç (program) çıkınca kendisi de çıkar; veritabanını başka hiçbir durumda durdurmaz; ağ, kayıt
 defteri ya da başka süreç başlatma yoktur; yazdığı tek dosya kendi günlüğüdür (`<veri kökü>\gunluk\nobetci.log`,
 256 KB'ı aşarsa açılışta sıfırlanır; tanılama dosyasına girmez). Yardımcı yoksa ya da başlamazsa program yine açılır;
 günlüğe uyarı düşer ve davranış aşağıdaki sınırlamadaki gibidir.
+**PostgREST neden önce durur (Y9-1c, 2026-12-25; K-Y9-36 … K-Y9-46):** PostgreSQL her yeni bağlantı için bir alt süreç
+başlatır; oturum kapanırken başlayan alt süreç `0xC000026B` koduyla ölür, PostgreSQL bunu çökme sayar ve kapanış denetim
+noktasını yazmadan çıkabilir. Kapanış sürerken en çok bağlantı açan PostgREST'tir. Yardımcı
+`<veri kökü>\calisma\postgrest.pid` dosyasındaki numarayı okur, süreç canlıysa ve adı `postgrest.exe` ise sonlandırır ve
+çıkışını en çok 500 ms bekler; numara başka bir programa geçmişse ona dokunmaz. Sonuç ne olursa olsun PostgreSQL'e işaret
+yollanır. **Kalan risk (K-Y9-38):** soru gelmeden hemen önce açılmış bir bağlantı ve ana sürecin kendi `psql` çağrıları
+kesilmez; bunlardan biri kapanışa denk gelirse veri korunur, yalnız sonraki açılış kurtarma yüzünden birkaç saniye uzar.
+Bu yolu kabul turunun dışındaki K-25 senaryosu ölçer (yalnız adıyla koşar; `apps/desktop/README.md`).
 **Windows oturumu program açıkken kapanırsa** (oturum kapatma, yeniden başlatma, bilgisayarı kapatma): ilk
 `query-session-end` ya da `session-end` olayında günlüğe `oturum-sonu` yazılır, arka uç durdurulmaya çalışılmaz ve
 program kapanır; `preventDefault` çağrılmaz, yani Windows'un kapanışı engellenmez (`apps/desktop/src/ana/giris.ts`).
 Veritabanını bu durumda oturum sonu yardımcısı durdurur: Windows PostgreSQL süreçlerini sonlandırmadan önce yardımcıya
-sorar, yardımcı hızlı kapanışı başlatır ve veritabanı durana dek yanıtı tutar. Ölçüm düzeneğiyle sanal makinede
+sorar, yardımcı PostgREST'i durdurur, hızlı kapanışı başlatır ve veritabanı durana dek yanıtı tutar. Ölçüm düzeneğiyle sanal makinede
 (2026-12-15) kapanış önceliği ve işaret borusu birlikte oturum kapatma, yeniden başlatma ve bilgisayarı kapatmada
 temiz duruş sağladı; ürünün kendisiyle bunu kabul senaryoları K-5 ve K-9 ölçer (§21.10).
 Bilinen sınırlama (Y6-8 sanal makine ölçümü, K-Y6-26; Y7-6): yardımcı çalışmazsa (dosya yok, başlatılamadı ya da
@@ -9391,7 +9399,9 @@ aşarsa açılışta sıfırlanır; tanılama dosyasına girmez (Y7-6 kartı G13
 |---|---|
 | `basladi ust=<n> oncelik=<evet\|hayir>` | Yardımcı açıldı; kapanış önceliği alınabildi mi |
 | `soru` | Windows oturum sonu sorusunu sordu |
-| `kume-calismiyor` | `postmaster.pid` yok; hemen "kapanabilir" yanıtı |
+| `kume-calismiyor` | `postmaster.pid` yok; hemen "kapanabilir" yanıtı (PostgREST'e de dokunulmaz) |
+| `postgrest-durdu ms=<n>` · `postgrest-yok` | Kapanış işaretinden önce (Y9-1c): `postgrest.exe` sonlandırıldı ve çıktı · numara dosyası yok, boş ya da okunamıyor, ya da o numarada canlı süreç yok |
+| `postgrest-baska` · `postgrest-hatasi kod=<n>` | Numara başka adlı bir programın, dokunulmadı · süreç açılamadı, sonlandırılamadı ya da 500 ms içinde çıkmadı (`kod=258`) |
 | `boru-yazildi ms=<n>` · `boru-hatasi kod=<n>` | Hızlı kapanış işareti borusuna yazıldı · yazılamadı |
 | `pid-kalkti ms=<n>` · `sure-asildi ms=<n>` | Veritabanı durdu (`postmaster.pid` kalktı) · 4 sn içinde durmadı |
 | `bitis oturum-sonu=<evet\|hayir>` | Oturum sona erdi bildirimi; pencere açılamazsa `bitis neden=sinif-yok\|pencere-yok kod=<n>` ve çıkış 1 |

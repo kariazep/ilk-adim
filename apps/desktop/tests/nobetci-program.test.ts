@@ -3,6 +3,8 @@
 // Yardımcı her koşuda nobetciDerle ile os.tmpdir() altındaki tek kullanımlık klasöre derlenir (.bin\nobetci'ye
 // bağımlı değildir). Üst süreç olarak testin kendi başlattığı atılabilir bir Node süreci verilir. Oturum sonu sorusu
 // oturum kapatılmadan, yalnız oturumSonuSorusuGonder ile ve yalnız testin başlattığı yardımcının penceresine gider.
+// PostgREST yerine geçen süreç, Node'un tek kullanımlık klasöre `postgrest.exe` adıyla kopyalanan ikilisidir (Y9-1c kartı
+// P2); gerçek postgrest.exe çalıştırılmaz, yardımcıya yalnız testin yazdığı numara dosyası verilir.
 // Testin başlattığı her süreç kendi tanıtıcısıyla (ChildProcess) ve yalnız henüz çıkmamışsa sonlandırılır; çıplak
 // numara kullanılmaz, çünkü çıkmış sürecin numarasını Windows başka bir sürece verebilir. Klasörler silinir.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -20,17 +22,18 @@ const ZAMAN = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z /;
 
 let dizin: string;
 let exe: string;
+let sahtePostgrest: string;
 const baslatilanlar: ChildProcess[] = [];
 
-function ustBaslat(): ChildProcess {
-  const ust = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'ignore', windowsHide: true });
+function ustBaslat(ikili = process.execPath): ChildProcess {
+  const ust = spawn(ikili, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'ignore', windowsHide: true });
   if (ust.pid === undefined) throw new Error('üst süreç başlatılamadı');
   baslatilanlar.push(ust);
   return ust;
 }
 
-function nobetciCalistir(ustPid: number, kume: string, gunluk: string): ChildProcess {
-  const yardimci = spawn(exe, [String(ustPid), kume, gunluk], { stdio: 'ignore', windowsHide: true });
+function nobetciCalistir(ustPid: number, kume: string, gunluk: string, postgrestPid = path.join(dizin, 'yok.pid')): ChildProcess {
+  const yardimci = spawn(exe, [String(ustPid), kume, gunluk, postgrestPid], { stdio: 'ignore', windowsHide: true });
   if (yardimci.pid === undefined) throw new Error('yardımcı başlatılamadı');
   baslatilanlar.push(yardimci);
   return yardimci;
@@ -76,6 +79,9 @@ beforeAll(() => {
   dizin = fs.mkdtempSync(path.join(tmp, 'ilkadim-nobetci-'));
   exe = path.join(dizin, 'bin', 'ilkadim-nobetci.exe');
   nobetciDerle(exe);
+  sahtePostgrest = path.join(dizin, 'sahte', 'postgrest.exe');
+  fs.mkdirSync(path.dirname(sahtePostgrest));
+  fs.copyFileSync(process.execPath, sahtePostgrest);
 }, UZUN);
 
 afterAll(async () => {
@@ -117,6 +123,71 @@ describe('ilkadim-nobetci — oturum sonu sorusu', () => {
       sonlandir(ust);
       await denetci.durdur();
       await kok.temizle();
+    }
+  }, UZUN);
+
+  // Y9-1c kartı P2: PostgREST kapanış işaretinden önce durdurulur; hiçbir sonuç işareti engellemez.
+  it('postgrest.exe işaretten önce sonlandırılır (soru → postgrest-durdu → boru-yazildi); kenarlarda kimseye dokunulmaz, işaret yine gider', async () => {
+    const kok = await geciciKok();
+    const denetci = postgresDenetcisi({ yollar: kok.yollar, sirlar: kok.sirlar });
+    const pidDosyasi = path.join(dizin, 'postgrest.pid');
+    const postgrest = ustBaslat(sahtePostgrest);
+    const baska = ustBaslat();
+    const postgrestCikti = new Promise<string>((coz) => postgrest.once('exit', () => coz('çıktı')));
+    const durumlar: { ad: string; icerik: string | null; olay: string }[] = [
+      { ad: 'durdu', icerik: String(postgrest.pid), olay: 'postgrest-durdu' },
+      { ad: 'dosya-yok', icerik: null, olay: 'postgrest-yok' },
+      { ad: 'bos', icerik: '', olay: 'postgrest-yok' },
+      { ad: 'bozuk', icerik: 'abc', olay: 'postgrest-yok' },
+      { ad: 'surec-yok', icerik: '2147483644', olay: 'postgrest-yok' },
+      { ad: 'baska', icerik: String(baska.pid), olay: 'postgrest-baska' },
+      { ad: 'acilamaz', icerik: '4', olay: 'postgrest-hatasi' }, // Windows'un "System" süreci: sonlandırma hakkı verilmez
+    ];
+    try {
+      const baskaKimlik = await surecKimligi(baska.pid as number);
+      await denetci.kumeKur();
+      for (const { ad, icerik, olay } of durumlar) {
+        fs.rmSync(pidDosyasi, { force: true });
+        if (icerik !== null) fs.writeFileSync(pidDosyasi, icerik, 'utf8');
+        await denetci.baslat();
+        const gunluk = path.join(dizin, `postgrest-${ad}.log`);
+        const yardimci = nobetciCalistir(baska.pid as number, kok.yollar.pgKumesi, gunluk, pidDosyasi);
+        await olayBekle(gunluk, 'basladi');
+        const { yanit } = await oturumSonuSorusuGonder(yardimci.pid as number);
+        sonlandir(yardimci);
+        expect(yanit).not.toBe(0);
+        expect({ ad, sira: olaylar(gunluk) }).toEqual({ ad, sira: ['basladi', 'soru', olay, 'boru-yazildi', 'pid-kalkti'] });
+        expect(satirlar(gunluk)[2].replace(ZAMAN, '')).toMatch(/^postgrest-(durdu ms=\d+|yok|baska|hatasi kod=\d+)$/);
+        expect(kumeDurumu(kok.yollar.pgKoku, kok.yollar.pgKumesi)).toBe('shut down');
+        if (ad === 'durdu') {
+          const sinir = new Promise<string>((coz) => setTimeout(() => coz('yaşıyor'), 1000));
+          expect(await Promise.race([postgrestCikti, sinir])).toBe('çıktı');
+        }
+      }
+      expect(await kimlikCanliMi(baskaKimlik)).toBe(true);
+    } finally {
+      sonlandir(postgrest);
+      sonlandir(baska);
+      await denetci.durdur();
+      await kok.temizle();
+    }
+  }, UZUN);
+
+  it('küme çalışmıyorken postgrest.exe sonlandırılmaz', async () => {
+    const gunluk = path.join(dizin, 'calismiyor-postgrest.log');
+    const pidDosyasi = path.join(dizin, 'calismiyor.pid');
+    const postgrest = ustBaslat(sahtePostgrest);
+    fs.writeFileSync(pidDosyasi, String(postgrest.pid), 'utf8');
+    const yardimci = nobetciCalistir(postgrest.pid as number, path.join(dizin, 'kume-yok'), gunluk, pidDosyasi);
+    try {
+      const kimlik = await surecKimligi(postgrest.pid as number);
+      await olayBekle(gunluk, 'basladi');
+      await oturumSonuSorusuGonder(yardimci.pid as number);
+      expect(olaylar(gunluk)).toEqual(['basladi', 'soru', 'kume-calismiyor']);
+      expect(await kimlikCanliMi(kimlik)).toBe(true);
+    } finally {
+      sonlandir(yardimci);
+      sonlandir(postgrest);
     }
   }, UZUN);
 
@@ -182,15 +253,17 @@ describe('ilkadim-nobetci — yaşam döngüsü', () => {
   it('eksik, fazla ya da bozuk argümanda çıkış 2 ve günlük yazılmaz', () => {
     const gunluk = path.join(dizin, 'arguman.log');
     const kume = path.join(dizin, 'kume-yok');
+    const postgrestPid = path.join(dizin, 'yok.pid');
     const durumlar: string[][] = [
       [],
       ['1', kume],
-      [String(process.pid), kume, gunluk, 'fazla'],
-      ['abc', kume, gunluk],
-      ['12x', kume, gunluk],
-      ['-5', kume, gunluk],
-      ['0', kume, gunluk],
-      ['2147483644', kume, gunluk], // sayı ama böyle bir süreç yok: üst süreç açılamaz
+      [String(process.pid), kume, gunluk],
+      [String(process.pid), kume, gunluk, postgrestPid, 'fazla'],
+      ['abc', kume, gunluk, postgrestPid],
+      ['12x', kume, gunluk, postgrestPid],
+      ['-5', kume, gunluk, postgrestPid],
+      ['0', kume, gunluk, postgrestPid],
+      ['2147483644', kume, gunluk, postgrestPid], // sayı ama böyle bir süreç yok: üst süreç açılamaz
     ];
     for (const argumanlar of durumlar) {
       const sonuc = spawnSync(exe, argumanlar, { timeout: 15_000, windowsHide: true });

@@ -55,6 +55,11 @@ async function kokDurumu(port: number): Promise<number | null> {
   }
 }
 
+// Oturum sonu yardımcısı da bu dosyayı okur (nobetci.ts); yol yalnız burada kurulur.
+export function postgrestPidDosyasi(yollar: Yollar): string {
+  return path.join(yollar.calismaDizini, 'postgrest.pid');
+}
+
 export function postgrestDenetcisi(girdi: {
   yollar: Yollar;
   sirlar: VeritabaniSirlari;
@@ -62,7 +67,7 @@ export function postgrestDenetcisi(girdi: {
 }): PostgrestDenetcisi {
   const { yollar, sirlar } = girdi;
   const portSahibi = girdi.dinleyenSurec ?? dinleyenSurec;
-  const pidDosyasi = path.join(yollar.calismaDizini, 'postgrest.pid');
+  const pidDosyasi = postgrestPidDosyasi(yollar);
   const gunlukYolu = path.join(yollar.gunlukDizini, 'postgrest.log');
 
   let cocuk: ChildProcess | null = null;

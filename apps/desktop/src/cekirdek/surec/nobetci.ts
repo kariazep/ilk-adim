@@ -1,7 +1,8 @@
 // Oturum sonu yardımcısının (ilkadim-nobetci.exe) sarmalayıcısı (Y7-6 kartı A7, G10, G11).
 //
-// Yardımcı `<yollar.nobetciExe> <ustPid> <pgKumesi> <gunlukDizini>\nobetci.log` ile gizli pencereyle ve boru açmadan
-// başlar; Windows oturumu kapanırken PostgreSQL'e hızlı kapanış işaretini yollayıp kümenin durmasını bekler (A5).
+// Yardımcı `<yollar.nobetciExe> <ustPid> <pgKumesi> <gunlukDizini>\nobetci.log <postgrestPidDosyasi(yollar)>` ile gizli
+// pencereyle ve boru açmadan başlar; Windows oturumu kapanırken önce PostgREST'i durdurur (Y9-1c kartı P2), sonra
+// PostgreSQL'e hızlı kapanış işaretini yollayıp kümenin durmasını bekler (A5).
 // G10: dosya yoksa ya da süreç başlatılamazsa yalnız uyarı yazılır ve `pid` null döner; açılış ve kapanış hiçbir
 // durumda engellenmez, bu işlev hata fırlatmaz. G11: sarmalayıcı veritabanına dokunmaz. Yardımcı kendiliğinden çıkarsa
 // uyarı yazılır, yeniden başlatılmaz.
@@ -12,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Gunluk } from '../gunluk.ts';
 import type { Yollar } from '../yollar.ts';
+import { postgrestPidDosyasi } from './postgrest.ts';
 
 export interface Nobetci {
   readonly pid: number | null;
@@ -34,7 +36,12 @@ export function nobetciBaslat(girdi: { yollar: Yollar; gunluk: Gunluk; ustPid?: 
     fs.mkdirSync(yollar.gunlukDizini, { recursive: true });
     cocuk = spawn(
       yollar.nobetciExe,
-      [String(girdi.ustPid ?? process.pid), yollar.pgKumesi, path.join(yollar.gunlukDizini, 'nobetci.log')],
+      [
+        String(girdi.ustPid ?? process.pid),
+        yollar.pgKumesi,
+        path.join(yollar.gunlukDizini, 'nobetci.log'),
+        postgrestPidDosyasi(yollar),
+      ],
       { windowsHide: true, stdio: 'ignore' },
     );
   } catch (hata) {

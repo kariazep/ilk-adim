@@ -15,8 +15,10 @@
 // süre sınırı senaryoya göre verilir, deneme kurucuları ön koşuldur, `kapat` süresini adımdan alır.
 // Y8-10 kartı P3: K-21 … K-23 listededir, K-24 yalnız adıyla çağrılır; `okul-gecici` kontrol noktası yalnız K-21'de alınır,
 // yalnız kendisi silinir; disk şifrelemesini açan komut yalnız misafir betiğinde ve misafir ölçütünün arkasındadır.
+// Y9-1c kartı P1: K-25 (istek yükü altında Windows kapanışı) yalnız adıyla ve isteğe bağlı `-Tur` sayısıyla çağrılır; akışı
+// sahte misafirle koşulur: yük kapanıştan önce yanıt alır, duruş program açılmadan önce okunur, günlükler tur numarasıyla iner.
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -1832,6 +1834,184 @@ describe('sanal makine betikleri', () => {
       'ozet:$DosyalarDizini', 'olc:dosyalar-ayni',
       'olc:uac-istemi',
     ]);
+  });
+
+  // ---- Y9-1c kartı P1: K-25 ----
+
+  it('Y9-1c vm-kabul.ps1 K-25 `hepsi` listesinde yoktur, yalnız adıyla çağrılır; süre sınırı 60 dakikadır', () => {
+    const metin = oku('vm-kabul.ps1');
+    const [liste = ''] = /^\$Senaryolar = @\([^)]*\)/m.exec(metin) ?? [];
+    expect(liste).not.toBe('');
+    expect(liste).not.toContain('K-25');
+    expect(metin).toContain("'K-25' { Senaryo-K25 }");
+    expect(metin).toMatch(/^function Senaryo-K25 \{/m);
+    expect(metin).toContain('-Senaryo K-25 [-Tur <1 ... 20>]');
+    const [ozel = ''] = /^\$OzelSinirlarSn = @\{.*\}$/m.exec(metin) ?? [];
+    const sinir = islevKos(
+      'vm-kabul.ps1',
+      ['Senaryo-Siniri'],
+      `$SenaryoSiniriSn = 25 * 60; ${ozel}\nConvertTo-Json -Compress -InputObject @(Senaryo-Siniri 'K-25')`,
+    );
+    expect(sinir).toEqual([3600]);
+  });
+
+  it('Y9-1c vm-kabul.ps1 -Tur yalnız K-25 ile ve 1 … 20 arasında geçer; yanlışı ortak betik yüklenmeden durur', () => {
+    // Betiğin yalnız ortak betikten (makineye dokunan ilk satırdan) önceki bölümü koşar: geçici kopya kabul edilen sayıyı yazar.
+    const metin = oku('vm-kabul.ps1');
+    const son = metin.indexOf(". (Join-Path $PSScriptRoot 'vm-ortak.ps1')");
+    expect(son).toBeGreaterThan(0);
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      const bas = path.join(kok, 'bas.ps1');
+      fs.writeFileSync(bas, `${metin.slice(0, son)}\nWrite-Output ('UYGUN ' + $K25TurSayisi)\nexit 0\n`);
+      const kos = (...argumanlar: string[]): string => {
+        const { stdout, status } = spawnSync(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', bas, ...argumanlar],
+          { encoding: 'utf8' },
+        );
+        return `${status} ${stdout.trim()}`;
+      };
+      expect(kos('-Senaryo', 'K-25')).toBe('0 UYGUN 5');
+      for (const tur of ['1', '9', '10', '20']) expect(kos('-Senaryo', 'K-25', '-Tur', tur), tur).toBe(`0 UYGUN ${tur}`);
+      for (const tur of ['0', '21', '-1', '05', '2.5', 'bes']) {
+        expect(kos('-Senaryo', 'K-25', '-Tur', tur), tur).toBe('1 KABUL_HATA k25-parametreleri');
+      }
+      for (const ad of ['K-9', 'hepsi']) expect(kos('-Senaryo', ad, '-Tur', '5'), ad).toBe('1 KABUL_HATA k25-parametreleri');
+      expect(kos('-Senaryo', 'K-9')).toBe('0 UYGUN 5');
+      expect(kos('-Senaryo', 'K-26')).toBe('1 KABUL_HATA bilinmeyen-senaryo');
+      expect(kos('-Senaryo', 'K-25', '-HedefSurum', '0.9.2')).toBe('1 KABUL_HATA k24-parametreleri');
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('Y9-1c vm-kabul.ps1 K-25 akışı: yük kapanıştan önce yanıt alır, duruş açılıştan önce okunur, günlükler tur numarasıyla iner', () => {
+    // Sahte misafir: ilk turda duruş kirli (alt süreç 0xC000026B ile öldü), ikinci turda temizdir; kirli tur koşuyu kesmez.
+    const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'ilkadimbekci'));
+    try {
+      const sonuc = islevKos(
+        'vm-kabul.ps1',
+        ['Al', 'Olc', 'Surucu-Olc', 'Dosya-Indir', 'Cokme-Sayisi', 'Senaryo-K25'],
+        [
+          "$script:SenaryoAdi = 'K-25'; $script:Olcumler = New-Object System.Collections.Generic.List[object]; $K25TurSayisi = 2",
+          "$SonucDizini = [string]$veri; $PgGunlugu = 'C:\\g\\pg.log'; $NobetciGunlugu = 'C:\\g\\nobetci.log'",
+          '$akis = New-Object System.Collections.ArrayList; $durum = @{ tur = 0 }',
+          'function Kaydet($Metin) { [void]$akis.Add($Metin) }',
+          "function Yaz-Satir($Metin) { Kaydet ($Metin -replace '^K-25 ', '') }",
+          "function Vm-Baslat { Kaydet 'vm-baslat' }",
+          'function Hazirla { }',
+          "function Ilk-Acilis { Kaydet 'ilk-acilis' }",
+          'function Kalan-Sn { return 1000 }',
+          "function Istek-Yuku { $durum.tur++; Kaydet 'istek-yuku'; return @{ gecti = $true; olculen = 'yanit=40 sonKod=401' } }",
+          "function Kapanis-Tetikle($Ad, $KapanisKomutu) { Kaydet ('tetik ' + $KapanisKomutu) }",
+          "function Bekle-Durum($Durum, $ZamanAsimiSn) { Kaydet ('bekle ' + $Durum); return $true }",
+          "function Durus-Oku { Kaydet 'durus-oku'; $t = ($durum.tur -ne 1); return @{ temiz = $t; temizOlculen = 'd'; kayit = $t; kayitOlculen = @() } }",
+          "function Kilit-Ac($Ad) { Kaydet 'kilit-ac'; return @{ tamam = $true; satir = 'SURUCU_OK' } }",
+          "function Kurtarmasiz-Oku($Sira) { Kaydet ('kurtarmasiz-oku ' + $Sira); return @{ gecti = $true; olculen = 'k' } }",
+          'function Misafir($Komut, $Parametre) {',
+          "  if ($Komut -eq 'dosya-oku') { return [pscustomobject]@{ var = $true; base64 = [Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes($Parametre.yol + ' ' + $durum.tur)) } }",
+          "  $satirlar = @('1 LOG:  starting PostgreSQL 17'); if ($durum.tur -eq 1) { $satirlar += '2 LOG:  server process (PID 9) was terminated by exception 0xC000026B' }",
+          '  return [pscustomobject]@{ satirlar = $satirlar }',
+          '}',
+          'Senaryo-K25',
+          "$dosyalar = @([System.IO.Directory]::GetFiles($SonucDizini) | Sort-Object | ForEach-Object { [System.IO.Path]::GetFileName($_) + '=' + [System.IO.File]::ReadAllText($_) })",
+          "$cokme = @($script:Olcumler | Where-Object { $_['ad'] -like '*cokme-kodu' } | ForEach-Object { [string]$_['olculen'] })",
+          'ConvertTo-Json -Compress -InputObject ([ordered]@{ akis = @($akis); dosyalar = $dosyalar; cokme = $cokme })',
+        ].join('\n'),
+        kok,
+      );
+      const tur = (i: number, durus: string): string[] => [
+        'istek-yuku', `tur${i}-yuk-ulasti: gecti`,
+        'tetik shutdown.exe /s /t 0', 'bekle Off', 'vm-baslat',
+        'durus-oku', `tur${i}-temiz-durus: ${durus}`, `tur${i}-nobetci-kaydi: ${durus}`, `tur${i}-cokme-kodu: ${durus}`,
+        'kilit-ac', `tur${i}-kilit-panel: gecti`,
+        `kurtarmasiz-oku ${i + 1}`, `tur${i}-kurtarmasiz-acildi: gecti`,
+      ];
+      expect(sonuc).toEqual({
+        akis: ['vm-baslat', 'ilk-acilis', ...tur(1, 'kaldi'), ...tur(2, 'gecti')],
+        dosyalar: [
+          'K-25-tur1-nobetci.log=C:\\g\\nobetci.log 1', 'K-25-tur1-pg.log=C:\\g\\pg.log 1',
+          'K-25-tur2-nobetci.log=C:\\g\\nobetci.log 2', 'K-25-tur2-pg.log=C:\\g\\pg.log 2',
+        ],
+        cokme: ['1', '0'],
+      });
+    } finally {
+      fs.rmSync(kok, { recursive: true, force: true });
+    }
+    // Günlükler program yeniden açılmadan önce iner; ölçütler K-9'unkilerle aynı metinlerdir.
+    const metin = oku('vm-kabul.ps1');
+    const govde = /\nfunction Senaryo-K25 \{[\s\S]*?\n\}\n/.exec(metin)?.[0] ?? '';
+    expect(govde.lastIndexOf('Dosya-Indir')).toBeLessThan(govde.indexOf('Kilit-Ac'));
+    expect(govde).toContain("'shut down, hizliKapanis >= 1, temizKapanis >= 1, postmaster.pid yok'");
+    expect(govde).toContain("'boru-yazildi ve pid-kalkti'");
+    expect(metin).toMatch(/^\$NobetciGunlugu = \$VeriKoku \+ '\\gunluk\\nobetci\.log'$/m);
+  });
+
+  it('Y9-1c vm-kabul.ps1 Istek-Yuku: kapı misafirde ölçülür, kimliksiz istek 50 ms’den sık yinelenir, yanıtlar sayılır', () => {
+    const kos = (yanitlar: string[]): unknown =>
+      islevKos(
+        'vm-kabul.ps1',
+        ['Al', 'Postgrest-Kapisi', 'Istek-Yuku'],
+        [
+          '$komut = @{ satirlar = @() }; $beklenen = @{ yol = [string]::Empty }',
+          "function Sonuc-Dosyasi($Ad) { return ('C:\\d\\' + $Ad + '-1.txt') }",
+          'function Gorev-Kos($Ad, $Satirlar, $Kullanici) { $komut.satirlar = @($Satirlar); $komut.kullanici = [string]$Kullanici }',
+          'function Olay-Bekle($Kosullar, $Sn) { $beklenen.yol = $Kosullar[0].yol; $beklenen.desen = $Kosullar[0].desen; return [pscustomobject]@{ tetiklenen = $Kosullar[0].etiket } }',
+          'function Misafir($Komut, $Parametre) {',
+          "  if ($Komut -eq 'dis-olcum') { return [pscustomobject]@{ surecBaslangiclari = [pscustomobject]@{ postgres = @([pscustomobject]@{ numara = 7 }); postgrest = @([pscustomobject]@{ numara = 8 }) }; dinleyenler = @([pscustomobject]@{ port = 54480; surec = 7 }, [pscustomobject]@{ port = 61234; surec = 8 }) } }",
+          '  $s = @(@($veri) | Where-Object { [regex]::IsMatch([string]$_, $Parametre.desen) }); $sonuncu = @($s | Select-Object -Last $Parametre.enFazla)',
+          '  return [pscustomobject]@{ eslesen = $s.Count; satirlar = $sonuncu }',
+          '}',
+          '$y = Istek-Yuku',
+          "$canli = [regex]::IsMatch(('000' + [char]13 + [char]10 + '401' + [char]13 + [char]10), $beklenen.desen); $bos = [regex]::IsMatch(('000' + [char]13 + [char]10), $beklenen.desen)",
+          'ConvertTo-Json -Compress -InputObject ([ordered]@{ gecti = $y.gecti; olculen = $y.olculen; komut = $komut.satirlar[-1]; kullanici = $komut.kullanici; yol = $beklenen.yol; canli = $canli; bos = $bos })',
+        ].join('\n'),
+        yanitlar,
+      );
+    const sonuc = kos(['000', '503', '401', '401']) as Record<string, unknown>;
+    expect(sonuc).toMatchObject({ gecti: true, olculen: 'yanit=3 sonKod=401', kullanici: '', yol: 'C:\\d\\istek-yuku-1.txt', canli: true, bos: false });
+    const komut = String(sonuc.komut);
+    // Tek ve uzun ömürlü curl süreci: oturum kapanırken istek başına yeni süreç gerekmez.
+    expect(komut).toMatch(/^%SystemRoot%\\System32\\curl\.exe /);
+    expect(komut).toContain('"http://127.0.0.1:61234/organizations?select=id&limit=[1-1000000]"');
+    expect(komut).toMatch(/ 2> C:\\d\\istek-yuku-1\.txt$/);
+    expect(komut).not.toMatch(/Authorization|Bearer|apikey| -H /i);
+    expect(1000 / Number(/ --rate (\d+)\/s /.exec(komut)?.[1])).toBeLessThanOrEqual(50);
+    // Yanıt gelmemişse (yalnız bağlantı hatası) ölçüt düşer.
+    expect(kos(['000', '000'])).toMatchObject({ gecti: false, olculen: 'yanit=0 sonKod=' });
+  });
+
+  it('Y9-1c vm-kabul.ps1 Postgrest-Kapisi, Cokme-Sayisi ve Acilis-Kaydi doğru okur; kapı tek değilse durur', () => {
+    const olcum = (numaralar: number[], dinleyenler: [number, number][]): unknown => ({
+      surecBaslangiclari: { postgrest: numaralar.map((numara) => ({ numara })) },
+      dinleyenler: dinleyenler.map(([surec, port]) => ({ surec, port })),
+    });
+    const baslama = '1 LOG:  starting PostgreSQL 17.12';
+    const cokme = '2 LOG:  server process (PID 9904) was terminated by exception 0xC000026B';
+    const sonuc = islevKos(
+      'vm-kabul.ps1',
+      ['Al', 'Postgrest-Kapisi', 'Cokme-Sayisi', 'Acilis-Kaydi'],
+      [
+        "$Gunluk = 'g'",
+        'function Misafir($Komut, $Parametre) { return [pscustomobject]@{ satirlar = @(@($veri.gunluk) | Select-Object -Last $Parametre.enFazla) } }',
+        '$kapi = @(@($veri.olcum) | ForEach-Object { try { [string](Postgrest-Kapisi $_) } catch { $_.Exception.Message } })',
+        '$cokme = @(@($veri.cokme) | ForEach-Object { Cokme-Sayisi @($_.s) })',
+        "$acilis = @(1, 5, 6, 21, 22 | ForEach-Object { [string](Al (Acilis-Kaydi $_) 'sureMs') })",
+        'ConvertTo-Json -Compress -InputObject ([ordered]@{ kapi = $kapi; cokme = $cokme; acilis = $acilis })',
+      ].join('\n'),
+      {
+        olcum: [olcum([8], [[7, 54480], [8, 61234]]), olcum([], [[7, 54480]]), olcum([8], [[8, 1], [8, 2]])],
+        cokme: [{ s: [baslama, cokme] }, { s: [baslama, cokme, baslama] }, { s: [baslama, cokme, baslama, cokme, cokme] }, { s: [] }],
+        gunluk: Array.from({ length: 21 }, (_, i) => JSON.stringify({ o: 'arka-uc-hazir', a: { sureMs: i + 1 } })),
+      },
+    );
+    expect(sonuc).toEqual({
+      kapi: ['61234', 'postgrest-kapisi-okunamadi sayi=0', 'postgrest-kapisi-okunamadi sayi=2'],
+      cokme: [1, 0, 2, 0],
+      // Yirmi turluk koşu yirmi birinci açılışın kaydını ister.
+      acilis: ['1', '5', '6', '21', ''],
+    });
   });
 
   it('Y8-10 K-21 … K-24 ölçütleri doğru girdide geçer, bozuk girdide düşer', () => {

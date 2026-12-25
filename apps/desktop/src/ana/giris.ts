@@ -40,9 +40,11 @@
 // nedenler yazılır, `preventDefault` ÇAĞRILMAZ (Windows kapanışı engelleyen program ekranını göstermesin, oturum
 // gerçekten bitsin) ve uygulama `app.quit()` ile kapanır (oturum sonu iptal edilirse de veritabanısız açık kalmasın);
 // `before-quit` durdurmaz. Temiz duruşu oturum sonu yardımcısı sağlar (Y7-6 kartı K-Y7-27, G12;
-// cekirdek/surec/nobetci.ts, arka uçla başlar): kapanış önceliğini en yükseğe alır, oturum sonu sorusunda
-// PostgreSQL'e hızlı kapanış işaretini yollar ve küme durana dek (en çok 4 sn) yanıtı tutar. Yardımcı
-// yoksa ya da çalışmazsa veri yine korunur; sonraki açılış PostgreSQL'in kurtarmasıyla açılır.
+// cekirdek/surec/nobetci.ts, arka uçla başlar): kapanış önceliğini en yükseğe alır, oturum sonu sorusunda önce
+// PostgREST'i durdurur (Y9-1c kartı P2: kapanış sürerken yeni veritabanı bağlantısı açmasın), sonra PostgreSQL'e hızlı
+// kapanış işaretini yollar ve küme durana dek (toplam en çok 4 sn) yanıtı tutar. Yardımcı yoksa ya da çalışmazsa,
+// ya da ana sürecin bir `psql` çağrısı tam kapanışa denk gelirse (K-Y9-38) veri yine korunur; sonraki açılış
+// PostgreSQL'in kurtarmasıyla açılır.
 //
 // Uygulama kilidi (Y6-6 kartı A11, G11, G12, G13, G16):
 //   - açılış durumunun aşaması tek yerde hesaplanır (`acilisDurumu`): sır hatası + emanet → `sir-kurtarma` · arka uç

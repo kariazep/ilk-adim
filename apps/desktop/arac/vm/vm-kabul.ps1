@@ -1,11 +1,13 @@
 param(
     [string]$Senaryo = '',
     [string]$TabanKurucu = '',
-    [string]$HedefSurum = ''
+    [string]$HedefSurum = '',
+    [Alias('Tur')][string]$K25Tur = ''
 )
 # vm-kabul.ps1 -- Y6-8 card P2 (A8): virtual machine acceptance runner for the packaged ILK ADIM installer.
 # Usage (apps/desktop): powershell -NoProfile -ExecutionPolicy Bypass -File arac\vm\vm-kabul.ps1 -Senaryo <K-1 ... K-23 | hepsi>
 # K-24 is not part of "hepsi": ... -Senaryo K-24 -TabanKurucu <path of IlkAdim-Kurulum-a.b.c.exe> -HedefSurum <a.b.c>
+# K-25 is not part of "hepsi": ... -Senaryo K-25 [-Tur <1 ... 20>] (rounds, 5 when not given)
 # Result: .bin\vm\sonuc\<scenario>.json (+ the scenario's application log, driver outputs and one screenshot).
 # Output: the line "VM_DURUM ... durum=Off kontrolNoktalari=temiz ..." (vm-durum.ps1) after the machine is back at the
 # "temiz" checkpoint, then as the very last line: KABUL senaryo=<name> sonuc=<gecti|kaldi> sureSn=<n>.
@@ -30,6 +32,10 @@ param(
 #   commands. K-23 pulls the plug
 #   (Elektrik-Kes). K-24 updates from the real address: it installs TabanKurucu and expects HedefSurum (the same version:
 #   "up to date"; a higher one: the update is downloaded and installed); a wrong pair prints KABUL_HATA k24-parametreleri.
+# - Y9-1c card P1: K-25 shuts Windows down again and again while PostgREST answers a steady stream of requests, and measures
+#   that PostgreSQL still stops cleanly and that none of its child processes dies with 0xC000026B (K-Y9-46). Every round
+#   keeps its logs (K-25-tur<i>-pg.log, K-25-tur<i>-nobetci.log). A wrong -Tur, or -Tur with another scenario, prints
+#   KABUL_HATA k25-parametreleri.
 # - UI work runs in the guest's interactive session through scheduled tasks (PowerShell Direct sees no windows):
 #   misafir-surucu.ps1 drives the window with UI Automation; the step files come from adim-uret.ts.
 # - The application password exists only in the step files: generated once per run (adim-uret.ts), copied to the
@@ -45,14 +51,27 @@ $ErrorActionPreference = 'Stop'
 $Senaryolar = @('K-1', 'K-2', 'K-3', 'K-4', 'K-5', 'K-6', 'K-7', 'K-8', 'K-9', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-15', 'K-16', 'K-17', 'K-18', 'K-19', 'K-20', 'K-21', 'K-22', 'K-23')
 # Y8-10 card P3: K-24 needs the published release and two parameters; it runs only when named.
 if (($Senaryolar -cnotcontains $Senaryo) -and ($Senaryo -cne 'hepsi') -and ($Senaryo -cne 'K-24')) {
-    Write-Output 'KABUL_HATA bilinmeyen-senaryo'
-    exit 1
+    # Y9-1c card P1: K-25 runs only when named, too.
+    if ($Senaryo -cne 'K-25') {
+        Write-Output 'KABUL_HATA bilinmeyen-senaryo'
+        exit 1
+    }
 }
 $k24Uygun = (($TabanKurucu -eq '') -and ($HedefSurum -eq ''))
 if ($Senaryo -ceq 'K-24') { $k24Uygun = (($TabanKurucu -match '(^|[\\/])IlkAdim-Kurulum-[0-9]+\.[0-9]+\.[0-9]+\.exe$') -and ($HedefSurum -match '^[0-9]+\.[0-9]+\.[0-9]+$')) }
 if (-not $k24Uygun) {
     Write-Output 'KABUL_HATA k24-parametreleri'
     exit 1
+}
+# The parameter is text, so that a wrong value ends here and not in a type error; its own name is K25Tur because functions
+# below have a local "Tur" (a script variable of that name would be seen by every function).
+$K25TurSayisi = 5
+if ($PSBoundParameters.ContainsKey('K25Tur')) {
+    if (($Senaryo -cne 'K-25') -or ($K25Tur -notmatch '^([1-9]|1[0-9]|20)$')) {
+        Write-Output 'KABUL_HATA k25-parametreleri'
+        exit 1
+    }
+    $K25TurSayisi = [int]$K25Tur
 }
 
 . (Join-Path $PSScriptRoot 'vm-ortak.ps1')
@@ -98,7 +117,7 @@ function Deneme-Surumu([string]$Surum, [string]$Tur) {
 # ---- Constants ----
 $SenaryoSiniriSn = 25 * 60
 # Y8-10 card L-5: scenarios with a longer limit of their own (Senaryo-Siniri).
-$OzelSinirlarSn = @{ 'K-21' = 40 * 60; 'K-22' = 45 * 60 }
+$OzelSinirlarSn = @{ 'K-21' = 40 * 60; 'K-22' = 45 * 60; 'K-25' = 60 * 60 }
 $HepsiSiniriSn = 300 * 60
 $KontrolNoktasi = 'temiz'
 # Y8-10 card L-4: the school machine of K-21 waits here while the home machine runs. Taken only by Gecici-Nokta-Al, deleted
@@ -136,6 +155,7 @@ $VeriKoku = 'C:\ProgramData\IlkAdim'
 $Gunluk = $VeriKoku + '\gunluk\ilkadim.log'
 $PgGunlugu = $VeriKoku + '\gunluk\pg.log'
 $PgCtlGunlugu = $VeriKoku + '\gunluk\pg_ctl.log'
+$NobetciGunlugu = $VeriKoku + '\gunluk\nobetci.log'
 $BaskaKok = 'C:\Users\Public\baska'
 $NisanDizini = $BaskaKok + '\nisan'
 $YedeklerDizini = $VeriKoku + '\yedekler'
@@ -495,8 +515,9 @@ function Izleyici-Ozeti {
 
 function Acilis-Kaydi([int]$Sira) {
     # The "a" field (kurulum, sureMs, ...) of the Sira-th "arka-uc-hazir" record in the product log (the first opening
-    # writes the first one), or $null when there is none.
-    $g = Misafir 'gunluk-satirlari' @{ yol = $Gunluk; desen = '"o":"arka-uc-hazir"'; enFazla = 5 }
+    # writes the first one), or $null when there is none. The guest returns the last enFazla lines: more than any scenario
+    # writes (K-25 opens the program up to 21 times), so that the first line is the first opening.
+    $g = Misafir 'gunluk-satirlari' @{ yol = $Gunluk; desen = '"o":"arka-uc-hazir"'; enFazla = 50 }
     $satirlar = @(Al $g 'satirlar')
     if ($satirlar.Count -lt $Sira) { return $null }
     try { return (Al (ConvertFrom-Json -InputObject ([string]$satirlar[$Sira - 1])) 'a') } catch { return $null }
@@ -2525,6 +2546,75 @@ function Senaryo-K24 {
     Olc 'uac-istemi' $script:UacGoruldu (-not $script:UacGoruldu) 'yok'
 }
 
+function Postgrest-Kapisi($Olcum) {
+    # The one TCP port the postgrest.exe process of the guest listens on, from the answer of "dis-olcum" (the product may
+    # choose another port than its usual one). Throws when there is not exactly one.
+    $numaralar = @(@(Al (Al $Olcum 'surecBaslangiclari') 'postgrest') | Where-Object { $null -ne $_ } | ForEach-Object { [int](Al $_ 'numara') })
+    $kapilar = @(@(Al $Olcum 'dinleyenler') | Where-Object { ($null -ne $_) -and ($numaralar -contains [int](Al $_ 'surec')) } | ForEach-Object { [int](Al $_ 'port') } | Sort-Object -Unique)
+    if ($kapilar.Count -ne 1) { throw ('postgrest-kapisi-okunamadi sayi=' + $kapilar.Count) }
+    return $kapilar[0]
+}
+
+function Istek-Yuku {
+    # K-25: starts the request load in the interactive session and returns { gecti, olculen } once PostgREST answers. The load
+    # is ONE curl.exe of Windows (URL globbing repeats the request, 40 per second: every 25 ms, about 32 ms measured) that
+    # runs until the session ends; a process per request would itself fail while the session is ending. The request has no
+    # token: PostgREST opens a transaction as "anon" and PostgreSQL refuses the table (401, 42501; tests/api-duman.test.ts),
+    # so every request needs a database connection. An unknown table would be answered from PostgREST's own schema cache.
+    # One status code per line goes to stderr (stdout of curl is buffered in a file); 000 is "no HTTP answer".
+    $adres = ('http://127.0.0.1:{0}/organizations?select=id&limit=[1-1000000]' -f (Postgrest-Kapisi (Misafir 'dis-olcum')))
+    $yanitlar = Sonuc-Dosyasi 'istek-yuku'
+    Gorev-Kos 'istek-yuku' @('@echo off', ('%SystemRoot%\System32\curl.exe -s -o NUL --max-time 1 --rate 40/s -w "%%{stderr}%%{http_code}\n" "' + $adres + '" 2> ' + $yanitlar))
+    $yanitDeseni = '(?m)^[1-5][0-9][0-9]\r?$'
+    [void](Olay-Bekle @(@{ tur = 'gunluk'; yol = $yanitlar; desen = $yanitDeseni; etiket = 'yanit' }) 60)
+    $g = Misafir 'gunluk-satirlari' @{ yol = $yanitlar; desen = $yanitDeseni; enFazla = 1 }
+    $sayi = [int](Al $g 'eslesen')
+    return @{
+        gecti   = ($sayi -ge 1)
+        olculen = ('yanit={0} sonKod={1}' -f $sayi, (@(Al $g 'satirlar') -join ''))
+    }
+}
+
+function Cokme-Sayisi($Satirlar) {
+    # Lines with 0xC000026B (a PostgreSQL child process killed by the ending session) after the last "starting PostgreSQL".
+    $sayi = 0
+    foreach ($satir in @($Satirlar)) {
+        if ([string]$satir -match 'starting PostgreSQL') { $sayi = 0 }
+        elseif ([string]$satir -match '0xC000026B') { $sayi++ }
+    }
+    return $sayi
+}
+
+function Senaryo-K25 {
+    # K-25 (Y9-1c card P1, only by name): the shutdown half of K-9, K25TurSayisi times, each time under a request load
+    # (Istek-Yuku). While PostgreSQL stops, every new connection still starts a child process; once the session is ending that
+    # child dies with 0xC000026B and PostgreSQL gives up its clean stop, unless its shutdown checkpoint has already begun.
+    # The criteria are those of K-9 and cokme-kodu: no child process dies with 0xC000026B, even when the stop was clean
+    # (K-Y9-46). A round that fails does not end the scenario. The logs of a round are taken before the program is opened.
+    Vm-Baslat
+    Hazirla
+    [void](Ilk-Acilis)
+    for ($i = 1; $i -le $K25TurSayisi; $i++) {
+        $onek = 'tur' + $i
+        $yuk = Istek-Yuku
+        Olc ($onek + '-yuk-ulasti') $yuk['olculen'] $yuk['gecti'] 'yanit >= 1 (401: istek veritabanina gitti)'
+        Kapanis-Tetikle 'kapat' 'shutdown.exe /s /t 0'
+        if (-not (Bekle-Durum -Durum 'Off' -ZamanAsimiSn ([Math]::Max(1, [Math]::Min(300, (Kalan-Sn)))))) { throw 'makine-kapanmadi' }
+        Vm-Baslat
+        Dosya-Indir $PgGunlugu ($onek + '-pg.log')
+        Dosya-Indir $NobetciGunlugu ($onek + '-nobetci.log')
+        $durus = Durus-Oku
+        Olc ($onek + '-temiz-durus') $durus['temizOlculen'] $durus['temiz'] 'shut down, hizliKapanis >= 1, temizKapanis >= 1, postmaster.pid yok'
+        Olc ($onek + '-nobetci-kaydi') $durus['kayitOlculen'] $durus['kayit'] 'boru-yazildi ve pid-kalkti'
+        $g = Misafir 'gunluk-satirlari' @{ yol = $PgGunlugu; desen = 'starting PostgreSQL|0xC000026B'; enFazla = 200 }
+        $cokme = Cokme-Sayisi (Al $g 'satirlar')
+        Olc ($onek + '-cokme-kodu') $cokme ($cokme -eq 0) '0xC000026B sayisi 0'
+        Surucu-Olc ($onek + '-kilit-panel') (Kilit-Ac $onek)
+        $acilis = Kurtarmasiz-Oku ($i + 1)
+        Olc ($onek + '-kurtarmasiz-acildi') $acilis['olculen'] $acilis['gecti'] ('kurtarma 0, arka-uc-hazir[' + ($i + 1) + ']: kurulum=mevcut')
+    }
+}
+
 function Senaryo-Siniri([string]$Ad) {
     # Y8-10 card L-5: the scenario's own limit when it has one, SenaryoSiniriSn otherwise (seconds).
     if ($OzelSinirlarSn.ContainsKey($Ad)) { return [int]$OzelSinirlarSn[$Ad] }
@@ -2568,6 +2658,7 @@ function Senaryo-Kos([string]$Ad, [int]$SinirSn) {
             'K-22' { Senaryo-K22 }
             'K-23' { Senaryo-K23 }
             'K-24' { Senaryo-K24 }
+            'K-25' { Senaryo-K25 }
         }
     } catch {
         $hata = Hata-Metni $_

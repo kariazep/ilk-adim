@@ -313,3 +313,74 @@ değer hiçbir çıktıya yazılmaz. Rapor: değişen dosyaların tam listesi ve
   duman` komutuna `ILKADIM_VERI` verilir.
   **Kapsam dışı bulgu (6):** kökteki `README.md`, bir `ci` koşusunun hedef bedeli için "en çok 1,20 $" der; bu, özel depo
   dönemine aittir (herkese açık depoda standart koşucular ücretsizdir). Dokunulmadı.
+- **2026-12-25 — commit, gönderim ve `ci` (lider adımı 5).** Yerel commit `911be7e3` (kullanıcı: "Commit at"; 22 dosya).
+  Gönderim (kullanıcı: "Evet, dev dalına gönder"): önce adres denetimi — gidecek dört commit'te kişisel adres 0;
+  `98adcc46..911be7e3`, uzak `dev` = yerel `dev`. Gönderim `yayim` akışını tetiklemedi (koşu listesinde yalnız `ci`).
+  `ci` koşusu 51722345147 **ilk denemede yeşil**: `web` yaklaşık 6 dakika (412 dosya / 7 524 test), `masaustu` yaklaşık
+  24 dakika (`vitest` 108 dosya, 2 173 geçen + 1 atlanan — koşucunun kod sayfası; gömülü pgTAP 116 dosya / 4 957; duman
+  `DUMAN_OK`). Y9-1'in açık sorusu için ilk veri: oturum sonu ve yedek yöneticisi testleri bu koşuda düşmedi (tek koşu;
+  Y8-10'un iki gönderiminde ilk deneme kırmızıydı).
+- **2026-12-25 — `deneme-0.9.2` etiketi ve `yayim` koşusu (lider adımı 6; kullanıcı: "Gönder").** Etiket `911be7e3`
+  commit'ine atıldı ve gönderildi. `yayim` koşusu 51729526860 **ilk denemede yeşil** (`derleme` yaklaşık 3 dakika,
+  `taslak` yaklaşık yarım dakika): `YAYIM_DENETIM_OK surum=0.9.2 tur=deneme`, `PAKET_OK dosya=1579 mb=142.6
+  disBagimlilik=0`, `YAYIM_OK surum=0.9.2 taslak=true varlik=3`. Kaynak depoda taslak `v0.9.2`: üç varlık
+  (`IlkAdim-Kurulum-0.9.2.exe` 159 914 211 bayt, `.blockmap`, `latest.yml`); kurucunun günlükteki sha256 başı
+  `22531d46b7906b38`. **Ölçülen varsayımlar:** (1) iş düzeyindeki yazma izni koşucuda geçti — akışın kendi jetonu sürüm
+  kaydını açtı (K-Y9-24); (2) taslağın hedef commit'i `911be7e3` (K-Y9-28; etiketin kendisi yayımda oluşur, lider adımı
+  8'de ölçülür); (3) taslak dışarıdan görünmüyor — oturumsuz üç istek (etiketle sürüm, son sürüm, `latest.yml`) 404;
+  (4) gözden geçirme odağı (7) deneme yolunda sorun çıkarmadı (etiketlenen commit varsayılan dalın ucu). Taslak açılırken
+  yeni koşu başlamadı. **Ölçülmedi:** aynı sürümün taslağı varken yeniden koşunun `surum-var` ile durması (Y8-8'de
+  ölçülmüştü; yeni jetonla yeniden ölçmek ayrı bir koşu ister).
+- **2026-12-25 — kabul turu hazırlığı ve başlangıcı (lider adımı 7; kullanıcı: "Evet, indir ve turu başlat").**
+  Taslağın üç varlığı boş bir klasöre indirildi; kurucunun sha256 değeri yayım günlüğündekiyle aynı, `latest.yml` sürümü
+  0.9.2; kurucu ve `.blockmap` `apps/desktop/.bin/paket` altına kopyalandı (kurucu bu bilgisayarda çalıştırılmadı).
+  `npm run derle`, `npm run paket-hazirla` (`PAKET_OK dosya=1579`), sonra dört deneme kurucusu: `PAKET_SONRAKI_OK
+  surum=0.9.3`, `PAKET_DENEME_OK tur=goclu surum=0.9.5 ekGoc=3`, `tur=bozuk surum=0.9.4 ekGoc=2`, `tur=yavas surum=0.9.3
+  ekGoc=1`. **Bellek kuralı bu koşu için kullanıcı kararıyla esnetildi:** boş bellek 5,1 GB ölçüldü; kullanıcının
+  isteğiyle iki işçi oturumu arşivlendi ve Opera kapatıldı (10,2 GB); kural en az 11 GB der, lider başlatmadı ve sordu;
+  kullanıcı "10,2 GB ile başlat" dedi. Tur 08:37'de 10,4 GB boş bellekle, bağımsız süreçte başladı
+  (`.bin/vm/kosu-hepsi-y9-1b.cikti.log`); başlamadan önce makine `durum=Off kontrolNoktalari=temiz`. Süreye bağlı bir
+  senaryo düşerse önce bellek darlığı olasılığı günlükten ölçülür.
+- **2026-12-25 — kabul turunun sonucu: KALDI (21 geçti, 2 kaldı; lider adımı 7 açık).** Tur 08:37 – 10:51 arasında koştu
+  (`KABUL senaryo=hepsi sonuc=kaldi sureSn=8045`); hata günlüğü 0 bayt; bitişte makine `durum=Off
+  kontrolNoktalari=temiz`. K-1 … K-8, K-10 … K-22 geçti; **K-9 ve K-23 kaldı.** Lider durdu; yeniden koşu ve düzeltme
+  ayrı onay ister.
+  - **K-23 (ürünle ilgisi yok — bu bilgisayarın belleği).** Senaryonun 22 ölçümü geçti (`ogrenci-kur` …
+    `geri-yukleme-basladi`); geri yükleme sırasındaki ikinci kesintiden sonra makine yeniden başlatılamadı: Hyper-V
+    `0x8007000E` (sanal makineyi başlatmaya yetecek bellek yok). Neden: 10:49:46'da bu bilgisayarda bir Android
+    öykünücüsü başladı (`qemu-system-x86_64`, 2,4 GB; kullanıcının başka işi), 09:14'te de ikinci bir `java` süreci
+    (3,9 GB); tur bittiğinde makine kapalıyken boş bellek 8,3 GB ölçüldü (makine 8 GB ister). Lider bu süreçlere
+    dokunmadı. Ders: bellek kuralı (en az 11 GB) esnetilince tur son senaryoda düştü; kural esnetilmez ve tur sürerken
+    bu bilgisayarda bellek isteyen iş açılmaz.
+  - **K-9 (ürün bulgusu; zamanlamaya bağlı; Y9-1b değişikliğinden bağımsız).** "Yeniden başlat" yarısı geçti (5 ölçüm).
+    "Kapat" yarısında (`shutdown.exe /s /t 0`) üç ölçüm kaldı: `kapat-temiz-durus` (`kumeDurumu="in production"`,
+    beklenen `shut down`), `kapat-kurtarmasiz-acildi` (`kurtarma=1`) ve `kapat-acilis-suresi-ms` (`sureMs=8925`,
+    sınır 5 000). `kapat-nobetci-kaydi` ve `kapat-kilit-panel` geçti: yardımcı süreç işini yaptı (`boru-yazildi`,
+    `pid-kalkti ms=272`) ve program kurtarmadan sonra açıldı. Kanıt `.bin/vm/sonuc/K-9-pg.log` (saatler UTC):
+    `06:07:38.956 received fast shutdown request` → `06:07:39.160 server process (PID 9904) was terminated by exception
+    0xC000026B` → `terminating any other active server processes` → `abnormal database system shutdown`; sonraki
+    açılışta `database system was not properly shut down; automatic recovery in progress`, `redo starts at 0/24BA878`,
+    `redo done at 0/24BABF8`. `0xC000026B`, Windows'un "oturum kapanırken yeni süreç başlatılamadı" kodudur: hızlı
+    kapanış sürerken PostgreSQL'in başlattığı yeni bir alt süreç Windows kapanışına denk geldi, PostgreSQL bunu çökme
+    saydı ve kapanış denetim noktasını yazmadan çıktı. Veri kaybı yok (kurtarma yaklaşık 1 kB günlük kaydını yeniden
+    oynattı), sonuç yalnız yavaş açılış (8,9 sn). Aynı koşunun "yeniden başlat" yarısında kapanış temizdi (denetim
+    noktası 1,2 sn'de bitti). **Liderin yorumu (ölçülmedi):** yeni alt süreç, bağlantıları kesilen PostgREST'in hemen
+    yeniden bağlanma denemesinin arka ucu olabilir; 9904 numaralı sürecin kimliği günlükte yok. **Y9-1b ile ilişkisi:**
+    0.9.1 ile 0.9.2 arasında ürün kaynağında yalnız iki dosya değişti (`erisim.ts`, `depo.ts`: güncelleme adresi);
+    kapanış kodu aynıdır, yani bu zayıflık yayımdaki 0.9.1'de de vardır. K-9 önceki turlarda geçmişti (Y8-6 ve Y8-10
+    kayıtları). Bulgu Y9-2 (kesintiye dayanıklılık) kartının girdisidir; düzeltme ayrı kart ve ayrı onay ister.
+- **2026-12-25 — K-9 ve K-23 yeniden koşuldu: ikisi de GEÇTİ (kullanıcı: "Öykünücüyü kapat, K-9 ve K-23'ü yeniden
+  koş"; lider adımı 7 kapandı).** Kullanıcının isteğiyle Android öykünücüsü kendi kapatma komutuyla kapatıldı (iki
+  `java` sürecine dokunulmadı); boş bellek 11,4 GB (kural esnetilmedi), makine `durum=Off kontrolNoktalari=temiz`.
+  İki senaryo 11:00'de bağımsız süreçte art arda başladı (`.bin/vm/kosu-k9-k23-y9-1b.cikti.log`), 11:15'te bitti; hata
+  günlüğü 0 bayt; bitişte makine `durum=Off kontrolNoktalari=temiz`. Kod ve kurucu iki koşu arasında değişmedi.
+  - `KABUL senaryo=K-9 sonuc=gecti sureSn=294`: 10 ölçüm, kalan 0. `kapat-temiz-durus kumeDurumu="shut down"`,
+    `kapat-kurtarmasiz-acildi kurtarma=0 … sureMs=4090`; "kapat" yarısında bu kez `received fast shutdown request` →
+    `checkpoint complete` → `database system is shut down`, `0xC000026B` satırı yok.
+  - `KABUL senaryo=K-23 sonuc=gecti sureSn=594`: 30 ölçüm, kalan 0.
+  - **Turun toplamı:** 23 senaryonun 21'i ilk koşuda, ikisi ikinci denemede geçti. K-23'ün ilk düşüşü bu bilgisayarın
+    belleğindendi. K-9'un ilk düşüşü ürünün zamanlamaya bağlı zayıflığıdır ve **düzeltilmedi**: ikinci denemenin geçmesi
+    zayıflığın kalktığını göstermez; Y9-2 kartının girdisi olarak durur.
+  - **Kanıt notu:** yeniden koşu `.bin/vm/sonuc/K-9-pg.log` dosyasının üzerine yazdı; ilk koşunun günlüğü artık o
+    dosyada değildir, belirleyici satırları yukarıdaki kayıtta aynen durur. Ders: düşen senaryo yeniden koşulmadan önce
+    kanıt dosyaları (`K-<n>-*.log`, `K-<n>.json`) başka bir ada kopyalanır.
